@@ -18,10 +18,12 @@
 <main>
   <p id="bandeau" role="status" hidden></p>
   <header id="entete" hidden>
+    <button class="retour" aria-label="Retour aux conversations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <span class="pastille" id="entete-pastille" aria-hidden="true"></span>
     <div><h2 id="titre"></h2><span class="discret" id="numero"></span></div>
   </header>
   <div id="destinataire" hidden>
+    <button class="retour" aria-label="Retour aux conversations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <label for="a">À</label>
     <input id="a" placeholder="Nom ou numéro" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="propositions">
     <ul id="propositions" role="listbox"></ul>

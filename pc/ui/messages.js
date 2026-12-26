@@ -1,4 +1,4 @@
-import { $, el, api, ecouter } from "./base.js";
+import { $, el, api, ecouter, image } from "./base.js";
 
 let fils = [];
 let contacts = null;
@@ -32,6 +32,13 @@ function dateCourte(d) {
   return jourCourt.format(d);
 }
 const initiale = (nom) => (/\p{L}/u.test(nom[0] ?? "") ? nom[0].toUpperCase() : "#");
+function pastille(e, f) {
+  e.textContent = initiale(f.nom);
+  if (!f.photo) return e;
+  const img = el("img", { src: image(f.photo), alt: "" });
+  img.onload = () => e.replaceChildren(img); // l'initiale reste si la photo ne vient pas
+  return e;
+}
 
 function dessinerFils() {
   const q = sansAccent($("#chercher").value.trim());
@@ -40,7 +47,7 @@ function dessinerFils() {
     ...liste.map((f) => {
       const nonlu = f.nonlus > 0 && f.date > (vus[f.id] ?? 0) && f.id !== actif?.id;
       const b = el("button", { className: nonlu ? "nonlu" : "", onclick: () => ouvrir(f) },
-        el("span", { className: "pastille", textContent: initiale(f.nom), ariaHidden: "true" }),
+        pastille(el("span", { className: "pastille", ariaHidden: "true" }), f),
         el("span", { className: "corps" },
           el("span", { className: "nom", textContent: f.nom }),
           el("span", { className: "extrait", textContent: f.extrait || "Photo ou pièce jointe" })),
@@ -73,6 +80,7 @@ function marquerVu() {
 
 function montrerPanneau() {
   const nouveau = actif?.id === null && !actif.nums.length;
+  document.body.classList.toggle("ouvert", !!actif); // écran étroit : liste ou conversation
   $("#vide").hidden = !!actif;
   $("#destinataire").hidden = !nouveau;
   $("#entete").hidden = !actif || nouveau;
@@ -86,7 +94,7 @@ function montrerPanneau() {
     ? "Les groupes sont en lecture seule ici. Réponds depuis ton téléphone."
     : "Cet expéditeur n'accepte pas de réponse.";
   $("#titre").textContent = actif.nom;
-  $("#entete-pastille").textContent = initiale(actif.nom);
+  pastille($("#entete-pastille"), actif);
   $("#numero").textContent = groupe ? `${actif.nums.length} personnes` : actif.nums[0] === actif.nom ? "" : actif.nums[0] ?? "";
 }
 
@@ -158,7 +166,7 @@ function dessiner(auBout) {
     if (debut && m.de) n.push(el("div", { className: "de", textContent: m.de }));
     const b = el("div", { className: ["bulle", m.sens === "recu" ? "recu" : "moi", m.sens === "encours" && "encours", debut && "debut", fin && "fin", m.images.length && "photo"].filter(Boolean).join(" ") });
     for (const id of m.images) {
-      const img = el("img", { src: "/api/image/" + encodeURIComponent(id), alt: "Photo", loading: "lazy" });
+      const img = el("img", { src: image(id), alt: "Photo", loading: "lazy" });
       img.onload = () => colle && (c.scrollTop = c.scrollHeight);
       img.onerror = () => img.replaceWith(el("span", { className: "t", textContent: "Photo illisible ici" }));
       b.append(img);
@@ -223,6 +231,13 @@ $("#texte").onkeydown = (e) => {
     e.preventDefault();
     $("#ecrire").requestSubmit();
   }
+};
+
+for (const b of document.querySelectorAll(".retour")) b.onclick = () => {
+  brouillons.set(actif.id ?? "nouveau", $("#texte").value);
+  actif = null;
+  montrerPanneau();
+  dessinerFils();
 };
 
 /* Nouveau message */
@@ -294,7 +309,7 @@ $("#conversation").onscroll = async () => {
 
 const lecture = () => {
   api("lecture", document.hasFocus()).catch(() => {});
-  if (document.hasFocus()) { marquerVu(); dessinerFils(); }
+  marquerVu(); // ne pas redessiner la liste ici : le clic qui a donné le focus serait perdu
 };
 addEventListener("focus", lecture);
 addEventListener("blur", lecture);
