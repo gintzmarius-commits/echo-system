@@ -61,7 +61,7 @@ function dessinerFils() {
 
 async function chargerFils() {
   fils = await tel("fils");
-  if (actif?.id === null) {
+  if (actif?.id === null && actif.nums.length) {
     // le premier SMS vient de créer la conversation
     const f = fils.find((f) => f.nums.length === 1 && memeNumero(f.nums[0], actif.nums[0]));
     if (f) actif = { ...f };
