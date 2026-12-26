@@ -1,42 +1,57 @@
-@font-face {
-  font-family: Bricolage;
-  src: url(fonts/bricolage.woff2) format("woff2");
-  font-weight: 200 800;
-}
+@font-face { font-family: Figtree; src: url(fonts/figtree.woff2) format("woff2"); font-weight: 300 900; }
 :root {
   color-scheme: light dark;
-  --eau: light-dark(#dfeceb, #0c2129);
-  --eau-2: light-dark(#cfe3e4, #102c36);
-  --verre: light-dark(#ffffffb8, #173944c4);
-  --plein: light-dark(#ffffff, #1a3d49);
-  --bord: light-dark(#ffffff, #ffffff1f);
-  --trait: light-dark(#0f35401f, #cfe9ec24);
-  --encre: light-dark(#0f3540, #e6f2f2);
-  --encre-2: light-dark(#456670, #9dbcc2);
-  --lagon: light-dark(#0b737c, #1d8e97);
-  --lagon-texte: light-dark(#0b6872, #6fd0d5);
-  --soleil: #ffc93c;
-  --alerte: light-dark(#a8321c, #ffab96);
+  --encre: light-dark(#0c2234, #eef5fa);
+  --encre-2: light-dark(#506678, #9db3c4);
+  --bleu: light-dark(#0b66d8, #1a73e3);
+  --bleu-texte: light-dark(#0a58bd, #8cc2ff);
+  --recu: light-dark(#ffffffd9, #22384ae0);
+  --plein: light-dark(#fbfdff, #1a2d3d);
+  --alerte: light-dark(#b3261e, #ffb1a8);
+  --verre: light-dark(#ffffff5c, #ffffff14);
+  --reflet: light-dark(#fff, #ffffff66);
+  --reflet-2: light-dark(#ffffffa6, #ffffff2b);
+  --ombre: light-dark(#1b4a7533, #00000080);
+  /* remplacés au démarrage par de vraies courbes de ressort (mouvement.js) */
+  --ressort: ease-out;
+  --ressort-duree: .4s;
 }
-* { box-sizing: border-box; margin: 0; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; overflow: hidden; }
 body {
-  background: var(--eau);
   color: var(--encre);
-  font: 15px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font: 15px/1.42 Figtree, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  /* deux grandes courbes à peine visibles : calme, mais le verre a quelque chose à dévier */
+  background:
+    radial-gradient(circle 78vmax at 104% 128%, light-dark(#c9dff3, #17334a) 0, light-dark(#d9e8f6, #11283a) 99.8%, transparent 100%),
+    radial-gradient(circle 70vmax at -8% -52%, light-dark(#fff, #152c3e) 0, light-dark(#f9fcff, #102333) 99.8%, transparent 100%),
+    linear-gradient(light-dark(#eff5fb, #0c1a26), light-dark(#e3eef8, #0e2130));
 }
-h1, h2, .nom-appli { font-family: Bricolage, "Segoe UI", sans-serif; font-weight: 650; letter-spacing: -.01em; }
+h1, h2 { font-weight: 700; letter-spacing: -.015em; }
 button, input, textarea { font: inherit; color: inherit; }
-button { border: 0; background: none; cursor: pointer; }
-button:disabled { cursor: default; opacity: .5; }
-:focus-visible { outline: 2px solid var(--lagon); outline-offset: 2px; }
+button { border: 0; background: none; cursor: pointer; padding: 0; }
+input::placeholder, textarea::placeholder { color: var(--encre-2); opacity: 1; }
+:focus-visible { outline: 2px solid var(--bleu); outline-offset: 3px; }
 [hidden] { display: none !important; }
-.bouton {
-  background: var(--lagon); color: #fff; font-weight: 600;
-  padding: 9px 18px; border-radius: 20px; white-space: nowrap;
-}
-.bouton:hover:not(:disabled) { filter: brightness(1.08); }
-.lien { color: var(--lagon-texte); font-weight: 600; padding: 4px 0; }
-.lien:hover { text-decoration: underline; }
+.lien { color: var(--bleu-texte); font-weight: 600; padding: 6px 0; }
 .discret { color: var(--encre-2); }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Le verre : posé seulement sur ce qu'on touche. verre.js ajoute la déviation des bords. */
+.verre {
+  isolation: isolate;
+  background: var(--verre);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: inset 0 1.2px 0 var(--reflet), inset 0 -1px 0 var(--reflet-2), inset 1px 0 0 var(--reflet-2), inset -1px 0 0 var(--reflet-2), 0 10px 28px -12px var(--ombre);
+}
+/* une lueur suit la souris sur le verre */
+.verre::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .35s;
+  background: radial-gradient(circle 90px at var(--mx, 50%) var(--my, 0), light-dark(#ffffffb0, #ffffff30), transparent);
+}
+@media (hover: hover) { .verre:hover::after { opacity: 1; } }
+.rond { position: relative; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.rond svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+/* tout ce qui se touche s'enfonce, puis revient avec un ressort */
+.touche { transition: scale var(--ressort-duree) var(--ressort); }
+.touche:active { scale: .93; transition: scale .09s ease-out; }
+@media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }

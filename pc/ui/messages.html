@@ -8,35 +8,28 @@
 <nav aria-label="Conversations">
   <header>
     <h1>Messages</h1>
-    <button id="nouveau" class="rond" title="Nouveau message (Ctrl+N)" aria-label="Nouveau message">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-    </button>
+    <button id="loupe" class="rond verre touche" aria-label="Rechercher une conversation"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></button>
+    <button id="nouveau" class="rond verre touche" title="Nouveau message (Ctrl+N)" aria-label="Nouveau message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <input id="chercher" type="search" placeholder="Rechercher" aria-label="Rechercher une conversation" tabindex="-1">
   </header>
-  <input id="chercher" type="search" placeholder="Rechercher une conversation" aria-label="Rechercher une conversation">
-  <ul id="fils"></ul>
+  <div id="liste"><span id="choisi"></span><ul id="fils"></ul></div>
 </nav>
 <main>
-  <p id="bandeau" role="status" hidden></p>
-  <header id="entete" hidden>
-    <button class="retour" aria-label="Retour aux conversations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <span class="pastille" id="entete-pastille" aria-hidden="true"></span>
-    <div><h2 id="titre"></h2><span class="discret" id="numero"></span></div>
-  </header>
-  <div id="destinataire" hidden>
-    <button class="retour" aria-label="Retour aux conversations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div id="conversation" tabindex="-1"><div id="fil"></div></div>
+  <p id="vide" class="discret">Choisis une conversation.</p>
+  <button class="retour rond verre touche" aria-label="Retour aux conversations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button>
+  <button id="entete" class="verre touche" aria-label="Voir le numéro" hidden><span class="pastille" id="entete-pastille" aria-hidden="true"></span><span><span id="titre"></span><span id="numero" class="discret" hidden></span></span></button>
+  <div id="destinataire" class="verre" hidden>
     <label for="a">À</label>
     <input id="a" placeholder="Nom ou numéro" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="propositions">
-    <ul id="propositions" role="listbox"></ul>
   </div>
-  <div id="vide">
-    <img src="messages.svg" alt="">
-    <p id="vide-texte">Choisis une conversation à gauche, ou écris un nouveau message.</p>
-  </div>
-  <div id="conversation" tabindex="-1" hidden></div>
-  <form id="ecrire" hidden>
-    <textarea id="texte" rows="1" placeholder="Écris un SMS" aria-label="Message"></textarea>
-    <button class="bouton" id="envoyer">Envoyer</button>
+  <ul id="propositions" role="listbox"></ul>
+  <p id="bandeau" role="status" hidden></p>
+  <form id="ecrire" class="verre" hidden>
+    <textarea id="texte" rows="1" placeholder="SMS" aria-label="Message"></textarea>
+    <button id="envoyer" class="touche" aria-label="Envoyer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11.5L12 5.5l6 6"/></svg></button>
   </form>
   <p id="lecture-seule" class="discret" hidden></p>
 </main>
+<script type="module" src="verre.js"></script>
 <script type="module" src="messages.js"></script>

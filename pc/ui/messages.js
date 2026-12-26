@@ -1,4 +1,5 @@
-import { $, el, api, ecouter, image } from "./base.js";
+import { $, el, api, ecouter, image, synchroniser } from "./base.js";
+import { VIF, DOUX, REBOND, venir, partir, glisser, cadre, cascade } from "./mouvement.js";
 
 let fils = [];
 let contacts = null;
@@ -13,7 +14,8 @@ const brouillons = new Map();
 const vus = JSON.parse(localStorage.getItem("vus") ?? "{}");
 const tel = (m, p) => api("tel/" + m, p);
 const heure = new Intl.DateTimeFormat("fr", { hour: "2-digit", minute: "2-digit" });
-const jourLong = new Intl.DateTimeFormat("fr", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const jourLong = new Intl.DateTimeFormat("fr", { weekday: "long", day: "numeric", month: "long" });
+const etroit = matchMedia("(max-width: 640px)");
 const jourCourt = new Intl.DateTimeFormat("fr", { day: "2-digit", month: "2-digit", year: "2-digit" });
 const cleJour = (d) => new Date(d).toDateString();
 const sansAccent = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -31,8 +33,15 @@ function dateCourte(d) {
   if (j === cleJour(Date.now() - 864e5)) return "Hier";
   return jourCourt.format(d);
 }
+function dateSeparateur(d) {
+  const j = cleJour(d);
+  const jour = j === cleJour(Date.now()) ? "Aujourd'hui" : j === cleJour(Date.now() - 864e5) ? "Hier" : jourLong.format(d);
+  return `${jour[0].toUpperCase()}${jour.slice(1)}, ${heure.format(d)}`;
+}
 const initiale = (nom) => (/\p{L}/u.test(nom[0] ?? "") ? nom[0].toUpperCase() : "#");
 function pastille(e, f) {
+  if (e.dataset.pour === f.nom + f.photo) return e;
+  e.dataset.pour = f.nom + f.photo;
   e.textContent = initiale(f.nom);
   if (!f.photo) return e;
   const img = el("img", { src: image(f.photo), alt: "" });
@@ -43,20 +52,52 @@ function pastille(e, f) {
 function dessinerFils() {
   const q = sansAccent($("#chercher").value.trim());
   const liste = fils.filter((f) => !q || sansAccent(f.nom).includes(q) || (chiffres(q) && f.nums.some((n) => chiffres(n).includes(chiffres(q)))));
-  $("#fils").replaceChildren(
-    ...liste.map((f) => {
+  const ul = $("#fils");
+  const premiere = !ul.children.length;
+  const avant = new Map([...ul.children].map((e) => [e, cadre(e)]));
+  const neufs = synchroniser(ul, liste.length || !q ? liste.map((f) => ({ k: f.id, f })) : [{ k: "rien" }],
+    ({ f }) => f
+      ? el("li", {}, el("button", { className: "touche" },
+          el("span", { className: "pastille", ariaHidden: "true" }),
+          el("span", { className: "corps" }, el("span", { className: "nom" }), el("span", { className: "extrait" })),
+          el("time"), el("i")))
+      : el("li", { className: "rien discret", textContent: "Aucune conversation trouvée." }),
+    (li, { f }) => {
+      if (!f) return;
+      const b = li.firstChild;
       const nonlu = f.nonlus > 0 && f.date > (vus[f.id] ?? 0) && f.id !== actif?.id;
-      const b = el("button", { className: nonlu ? "nonlu" : "", onclick: () => ouvrir(f) },
-        pastille(el("span", { className: "pastille", ariaHidden: "true" }), f),
-        el("span", { className: "corps" },
-          el("span", { className: "nom", textContent: f.nom }),
-          el("span", { className: "extrait", textContent: f.extrait || "Photo ou pièce jointe" })),
-        el("time", { textContent: dateCourte(f.date) }));
+      b.className = "touche" + (nonlu ? " nonlu" : "");
       b.ariaCurrent = String(f.id === actif?.id);
-      if (nonlu) b.append(el("span", { hidden: true, textContent: "non lu" }));
-      return el("li", {}, b);
-    }));
-  if (!liste.length && q) $("#fils").append(el("li", { className: "discret", style: "padding: 10px 14px", textContent: "Aucune conversation trouvée." }));
+      b.onclick = () => ouvrir(f);
+      pastille(b.querySelector(".pastille"), f);
+      b.querySelector(".nom").textContent = f.nom;
+      b.querySelector(".extrait").textContent = f.extrait || "Photo ou pièce jointe";
+      b.querySelector("time").textContent = dateCourte(f.date);
+      b.querySelector("i").ariaLabel = nonlu ? "non lu" : "";
+    });
+  if (premiere) cascade(neufs.slice(0, 12), { opacity: 0, translate: "0 26px" }, 28);
+  else {
+    for (const [e, b] of avant) if (e.isConnected) glisser(e, b); // la conversation qui remonte pousse les autres
+    for (const e of neufs) venir(e, { opacity: 0, scale: ".9" }, REBOND);
+  }
+  deplacerChoix();
+}
+
+// Sur PC, une seule pastille glisse d'une conversation à l'autre et s'étire en route.
+function deplacerChoix() {
+  const c = $("#choisi");
+  const li = $("#fils [aria-current=true]")?.parentElement;
+  if (!li) { c.style.opacity = 0; return; }
+  const y = $("#fils").offsetTop + li.offsetTop - 2;
+  const visible = c.style.opacity === "1";
+  const avant = cadre(c);
+  c.style.height = li.offsetHeight + "px";
+  c.style.transform = `translateY(${y}px)`;
+  c.style.opacity = 1;
+  if (!visible) return venir(c, { opacity: 0, scale: ".94" }, REBOND);
+  if (Math.abs(avant.y - cadre(c).y) < 1) return;
+  glisser(c, avant, DOUX);
+  c.animate([{ scale: "1 1" }, { scale: ".97 1.16", offset: 0.22 }, { scale: "1 1" }], { duration: DOUX.duration * 0.7, easing: "ease-out" });
 }
 
 async function chargerFils() {
@@ -81,21 +122,21 @@ function marquerVu() {
 function montrerPanneau() {
   const nouveau = actif?.id === null && !actif.nums.length;
   document.body.classList.toggle("ouvert", !!actif); // écran étroit : liste ou conversation
-  $("#vide").hidden = !!actif;
   $("#destinataire").hidden = !nouveau;
   $("#entete").hidden = !actif || nouveau;
-  $("#conversation").hidden = !actif;
+  if (!nouveau) synchroniser($("#propositions"), []);
   if (!actif) return;
   const groupe = actif.nums.length > 1;
   const muet = !nouveau && !groupe && !estNumero(actif.nums[0] ?? "");
   $("#ecrire").hidden = groupe || muet;
   $("#lecture-seule").hidden = !groupe && !muet;
   $("#lecture-seule").textContent = groupe
-    ? "Les groupes sont en lecture seule ici. Réponds depuis ton téléphone."
+    ? "Groupe en lecture seule. Réponds depuis ton téléphone."
     : "Cet expéditeur n'accepte pas de réponse.";
   $("#titre").textContent = actif.nom;
   pastille($("#entete-pastille"), actif);
   $("#numero").textContent = groupe ? `${actif.nums.length} personnes` : actif.nums[0] === actif.nom ? "" : actif.nums[0] ?? "";
+  $("#numero").hidden = !groupe;
 }
 
 function changer(cible) {
@@ -104,25 +145,68 @@ function changer(cible) {
   msgs = new Map();
   locaux = [];
   suite = false;
+  vueDe.clear();
+  $("#fil").replaceChildren();
+  $("#fil").connus = new Map();
   $("#texte").value = brouillons.get(cible.id ?? "nouveau") ?? "";
+  const composeur = $("#ecrire").hidden;
   montrerPanneau();
   ajusterTexte(); // après l'affichage, sinon sa hauteur vaut zéro
-  dessiner(true);
+  if (composeur && !$("#ecrire").hidden) venir($("#ecrire"), { translate: "0 90px", scale: ".92" }, DOUX);
 }
 
 async function ouvrir(f) {
   if (f.id === actif?.id) return $("#texte").focus();
+  const ligne = $("#fils").connus?.get(f.id)?.querySelector(".pastille");
+  const depart = cadre(ligne);
   changer({ ...f });
+  arriverSur(depart);
   marquerVu();
   dessinerFils();
   $("#texte").focus();
   await charger(true);
 }
 
+// Sur téléphone, la photo touchée dans la liste s'envole et devient l'en-tête de la conversation.
+function versLigne(ligne) {
+  const e = cadre($("#entete")), p = cadre($("#entete-pastille"));
+  const zoom = ligne.width / p.width;
+  const axe = (o, t) => ligne[o] + ligne[t] / 2 - (e[o] + e[t] / 2) - (p[o] + p[t] / 2 - e[o] - e[t] / 2) * zoom;
+  return `translate(${axe("x", "width")}px, ${axe("y", "height")}px) scale(${zoom})`;
+}
+function arriverSur(depart) {
+  const e = $("#entete");
+  if (!etroit.matches) return void venir(e, { opacity: 0, scale: ".9", translate: "0 -8px" }, REBOND);
+  sortir([$("nav")], -40);
+  for (const x of [$("#conversation"), $(".retour")]) venir(x, { translate: "70px 0", opacity: 0 }, DOUX, { delay: 60 });
+  if (depart) venir(e, { transform: versLigne(depart) }, DOUX);
+}
+function sortir(liste, dx) {
+  for (const e of liste) partir(e, { visibility: "visible", opacity: 0, translate: `${dx}px 0` }, { duration: 130, easing: "ease-in" });
+}
+// Retour : l'en-tête redescend se poser sur sa ligne.
+async function fermer() {
+  const id = actif.id;
+  const e = $("#entete");
+  const montre = !e.hidden;
+  brouillons.set(id ?? "nouveau", $("#texte").value);
+  $("#texte").blur();
+  actif = null;
+  montrerPanneau();
+  dessinerFils();
+  sortir([$("#conversation"), $("#ecrire"), $("#lecture-seule"), $("#destinataire"), $(".retour")], 60);
+  venir($("nav"), { translate: "-30px 0", opacity: 0 }, DOUX, { delay: 70 });
+  const ligne = $("#fils").connus.get(id)?.querySelector(".pastille");
+  if (!montre || !ligne) return;
+  e.hidden = false;
+  await partir(e, { visibility: "visible", transform: versLigne(cadre(ligne)), opacity: 0 }, DOUX);
+  if (!actif) e.hidden = true;
+}
+
 // Recharge les derniers messages, ou la page d'avant si plusAncien.
 async function charger(auBout, plusAncien = false) {
   const cible = actif;
-  if (!cible?.id) return dessiner(auBout);
+  if (!cible?.id) return;
   const avant = plusAncien ? Math.min(...[...msgs.values()].map((m) => m.date)) : 0;
   try {
     const r = await tel("messages", { fil: cible.id, avant });
@@ -140,50 +224,91 @@ async function charger(auBout, plusAncien = false) {
     // un envoi local s'efface quand le téléphone l'a enregistré
     locaux = locaux.filter((l) => {
       const m = l.etat !== "attente" && r.liste.find((m) => m.sens !== "recu" && m.texte === l.texte && !l.avant.has(m.cle));
-      if (m) for (const x of locaux) x.avant.add(m.cle);
+      if (m) {
+        vueDe.set(m.cle, "l" + l.no); // même bulle à l'écran, elle ne réapparaît pas
+        for (const x of locaux) x.avant.add(m.cle);
+      }
       return !m;
     });
     dessiner(auBout);
   } catch (e) {
-    if (cible === actif && !msgs.size) $("#conversation").replaceChildren(el("p", { className: "jour", textContent: e.message }));
+    if (cible === actif && !msgs.size) $("#conversation").replaceChildren(el("p", { className: "heure", textContent: e.message }));
   }
 }
 
+const vueDe = new Map();
+let enBas = true;
+// Clavier qui s'ouvre, fenêtre redimensionnée : le dernier message reste visible.
+new ResizeObserver(() => enBas && ($("#conversation").scrollTop = $("#conversation").scrollHeight)).observe($("#conversation"));
 function dessiner(auBout) {
   const c = $("#conversation");
+  const fil = $("#fil");
   const colle = auBout || c.scrollHeight - c.scrollTop - c.clientHeight < 80;
   const distance = c.scrollHeight - c.scrollTop;
-  const liste = [...msgs.values()].sort((a, b) => a.date - b.date || (a.cle < b.cle ? -1 : 1));
-  const tout = [...liste, ...locaux.map((l) => ({ ...l, cle: "", sens: l.etat === "rate" ? "echec" : "encours", images: [], autres: 0 }))];
+  const premiere = !fil.children.length;
+  const ancre = [...fil.querySelectorAll(".bulle")].at(-1);
+  const avant = cadre(ancre)?.y;
+
+  const tout = [...msgs.values()].sort((a, b) => a.date - b.date || (a.cle < b.cle ? -1 : 1)).map((m) => ({ ...m, k: vueDe.get(m.cle) ?? m.cle }));
+  for (const l of locaux) tout.push({ ...l, k: "l" + l.no, sens: l.etat === "rate" ? "echec" : "encours", images: [], autres: 0 });
   const n = [];
   tout.forEach((m, i) => {
-    const p = tout[i - 1];
-    const s = tout[i + 1];
-    const proche = (a, b) => a && b && (a.sens === "recu") === (b.sens === "recu") && a.de === b.de && Math.abs(a.date - b.date) < 3e5 && cleJour(a.date) === cleJour(b.date);
-    if (!p || cleJour(p.date) !== cleJour(m.date)) n.push(el("div", { className: "jour", textContent: cleJour(m.date) === cleJour(Date.now()) ? "Aujourd'hui" : jourLong.format(m.date) }));
-    const debut = !proche(p, m);
-    const fin = !proche(m, s);
-    if (debut && m.de) n.push(el("div", { className: "de", textContent: m.de }));
-    const b = el("div", { className: ["bulle", m.sens === "recu" ? "recu" : "moi", m.sens === "encours" && "encours", debut && "debut", fin && "fin", m.images.length && "photo"].filter(Boolean).join(" ") });
-    for (const id of m.images) {
-      const img = el("img", { src: image(id), alt: "Photo", loading: "lazy" });
-      img.onload = () => colle && (c.scrollTop = c.scrollHeight);
-      img.onerror = () => img.replaceWith(el("span", { className: "t", textContent: "Photo illisible ici" }));
-      b.append(img);
-    }
-    const texte = [m.texte, m.autres && "Pièce jointe à ouvrir sur le téléphone"].filter(Boolean).join("\n");
-    if (texte) b.append(el("span", { className: "t", textContent: texte }));
-    n.push(b);
-    if (m.sens === "echec") {
-      const r = el("div", { className: "rate" }, m.erreur ?? "Non envoyé.", " ");
-      r.append(el("button", { textContent: "Renvoyer", onclick: () => { locaux = locaux.filter((l) => l.no !== m.no || !m.no); envoyer(m.texte); } }));
-      n.push(r);
-    } else if (fin) {
-      n.push(el("div", { className: "heure" + (m.sens === "recu" ? "" : " droite"), textContent: m.sens === "encours" ? "Envoi…" : heure.format(m.date) }));
+    const proche = (a, b) => a && b && (a.sens === "recu") === (b.sens === "recu") && a.de === b.de && Math.abs(a.date - b.date) < 3e5;
+    const debut = !proche(tout[i - 1], m);
+    if (!i || m.date - tout[i - 1].date > 36e5) n.push({ k: "h" + m.k, classe: "heure", texte: dateSeparateur(m.date) });
+    if (debut && m.de) n.push({ k: "d" + m.k, classe: "de", texte: m.de });
+    n.push({ k: m.k, m, classe: ["bulle", m.sens === "recu" ? "recu" : "moi", m.images.length && !m.texte && !m.autres && "seule", debut && "debut", !proche(m, tout[i + 1]) && "fin"].filter(Boolean).join(" ") });
+    if (m.sens === "echec") n.push({ k: "e" + m.k, classe: "etat echec", rate: m });
+    else if (i === tout.length - 1 && m.sens !== "recu") n.push({ k: "etat", classe: "etat", texte: m.sens === "encours" ? "Envoi…" : "Envoyé" });
+  });
+
+  const neufs = synchroniser(fil, n, ({ m }) => (m ? bulle(m, c) : el("div")), (e, o) => {
+    e.className = o.classe;
+    if (o.rate) {
+      e.replaceChildren((o.rate.erreur ?? "Non envoyé.") + " ", el("button", { textContent: "Renvoyer", onclick: () => { locaux = locaux.filter((l) => !o.rate.no || l.no !== o.rate.no); envoyer(o.rate.texte); } }));
+    } else if (!o.m && e.textContent !== o.texte) {
+      if (e.textContent) venir(e, { opacity: 0 }, VIF);
+      e.textContent = o.texte;
     }
   });
-  c.replaceChildren(...n);
   c.scrollTop = colle ? c.scrollHeight : c.scrollHeight - distance;
+  enBas = colle;
+
+  if (premiere) {
+    const vues = [...fil.children].slice(-14);
+    vues.forEach((e, i) => venir(e, { opacity: 0, translate: "0 34px" }, DOUX, { delay: (vues.length - i) * 13 }));
+    return;
+  }
+  if (!colle || !ancre) return neufs.filter((e) => e.matches(".moi")).forEach(decoller);
+  // Le fil monte d'un bloc, la nouvelle bulle le rejoint avec son propre élan.
+  const monte = avant - cadre(ancre).y;
+  if (monte > 0) venir(fil, { translate: `0 ${monte}px` }, DOUX, { delay: neufs.some((e) => e.matches(".moi")) ? ELAN : 0 });
+  for (const e of neufs) {
+    if (e.matches(".moi")) decoller(e);
+    else if (e.matches(".recu")) venir(e, { opacity: 0, scale: ".3", translate: "-14px 10px" }, REBOND, { delay: 40 });
+    else venir(e, { opacity: 0 }, VIF, { delay: 160 });
+  }
+}
+const ELAN = 70; // elle file d'abord sur le côté, puis monte
+// La bulle envoyée sort du champ de texte, passe sous le verre et file à sa place en courbe.
+function decoller(e) {
+  const b = cadre(e), champ = cadre($("#ecrire"));
+  const dx = champ.x + 6 - b.x, dy = champ.y + (champ.height - b.height) / 2 - b.y;
+  venir(e, { transform: `translateY(${dy}px)` }, DOUX, { delay: ELAN });
+  venir(e, { translate: `${dx}px 0` }, VIF);
+  venir(e, { backgroundColor: "color-mix(in srgb, var(--bleu) 55%, transparent)" }, { duration: 130, easing: "ease-out" });
+}
+function bulle(m, c) {
+  const b = el("div");
+  for (const id of m.images) {
+    const img = el("img", { src: image(id), alt: "Photo", loading: "lazy" });
+    img.onload = () => enBas && (c.scrollTop = c.scrollHeight);
+    img.onerror = () => img.replaceWith("Photo illisible ici\n");
+    b.append(img);
+  }
+  b.append([m.texte, m.autres && "Pièce jointe à ouvrir sur le téléphone"].filter(Boolean).join("\n"));
+  b.title = heure.format(m.date);
+  return b;
 }
 
 let numero = 0;
@@ -224,6 +349,7 @@ function ajusterTexte() {
   const t = $("#texte");
   t.style.height = "auto";
   t.style.height = t.scrollHeight + "px";
+  $("#ecrire").classList.toggle("pret", !!t.value.trim());
 }
 $("#texte").oninput = ajusterTexte;
 $("#texte").onkeydown = (e) => {
@@ -233,17 +359,39 @@ $("#texte").onkeydown = (e) => {
   }
 };
 
-for (const b of document.querySelectorAll(".retour")) b.onclick = () => {
-  brouillons.set(actif.id ?? "nouveau", $("#texte").value);
-  actif = null;
-  montrerPanneau();
+$(".retour").onclick = fermer;
+$("#entete").onclick = () => {
+  const n = $("#numero");
+  if (!n.textContent || actif.nums.length > 1) return;
+  const avant = cadre($("#titre"));
+  n.hidden = !n.hidden;
+  glisser($("#titre"), avant, REBOND);
+  if (!n.hidden) venir(n, { opacity: 0, translate: "0 -8px" }, REBOND);
+};
+
+/* Recherche */
+$("#loupe").onclick = () => {
+  const ouvre = $("nav").classList.toggle("recherche");
+  $("#chercher").tabIndex = ouvre ? 0 : -1;
+  if (ouvre) return $("#chercher").focus();
+  $("#chercher").value = "";
   dessinerFils();
 };
+$("#chercher").onkeydown = (e) => e.key === "Escape" && $("#loupe").click();
 
 /* Nouveau message */
 async function nouveau() {
+  if (actif?.id === null && !actif.nums.length) return $("#a").focus();
+  const plus = cadre($("#nouveau"));
   changer({ id: null, nums: [], nom: "" });
   dessinerFils();
+  if (etroit.matches) sortir([$("nav")], -40);
+  // le bouton + s'ouvre et devient le champ « À »
+  const d = $("#destinataire"), b = cadre(d);
+  const reste = b.width - plus.width;
+  venir(d, etroit.matches
+    ? { translate: `${plus.right - b.right}px ${plus.y - b.y}px`, clipPath: `inset(4px 0 4px ${reste}px round 24px)` }
+    : { translate: `${plus.x - b.x}px ${plus.y - b.y}px`, clipPath: `inset(6px ${reste}px 6px 0 round 24px)` }, DOUX);
   $("#a").value = "";
   proposer();
   $("#a").focus();
@@ -265,19 +413,18 @@ function proposer() {
   const l = propositions();
   choix = Math.min(choix, Math.max(0, l.length - 1));
   $("#a").ariaExpanded = String(l.length > 0);
-  $("#propositions").replaceChildren(...l.map((c, i) => {
-    const li = el("li", { role: "option", ariaSelected: String(i === choix), onmousedown: (e) => { e.preventDefault(); choisir(c); } },
-      el("span", { textContent: c.nom }), el("span", { className: "discret", textContent: c.num === c.nom ? "" : c.num }));
-    return li;
-  }));
+  const neufs = synchroniser($("#propositions"), l.map((c, i) => ({ k: c.nom + c.num, c, i })),
+    ({ c }) => el("li", { role: "option", onpointerdown: (e) => e.preventDefault(), onclick: () => choisir(c) },
+      el("span", { textContent: c.nom }), el("span", { className: "discret", textContent: c.num === c.nom ? "" : c.num })),
+    (li, { i }) => (li.ariaSelected = String(i === choix)));
+  cascade(neufs, { opacity: 0, translate: "0 -14px" }, 22, VIF);
   $("#propositions [aria-selected=true]")?.scrollIntoView({ block: "nearest" });
 }
 function choisir(c, garderTexte = false) {
   const texte = $("#texte").value;
   const f = fils.find((f) => f.nums.length === 1 && memeNumero(f.nums[0], c.num));
-  $("#propositions").replaceChildren();
   if (f) ouvrir(f);
-  else changer({ id: null, nums: [c.num], nom: c.nom });
+  else { changer({ id: null, nums: [c.num], nom: c.nom }); venir($("#entete"), { opacity: 0, scale: ".9" }, REBOND); }
   if (texte && !garderTexte) $("#texte").value = texte;
   brouillons.delete("nouveau");
   $("#texte").focus();
@@ -300,6 +447,8 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.key === "n") { e.preventDefault(); nouveau(); }
 });
 $("#conversation").onscroll = async () => {
+  const c = $("#conversation");
+  enBas = c.scrollHeight - c.scrollTop - c.clientHeight < 80;
   if ($("#conversation").scrollTop < 200 && suite && !charge) {
     charge = true;
     await charger(false, true);
@@ -325,20 +474,24 @@ async function toutCharger() {
     await chargerFils();
     ouvrirDemande();
     await charger(false);
-    if (!fils.length) $("#vide-texte").textContent = "Aucun SMS sur ce téléphone pour l'instant.";
+    if (!fils.length) $("#vide").textContent = "Aucun SMS sur ce téléphone pour l'instant.";
   } catch (e) {
     bandeau(e.message);
   }
 }
-function bandeau(t) {
-  $("#bandeau").textContent = t;
-  $("#bandeau").hidden = !t;
+let bandeauVoulu = "";
+async function bandeau(t) {
+  bandeauVoulu = t;
+  const b = $("#bandeau");
+  if (t && b.hidden) { b.textContent = t; b.hidden = false; venir(b, { opacity: 0, translate: "0 40px", scale: ".9" }, REBOND); }
+  else if (t) b.textContent = t;
+  else if (!b.hidden) { await partir(b, { opacity: 0, translate: "0 30px" }); b.hidden = !bandeauVoulu; }
 }
 ecouter("messages", {
   etat(e) {
     connecte = e.connecte;
     $("#envoyer").disabled = !connecte;
-    bandeau(connecte ? "" : e.relie ? `${e.nom} n'est pas joignable. Vérifie que le PC et le téléphone sont sur le même Wi-Fi.` : "Aucun téléphone relié. Ouvre Echo-system pour en ajouter un.");
+    bandeau(connecte ? "" : e.relie ? `${e.nom} n'est pas joignable. Même Wi-Fi que le PC ?` : "Relie un téléphone dans Echo-system.");
     if (!e.relie) { fils = []; actif = null; contacts = null; montrerPanneau(); dessinerFils(); }
     if (connecte) { contacts = null; toutCharger(); }
     lecture();
