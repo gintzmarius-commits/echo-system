@@ -8,7 +8,7 @@ main { display: grid; justify-items: center; margin-top: -76px; }
 circle { transform-box: fill-box; transform-origin: center; }
 #g-message { opacity: 0; }
 #fil-lien { fill: none; stroke: var(--bleu); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1; transition: stroke-dashoffset .5s, opacity .3s; stroke-dashoffset: 1; opacity: 0; }
-.connecte #fil-lien { stroke-dashoffset: 0; opacity: .85; transition-delay: .75s; }
+.connecte #fil-lien { stroke-dashoffset: 0; opacity: .85; }
 .etiquette { position: absolute; top: 190px; translate: -50% -50%; display: grid; justify-items: center; gap: 4px; text-align: center; line-height: 1.2; }
 .etiquette svg { width: 50px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; }
 #e-pc { left: 250px; width: 160px; }

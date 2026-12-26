@@ -42,6 +42,7 @@ async function relier() {
   venir($("#g-tel"), { transform: `translateX(${-ECART}px) scale(.55)` }, GOUTTE, { delay: 180 });
   venir($("#e-tel"), { opacity: 0, transform: `translateX(${-ECART}px) scale(.4)` }, GOUTTE, { delay: 180 });
   venir($("#ouvrir-messages"), { opacity: 0, translate: "0 80px", scale: ".8" }, REBOND, { delay: 420 });
+  venir($("#fil-lien"), { strokeDashoffset: 1, opacity: 0 }, DOUX, { delay: 800 });
 }
 // Le téléphone est réabsorbé, puis la carte ressort.
 async function separer() {
