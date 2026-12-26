@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Echo-system</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="echo.css">
+<body>
+<section class="mare" aria-label="Mes appareils">
+  <h1>Echo-system</h1>
+  <div class="ondes" id="ondes" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+  <div class="appareil pc">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="9" width="34" height="23" rx="3"/><path d="M3 38h42"/></svg>
+    <strong id="pc"></strong><span class="discret">Ce PC</span>
+  </div>
+  <div class="appareil tel" id="tel" hidden>
+    <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="13" y="4" width="22" height="40" rx="5"/><path d="M21 38h6"/></svg>
+    <strong id="tel-nom"></strong><span id="tel-etat"></span>
+  </div>
+</section>
+
+<aside>
+  <section id="associer" hidden>
+    <h2>Relie ton téléphone</h2>
+    <div class="qr"><img id="qr" alt="QR code à scanner avec l'appli Echo-system"></div>
+    <div id="etapes-scan">
+      <ol>
+        <li>Ouvre Echo-system sur ton téléphone.</li>
+        <li>Appuie sur « Scanner le QR code » et vise cet écran.</li>
+        <li>Garde les deux appareils sur le même Wi-Fi.</li>
+      </ol>
+      <button class="lien" id="voir-apk">Je n'ai pas encore l'appli Android</button>
+    </div>
+    <div id="etapes-apk" hidden>
+      <p>Scanne ce code avec l'appareil photo du téléphone pour télécharger l'appli, puis installe-la.</p>
+      <button class="lien" id="voir-scan">L'appli est installée, montrer le code de liaison</button>
+    </div>
+    <p id="erreur" class="erreur" role="alert"></p>
+  </section>
+
+  <section id="suite" hidden>
+    <h2>Applications</h2>
+    <button class="appli" id="ouvrir-messages">
+      <img src="messages.svg" alt="">
+      <span><span class="nom-appli">Messages for Windows</span><span class="discret">Lis et envoie les SMS de ton téléphone</span></span>
+    </button>
+    <h2>Téléphone relié</h2>
+    <p id="aide"></p>
+    <button class="lien" id="oublier">Retirer ce téléphone</button>
+  </section>
+</aside>
+
+<dialog id="confirmer">
+  <form method="dialog">
+    <h2>Retirer ce téléphone ?</h2>
+    <p>Ce PC n'aura plus accès à ses messages. Il faudra scanner un nouveau QR code pour le relier.</p>
+    <div class="choix"><button class="lien" value="non">Annuler</button><button class="bouton" value="oui">Retirer</button></div>
+  </form>
+</dialog>
+<script type="module" src="echo.js"></script>

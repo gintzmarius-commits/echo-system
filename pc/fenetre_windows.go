@@ -1,0 +1,253 @@
+package main
+
+import (
+	"log"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"sync/atomic"
+	"unsafe"
+
+	webview2 "github.com/jchv/go-webview2"
+	"golang.org/x/sys/windows"
+)
+
+var (
+	user32   = windows.NewLazySystemDLL("user32.dll")
+	shell32  = windows.NewLazySystemDLL("shell32.dll")
+	kernel32 = windows.NewLazySystemDLL("kernel32.dll")
+
+	pFindWindow      = user32.NewProc("FindWindowW")
+	pShowWindow      = user32.NewProc("ShowWindow")
+	pSetForeground   = user32.NewProc("SetForegroundWindow")
+	pIsIconic        = user32.NewProc("IsIconic")
+	pMessageBox      = user32.NewProc("MessageBoxW")
+	pGetDpiForSystem = user32.NewProc("GetDpiForSystem")
+	pGetMetrics      = user32.NewProc("GetSystemMetrics")
+	pRegisterClass   = user32.NewProc("RegisterClassExW")
+	pCreateWindow    = user32.NewProc("CreateWindowExW")
+	pDefWindowProc   = user32.NewProc("DefWindowProcW")
+	pGetMessage      = user32.NewProc("GetMessageW")
+	pDispatch        = user32.NewProc("DispatchMessageW")
+	pPostQuit        = user32.NewProc("PostQuitMessage")
+	pDestroyWindow   = user32.NewProc("DestroyWindow")
+	pLoadImage       = user32.NewProc("LoadImageW")
+	pCreatePopupMenu = user32.NewProc("CreatePopupMenu")
+	pAppendMenu      = user32.NewProc("AppendMenuW")
+	pTrackPopupMenu  = user32.NewProc("TrackPopupMenu")
+	pDestroyMenu     = user32.NewProc("DestroyMenu")
+	pGetCursorPos    = user32.NewProc("GetCursorPos")
+	pRegisterMessage = user32.NewProc("RegisterWindowMessageW")
+	pNotifyIcon      = shell32.NewProc("Shell_NotifyIconW")
+	pGetModule       = kernel32.NewProc("GetModuleHandleW")
+)
+
+func u16(s string) *uint16 {
+	p, _ := windows.UTF16PtrFromString(s)
+	return p
+}
+
+func remettreDevant(titre string) bool {
+	h, _, _ := pFindWindow.Call(uintptr(unsafe.Pointer(u16("webview"))), uintptr(unsafe.Pointer(u16(titre))))
+	if h == 0 {
+		return false
+	}
+	if r, _, _ := pIsIconic.Call(h); r != 0 {
+		pShowWindow.Call(h, 9) // SW_RESTORE
+	}
+	pSetForeground.Call(h)
+	return true
+}
+
+func alerte(s string) {
+	pMessageBox.Call(0, uintptr(unsafe.Pointer(u16(s))), uintptr(unsafe.Pointer(u16("Echo-system"))), 0x30)
+}
+
+func fenetre(titre, url string) {
+	runtime.LockOSThread()
+	dpi, _, _ := pGetDpiForSystem.Call()
+	ecranL, _, _ := pGetMetrics.Call(0)
+	ecranH, _, _ := pGetMetrics.Call(1)
+	w := webview2.NewWithOptions(webview2.WebViewOptions{
+		AutoFocus: true,
+		DataPath:  filepath.Join(dossier(), "fenetre-"+app),
+		WindowOptions: webview2.WindowOptions{
+			Title:  titre,
+			Width:  min(uint(1060*dpi/96), uint(ecranL*94/100)),
+			Height: min(uint(720*dpi/96), uint(ecranH*88/100)),
+			IconId: 1,
+			Center: true,
+		},
+	})
+	if w == nil {
+		alerte("Il manque un composant de Windows : installe « Microsoft Edge WebView2 Runtime » depuis le site de Microsoft, puis relance l'application.")
+		exec.Command("rundll32", "url.dll,FileProtocolHandler", "https://developer.microsoft.com/microsoft-edge/webview2/").Start()
+		return
+	}
+	defer w.Destroy()
+	w.Navigate(url)
+	w.Run()
+}
+
+type donneesIcone struct {
+	taille       uint32
+	hwnd         uintptr
+	id           uint32
+	drapeaux     uint32
+	message      uint32
+	icone        uintptr
+	bulle        [128]uint16
+	etat, masque uint32
+	info         [256]uint16
+	version      uint32
+	titre        [64]uint16
+	drapeauxInfo uint32
+	guid         windows.GUID
+	iconeGrande  uintptr
+}
+
+type classeFenetre struct {
+	taille, style            uint32
+	proc                     uintptr
+	extraClasse, extraFen    int32
+	instance, icone, curseur uintptr
+	fond                     uintptr
+	menu                     uintptr
+	nom                      *uint16
+	petite                   uintptr
+}
+
+type point struct{ x, y int32 }
+
+type message struct {
+	hwnd   uintptr
+	msg    uint32
+	wp, lp uintptr
+	temps  uint32
+	pt     point
+	_      uint32
+}
+
+func copier(dst []uint16, s string) {
+	u, err := windows.UTF16FromString(s)
+	if err != nil {
+		return
+	}
+	if len(u) > len(dst) {
+		u = append(u[:len(dst)-2:len(dst)-2], '…', 0)
+	}
+	copy(dst, u)
+}
+
+const (
+	msgIcone    = 0x8001
+	nifMessage  = 0x1
+	nifIcone    = 0x2
+	nifBulle    = 0x4
+	nifInfo     = 0x10
+	clicGauche  = 0x202
+	clicDroit   = 0x205
+	clicBulle   = 0x405 // NIN_BALLOONUSERCLICK
+	msgDetruire = 0x2
+)
+
+// zoneNotification affiche l'icône près de l'horloge et les notifications de messages.
+func zoneNotification(n *noyau) {
+	runtime.LockOSThread()
+	inst, _, _ := pGetModule.Call(0)
+	icone, _, _ := pLoadImage.Call(inst, 1, 1, 0, 0, 0x40)
+	var dernierFil atomic.Int64
+	var hwnd uintptr
+
+	base := func(drapeaux uint32) donneesIcone {
+		d := donneesIcone{hwnd: hwnd, id: 1, drapeaux: drapeaux, message: msgIcone, icone: icone}
+		d.taille = uint32(unsafe.Sizeof(d))
+		copier(d.bulle[:], "Echo-system")
+		return d
+	}
+	poser := func() {
+		d := base(nifMessage | nifIcone | nifBulle)
+		pNotifyIcon.Call(0, uintptr(unsafe.Pointer(&d)))
+	}
+	ouvrir := func(nom string, args ...string) {
+		if err := lancer(nom, args...); err != nil {
+			log.Print(err)
+		}
+	}
+	menu := func() {
+		m, _, _ := pCreatePopupMenu.Call()
+		defer pDestroyMenu.Call(m)
+		for i, t := range []string{"Ouvrir Echo-system", "Ouvrir Messages", "Quitter"} {
+			pAppendMenu.Call(m, 0, uintptr(i+1), uintptr(unsafe.Pointer(u16(t))))
+		}
+		var p point
+		pGetCursorPos.Call(uintptr(unsafe.Pointer(&p)))
+		pSetForeground.Call(hwnd) // sinon le menu ne se ferme pas quand on clique ailleurs
+		r, _, _ := pTrackPopupMenu.Call(m, 0x100, uintptr(p.x), uintptr(p.y), 0, hwnd, 0)
+		switch r {
+		case 1:
+			ouvrir("echo-system")
+		case 2:
+			ouvrir("messages")
+		case 3:
+			pDestroyWindow.Call(hwnd)
+		}
+	}
+	barreRecreee, _, _ := pRegisterMessage.Call(uintptr(unsafe.Pointer(u16("TaskbarCreated"))))
+	proc := windows.NewCallback(func(h, msg, wp, lp uintptr) uintptr {
+		switch msg {
+		case msgIcone:
+			switch lp & 0xffff {
+			case clicGauche:
+				ouvrir("echo-system")
+			case clicDroit:
+				menu()
+			case clicBulle:
+				fil := dernierFil.Load()
+				n.diffuser("ouvrir", fil)
+				ouvrir("messages", "--fil", strconv.FormatInt(fil, 10))
+			}
+			return 0
+		case msgDetruire:
+			d := base(0)
+			pNotifyIcon.Call(2, uintptr(unsafe.Pointer(&d)))
+			pPostQuit.Call(0)
+			return 0
+		case barreRecreee: // l'explorateur Windows a redémarré
+			poser()
+			return 0
+		}
+		r, _, _ := pDefWindowProc.Call(h, msg, wp, lp)
+		return r
+	})
+	c := classeFenetre{proc: proc, instance: inst, icone: icone, nom: u16("EchoNoyau")}
+	c.taille = uint32(unsafe.Sizeof(c))
+	pRegisterClass.Call(uintptr(unsafe.Pointer(&c)))
+	hwnd, _, _ = pCreateWindow.Call(0, uintptr(unsafe.Pointer(c.nom)), uintptr(unsafe.Pointer(c.nom)), 0, 0, 0, 0, 0, 0, 0, inst, 0)
+	poser()
+
+	n.mu.Lock()
+	n.notifier = func(titre, texte string, fil int64) {
+		dernierFil.Store(fil)
+		d := base(nifInfo)
+		d.drapeauxInfo = 0x4 | 0x20 // notre icône, en grand
+		d.iconeGrande = icone
+		copier(d.titre[:], titre)
+		if texte == "" {
+			texte = "Nouveau message"
+		}
+		copier(d.info[:], texte)
+		pNotifyIcon.Call(1, uintptr(unsafe.Pointer(&d)))
+	}
+	n.mu.Unlock()
+
+	var m message
+	for {
+		r, _, _ := pGetMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
+		if int32(r) <= 0 {
+			return
+		}
+		pDispatch.Call(uintptr(unsafe.Pointer(&m)))
+	}
+}

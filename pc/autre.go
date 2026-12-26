@@ -1,0 +1,14 @@
+//go:build !windows
+
+package main
+
+import "fmt"
+
+// Hors Windows, seul le noyau tourne : il sert aux tests automatiques.
+func zoneNotification(n *noyau) {
+	n.notifier = func(titre, _ string, fil int64) { fmt.Println("notification", titre, fil) }
+	select {}
+}
+func remettreDevant(string) bool { return false }
+func alerte(s string)            { fmt.Println(s) }
+func fenetre(_, url string)      { fmt.Println(url) }

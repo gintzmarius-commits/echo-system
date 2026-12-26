@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Messages for Windows</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="messages.css">
+<body>
+<nav aria-label="Conversations">
+  <header>
+    <h1>Messages</h1>
+    <button id="nouveau" class="rond" title="Nouveau message (Ctrl+N)" aria-label="Nouveau message">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </header>
+  <input id="chercher" type="search" placeholder="Rechercher une conversation" aria-label="Rechercher une conversation">
+  <ul id="fils"></ul>
+</nav>
+<main>
+  <p id="bandeau" role="status" hidden></p>
+  <header id="entete" hidden>
+    <span class="pastille" id="entete-pastille" aria-hidden="true"></span>
+    <div><h2 id="titre"></h2><span class="discret" id="numero"></span></div>
+  </header>
+  <div id="destinataire" hidden>
+    <label for="a">À</label>
+    <input id="a" placeholder="Nom ou numéro" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="propositions">
+    <ul id="propositions" role="listbox"></ul>
+  </div>
+  <div id="vide">
+    <img src="messages.svg" alt="">
+    <p id="vide-texte">Choisis une conversation à gauche, ou écris un nouveau message.</p>
+  </div>
+  <div id="conversation" tabindex="-1" hidden></div>
+  <form id="ecrire" hidden>
+    <textarea id="texte" rows="1" placeholder="Écris un SMS" aria-label="Message"></textarea>
+    <button class="bouton" id="envoyer">Envoyer</button>
+  </form>
+  <p id="lecture-seule" class="discret" hidden></p>
+</main>
+<script type="module" src="messages.js"></script>

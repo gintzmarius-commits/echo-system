@@ -1,0 +1,7 @@
+*.syso
+/pc/echo-system*
+/pc/messages*.exe
+/out/
+.gradle/
+build/
+local.properties

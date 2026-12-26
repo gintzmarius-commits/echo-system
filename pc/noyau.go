@@ -1,0 +1,361 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+const (
+	portLien  = "47800" // téléphone -> PC, sur le réseau local
+	portLocal = "47801" // fenêtres -> noyau, sur ce PC uniquement
+	dureeQR   = 10 * time.Minute
+)
+
+type telephone struct {
+	ID  string `json:"id"`
+	Cle []byte `json:"cle"`
+	Nom string `json:"nom"`
+}
+
+type config struct {
+	Jeton string `json:"jeton"`
+	// shortcut: un seul téléphone à la fois, passer à une liste quand un deuxième appareil arrive.
+	Tel *telephone `json:"tel,omitempty"`
+}
+
+type noyau struct {
+	mu        sync.Mutex
+	cfg       config
+	enAttente *telephone // QR affiché, pas encore scanné
+	expire    time.Time
+	ses       *session
+	abonnes   map[chan []byte]bool
+	lecture   bool // la fenêtre Messages est au premier plan
+	notifier  func(titre, texte string, fil int64)
+}
+
+func dossier() string {
+	d := os.Getenv("ECHO_DIR")
+	if d == "" {
+		base, err := os.UserCacheDir() // %LOCALAPPDATA% sous Windows
+		if err != nil {
+			log.Fatal(err)
+		}
+		d = filepath.Join(base, "Echo-system")
+	}
+	if err := os.MkdirAll(d, 0o700); err != nil {
+		log.Fatal(err)
+	}
+	return d
+}
+
+func lireConfig() (c config, err error) {
+	b, err := os.ReadFile(filepath.Join(dossier(), "config.json"))
+	if err != nil {
+		return c, err
+	}
+	return c, json.Unmarshal(b, &c)
+}
+
+func (n *noyau) sauver() error {
+	b, err := json.MarshalIndent(n.cfg, "", " ")
+	if err != nil {
+		return err
+	}
+	f := filepath.Join(dossier(), "config.json")
+	if err := os.WriteFile(f+".tmp", b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(f+".tmp", f)
+}
+
+func alea(n int) []byte {
+	b := make([]byte, n)
+	rand.Read(b)
+	return b
+}
+
+func nouveauNoyau() (*noyau, error) {
+	n := &noyau{abonnes: map[chan []byte]bool{}, notifier: func(string, string, int64) {}}
+	c, err := lireConfig()
+	if err != nil && !os.IsNotExist(err) {
+		log.Printf("config illisible, on repart de zéro : %v", err)
+		c = config{}
+	}
+	n.cfg = c
+	if n.cfg.Jeton == "" {
+		n.cfg.Jeton = hex.EncodeToString(alea(32))
+	}
+	return n, n.sauver()
+}
+
+type etat struct {
+	PC       string `json:"pc"`
+	Relie    bool   `json:"relie"`
+	Connecte bool   `json:"connecte"`
+	Nom      string `json:"nom"`
+}
+
+func nomPC() string {
+	h, _ := os.Hostname()
+	return h
+}
+
+func (n *noyau) etat() etat {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	e := etat{PC: nomPC(), Relie: n.cfg.Tel != nil, Connecte: n.ses != nil}
+	if n.cfg.Tel != nil {
+		e.Nom = n.cfg.Tel.Nom
+	}
+	return e
+}
+
+func (n *noyau) diffuser(ev string, p any) {
+	b, err := json.Marshal(map[string]any{"ev": ev, "p": p})
+	if err != nil {
+		return
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	for ch := range n.abonnes {
+		select {
+		case ch <- b:
+		default: // fenêtre trop lente : elle se recharge à la reconnexion
+		}
+	}
+}
+
+// adresses liste les IPv4 du PC, celle qui sort vers Internet en premier.
+func adresses() []string {
+	var l []string
+	if c, err := net.Dial("udp4", "8.8.8.8:53"); err == nil {
+		l = append(l, c.LocalAddr().(*net.UDPAddr).IP.String())
+		c.Close()
+	}
+	ifs, _ := net.Interfaces()
+	for _, i := range ifs {
+		if i.Flags&net.FlagUp == 0 || i.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		ads, _ := i.Addrs()
+		for _, a := range ads {
+			ip, ok := a.(*net.IPNet)
+			if !ok || ip.IP.To4() == nil || ip.IP.IsLinkLocalUnicast() {
+				continue
+			}
+			if s := ip.IP.String(); len(l) == 0 || s != l[0] {
+				l = append(l, s)
+			}
+		}
+	}
+	return l
+}
+
+// associer prépare un nouveau QR code. Le précédent ne marche plus.
+func (n *noyau) associer() (string, error) {
+	t := &telephone{ID: hex.EncodeToString(alea(8)), Cle: alea(32)}
+	n.mu.Lock()
+	n.enAttente, n.expire = t, time.Now().Add(dureeQR)
+	n.mu.Unlock()
+	b, err := json.Marshal(map[string]any{"i": t.ID, "k": t.Cle, "a": adresses(), "n": nomPC()})
+	return "ECHO1:" + base64.RawURLEncoding.EncodeToString(b), err
+}
+
+func (n *noyau) oublier() error {
+	n.mu.Lock()
+	n.cfg.Tel, n.enAttente = nil, nil
+	s := n.ses
+	err := n.sauver()
+	n.mu.Unlock()
+	if s != nil {
+		s.fermer()
+	}
+	n.diffuser("etat", n.etat())
+	return err
+}
+
+func (n *noyau) chercher(id string) *telephone {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if t := n.cfg.Tel; t != nil && t.ID == id {
+		return t
+	}
+	if t := n.enAttente; t != nil && t.ID == id && time.Now().Before(n.expire) {
+		return t
+	}
+	return nil
+}
+
+func (n *noyau) lien(w http.ResponseWriter, r *http.Request) {
+	ws, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer ws.CloseNow()
+	ws.SetReadLimit(4 << 10)
+	ctx, stop := context.WithTimeout(context.Background(), 10*time.Second)
+	defer stop()
+
+	_, b, err := ws.Read(ctx)
+	var h struct {
+		ID string `json:"id"`
+		N  []byte `json:"n"`
+	}
+	if err != nil || json.Unmarshal(b, &h) != nil || len(h.N) != 16 {
+		return
+	}
+	t := n.chercher(h.ID)
+	if t == nil {
+		ws.Close(4001, "inconnu")
+		return
+	}
+	nPC := alea(16)
+	b, _ = json.Marshal(map[string]any{"n": nPC})
+	if ws.Write(ctx, websocket.MessageText, b) != nil {
+		return
+	}
+	recu, envoi, err := deriver(t.Cle, h.N, nPC)
+	if err != nil {
+		return
+	}
+	s := &session{ws: ws, recu: recu, envoi: envoi, attente: map[int64]chan paquet{}}
+	s.fin, s.fermer = context.WithCancel(context.Background())
+	defer s.fermer()
+
+	// Le premier paquet chiffré prouve que le téléphone possède la clé.
+	p, err := s.lire(ctx)
+	var bonjour struct {
+		Nom string `json:"nom"`
+	}
+	if err != nil || p.Ev != "bonjour" || json.Unmarshal(p.P, &bonjour) != nil {
+		log.Printf("liaison refusée : %v", err)
+		return
+	}
+	n.mu.Lock()
+	if n.cfg.Tel != t && n.enAttente != t { // oublié ou remplacé entre-temps
+		n.mu.Unlock()
+		return
+	}
+	if n.enAttente == t {
+		n.enAttente = nil
+	}
+	t.Nom = bonjour.Nom
+	n.cfg.Tel = t
+	if err := n.sauver(); err != nil {
+		log.Printf("sauvegarde impossible : %v", err)
+	}
+	ancienne := n.ses
+	n.ses = s
+	n.mu.Unlock()
+	if ancienne != nil {
+		ancienne.fermer()
+	}
+	defer func() {
+		n.mu.Lock()
+		if n.ses == s {
+			n.ses = nil
+		}
+		n.mu.Unlock()
+		n.diffuser("etat", n.etat())
+		log.Print("téléphone déconnecté")
+	}()
+	moi, _ := json.Marshal(map[string]string{"nom": nomPC()})
+	if s.ecrire(paquet{Ev: "bonjour", P: moi}) != nil {
+		return
+	}
+	log.Print("téléphone connecté")
+	n.diffuser("etat", n.etat())
+	ws.SetReadLimit(32 << 20) // les photos des MMS
+
+	go func() {
+		for {
+			select {
+			case <-s.fin.Done():
+				ws.CloseNow()
+				return
+			case <-time.After(30 * time.Second):
+				c, stop := context.WithTimeout(s.fin, 15*time.Second)
+				if ws.Ping(c) != nil {
+					s.fermer()
+				}
+				stop()
+			}
+		}
+	}()
+
+	for {
+		p, err := s.lire(s.fin)
+		if err != nil {
+			return
+		}
+		switch {
+		case p.Ev == "recu":
+			var m struct {
+				Fil   int64  `json:"fil"`
+				Nom   string `json:"nom"`
+				Texte string `json:"texte"`
+			}
+			if json.Unmarshal(p.P, &m) != nil {
+				continue
+			}
+			n.mu.Lock()
+			lecture, notifier := n.lecture, n.notifier
+			n.mu.Unlock()
+			if !lecture {
+				notifier(m.Nom, m.Texte, m.Fil)
+			}
+			n.diffuser("recu", p.P)
+		case p.Ev != "":
+			n.diffuser(p.Ev, p.P)
+		default:
+			s.repondre(p)
+		}
+	}
+}
+
+// repondreRecherche aide un téléphone déjà relié à retrouver le PC quand son adresse change.
+func (n *noyau) repondreRecherche(c net.PacketConn) {
+	b := make([]byte, 256)
+	for {
+		k, de, err := c.ReadFrom(b)
+		if err != nil {
+			return
+		}
+		if id, ok := strings.CutPrefix(string(b[:k]), "ECHO?"); ok && n.chercher(id) != nil {
+			c.WriteTo([]byte("ECHO!"+id), de)
+		}
+	}
+}
+
+// demarrer renvoie false si un noyau tourne déjà.
+func (n *noyau) demarrer() bool {
+	local, err := net.Listen("tcp4", "127.0.0.1:"+portLocal)
+	if err != nil {
+		return false
+	}
+	go http.Serve(local, n.web())
+	mux := http.NewServeMux()
+	mux.HandleFunc("/lien", n.lien)
+	srv := &http.Server{Addr: ":" + portLien, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	go func() { log.Printf("port %s : %v", portLien, srv.ListenAndServe()) }()
+	if u, err := net.ListenPacket("udp4", ":"+portLien); err == nil {
+		go n.repondreRecherche(u)
+	} else {
+		log.Printf("recherche automatique indisponible : %v", err)
+	}
+	return true
+}
