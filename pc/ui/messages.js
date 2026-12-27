@@ -180,7 +180,7 @@ async function ouvrir(f) {
   else if (!avant) venir($("#entete"), { translate: "0 -90px" });
   marquerVu();
   dessinerFils();
-  $("#texte").focus();
+  if (!etroit.matches) $("#texte").focus(); // sur téléphone, le clavier cacherait la conversation
   await charger(true);
 }
 
