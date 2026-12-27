@@ -4,7 +4,6 @@ plugins {
 }
 
 val numero = rootProject.file("../VERSION").readText().trim()
-val cle: String? = System.getenv("SIGNATURE")?.trim()?.ifEmpty { null }
 
 android {
     namespace = "fr.echosystem"
@@ -16,16 +15,9 @@ android {
         versionName = numero
         versionCode = numero.split(".").fold(0) { n, x -> n * 1000 + x.toInt() }
     }
-    signingConfigs {
-        if (cle != null) create("echo") {
-            storeFile = rootProject.file("signature.p12")
-            storePassword = cle
-            keyAlias = "echo"
-            keyPassword = cle
-        }
-    }
     buildTypes {
-        release { signingConfig = signingConfigs.findByName("echo") ?: signingConfigs.getByName("debug") }
+        // Signée ensuite avec la vraie clé, qui ne passe jamais par GitHub (voir publier.yml).
+        release { signingConfig = signingConfigs.getByName("debug") }
     }
     // L'interface est exactement celle du PC : mêmes fichiers.
     sourceSets["main"].assets.srcDir("../../pc/ui")

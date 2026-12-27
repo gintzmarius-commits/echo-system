@@ -28,14 +28,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.14.3 }
       - run: cd android && gradle --no-daemon -q testDebugUnitTest assembleDebug assembleRelease 2>&1 | tee ../gradle.txt; exit ${PIPESTATUS[0]}
-        env: { SIGNATURE: "${{ secrets.SIGNATURE }}" }
       - run: |
           mkdir out
           cp android/app/build/outputs/apk/debug/app-debug.apk out/essai.apk
           cp android/app/build/outputs/apk/release/app-release.apk out/Echo-system.apk
-          $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs out/Echo-system.apk | tee signature.txt
+          cp $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/lib/apksigner.jar out/
       - uses: actions/upload-artifact@v4
-        with: { name: android, path: out/*.apk }
+        with: { name: android, path: out/* }
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: captures-gradle, path: "*.txt" }
@@ -100,16 +99,16 @@ jobs:
           git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Captures de ${{ github.sha }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" captures
 
-  publier:
+  # Tout est bon : range les fichiers dans la branche « a-signer ». La signature se fait hors de GitHub.
+  preparer:
     needs: [essai-android, essai-windows]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { path: fichiers }
-      - env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          V=$(cat VERSION)
-          if gh release view "v$V" >/dev/null 2>&1; then echo "v$V existe déjà"; exit 0; fi
-          gh release create "v$V" --target "$GITHUB_SHA" --title "Echo-system $V" --notes-file NOUVEAUTES.md \
-            fichiers/pc/Echo-system-Installation.exe fichiers/android/Echo-system.apk
+        with: { path: tout }
+      - run: |
+          mkdir a && cd a && cp ../tout/pc/Echo-system-Installation.exe ../tout/android/Echo-system.apk ../tout/android/apksigner.jar .
+          echo "${{ github.sha }}" > commit.txt
+          git init -q -b a-signer && git add -A
+          git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Fichiers de ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" a-signer

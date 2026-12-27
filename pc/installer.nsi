@@ -27,7 +27,7 @@ FunctionEnd
 !macro Fermer
   nsExec::Exec 'taskkill /F /IM echo-system.exe'
   nsExec::Exec 'taskkill /F /IM messages.exe'
-  Sleep 500
+  Sleep 1500 ; Windows libère les fichiers un peu après
 !macroend
 !macro OubliePareFeu
   nsExec::Exec 'netsh advfirewall firewall delete rule name="Echo-system"'

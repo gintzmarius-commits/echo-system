@@ -30,7 +30,7 @@ try:
     attendre("le noyau répond", lambda: api("etat")["pc"])
     adb("install", "-g", sys.argv[1])
     adb("shell", "am", "start", "-n", "fr.echosystem/.EchoActivity")
-    time.sleep(8)
+    time.sleep(20)
     capture("1-echo-android")
     adb("shell", "cmd", "notification", "allow_listener", "fr.echosystem/fr.echosystem.Ecoute")
     adb("emu", "sms", "send", "0639981204", "Avant la liaison")
@@ -40,7 +40,7 @@ try:
     adb("shell", "am", "start", "-n", "fr.echosystem/.EssaiActivity", "--es", "code", code)
     attendre("téléphone relié", lambda: api("etat")["connecte"])
     f = attendre("un SMS d'avant la liaison est là", lambda: fil("Avant la liaison"))
-    assert f["nums"] == ["0639981204"], f
+    assert f["nums"][0].endswith("639981204"), f  # l'émulateur, américain, écrit +1…
 
     adb("emu", "sms", "send", "0639981204", "On y va demain ?")
     attendre("un SMS reçu arrive sur le PC", lambda: fil("On y va demain ?"))

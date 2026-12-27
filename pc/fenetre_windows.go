@@ -168,7 +168,9 @@ func zoneNotification(n *noyau) {
 	}
 	poser := func() {
 		d := base(nifMessage | nifIcone | nifBulle)
-		pNotifyIcon.Call(0, uintptr(unsafe.Pointer(&d)))
+		if ok, _, err := pNotifyIcon.Call(0, uintptr(unsafe.Pointer(&d))); ok == 0 {
+			log.Printf("icône refusée : %v", err)
+		}
 	}
 	ouvrir := func(nom string, args ...string) {
 		if err := lancer(nom, args...); err != nil {
@@ -238,7 +240,9 @@ func zoneNotification(n *noyau) {
 			texte = "Nouveau message"
 		}
 		copier(d.info[:], texte)
-		pNotifyIcon.Call(1, uintptr(unsafe.Pointer(&d)))
+		if ok, _, err := pNotifyIcon.Call(1, uintptr(unsafe.Pointer(&d))); ok == 0 {
+			log.Printf("notification refusée : %v", err)
+		}
 	}
 	n.mu.Unlock()
 

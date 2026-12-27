@@ -1,0 +1,19 @@
+name: Publier
+# La branche « publication » contient les fichiers essayés par Fabrique, avec l'APK signé.
+on:
+  push:
+    branches: [publication]
+permissions:
+  contents: write
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: L'APK porte bien notre signature
+        run: $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs publication/Echo-system.apk | tee /dev/stderr | grep -q 23a696225374ef0e832a86a5f38d5a3e041e501cbb46ea10aab3d865ea7de594
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=$(cat VERSION)
+          gh release create "v$V" --target "$(cat publication/commit.txt)" --title "Echo-system $V" --notes-file NOUVEAUTES.md publication/Echo-system-Installation.exe publication/Echo-system.apk
