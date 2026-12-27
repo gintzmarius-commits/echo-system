@@ -1,0 +1,74 @@
+Unicode true
+!include MUI2.nsh
+Name "Echo-system"
+OutFile "..\out\Echo-system-Installation.exe"
+InstallDir "$PROGRAMFILES64\Echo-system"
+RequestExecutionLevel admin
+SetCompressor /SOLID lzma
+!define MUI_ICON "winres\echo-system.ico"
+!define CLE "Software\Microsoft\Windows\CurrentVersion\Uninstall\Echo-system"
+!define MUI_WELCOMEPAGE_TITLE "Echo-system"
+!define MUI_WELCOMEPAGE_TEXT "Cette suite installe Echo-system et Messages for Windows.$\r$\n$\r$\nClique sur Installer pour commencer."
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_INSTFILES
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_TEXT "Ouvrir Echo-system"
+!define MUI_FINISHPAGE_RUN_FUNCTION Ouvrir
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "French"
+
+; Passe par l'explorateur pour ne pas ouvrir l'appli en administrateur.
+Function Ouvrir
+  Exec '"$WINDIR\explorer.exe" "$INSTDIR\echo-system.exe"'
+FunctionEnd
+
+!macro Fermer
+  nsExec::Exec 'taskkill /F /IM echo-system.exe'
+  nsExec::Exec 'taskkill /F /IM messages.exe'
+  Sleep 500
+!macroend
+!macro OubliePareFeu
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="Echo-system"'
+!macroend
+
+Section
+  SetShellVarContext all
+  SetRegView 64
+  !insertmacro Fermer
+  SetOutPath "$INSTDIR"
+  File "..\out\echo-system.exe"
+  File "..\out\messages.exe"
+  WriteUninstaller "$INSTDIR\desinstaller.exe"
+  CreateShortcut "$SMPROGRAMS\Echo-system.lnk" "$INSTDIR\echo-system.exe"
+  CreateShortcut "$SMPROGRAMS\Messages for Windows.lnk" "$INSTDIR\messages.exe"
+  CreateShortcut "$DESKTOP\Echo-system.lnk" "$INSTDIR\echo-system.exe"
+  CreateShortcut "$DESKTOP\Messages for Windows.lnk" "$INSTDIR\messages.exe"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "Echo-system" '"$INSTDIR\echo-system.exe" --noyau'
+  WriteRegStr HKLM "${CLE}" "DisplayName" "Echo-system"
+  WriteRegStr HKLM "${CLE}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKLM "${CLE}" "DisplayIcon" "$INSTDIR\echo-system.exe"
+  WriteRegStr HKLM "${CLE}" "Publisher" "Echo-system"
+  WriteRegStr HKLM "${CLE}" "UninstallString" '"$INSTDIR\desinstaller.exe"'
+  ; Le téléphone doit pouvoir joindre le PC, mais seulement depuis le réseau local.
+  !insertmacro OubliePareFeu
+  nsExec::Exec 'netsh advfirewall firewall add rule name="Echo-system" dir=in action=allow program="$INSTDIR\echo-system.exe" profile=any remoteip=localsubnet'
+SectionEnd
+
+Section Uninstall
+  SetShellVarContext all
+  SetRegView 64
+  !insertmacro Fermer
+  !insertmacro OubliePareFeu
+  Delete "$INSTDIR\echo-system.exe"
+  Delete "$INSTDIR\messages.exe"
+  Delete "$INSTDIR\desinstaller.exe"
+  RMDir "$INSTDIR"
+  Delete "$SMPROGRAMS\Echo-system.lnk"
+  Delete "$SMPROGRAMS\Messages for Windows.lnk"
+  Delete "$DESKTOP\Echo-system.lnk"
+  Delete "$DESKTOP\Messages for Windows.lnk"
+  DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "Echo-system"
+  DeleteRegKey HKLM "${CLE}"
+SectionEnd

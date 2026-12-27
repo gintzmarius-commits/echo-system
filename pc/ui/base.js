@@ -27,7 +27,18 @@ export function synchroniser(parent, objets, creer, habiller) {
 // Photos des MMS et des contacts : même demande au téléphone.
 export const image = (id) => "/api/image/" + encodeURIComponent(id);
 
+// Sur PC, le noyau répond en HTTP. Dans l'appli Android, EchoPont (Ecrans.kt) prend sa place.
+const pont = window.EchoPont;
+const attente = new Map();
+let no = 0;
+window.EchoReponse = (n, ok, v) => {
+  const [oui, non] = attente.get(n);
+  attente.delete(n);
+  ok ? oui(v) : non(new Error(v.erreur));
+};
+
 export async function api(chemin, corps = {}) {
+  if (pont) return new Promise((oui, non) => { attente.set(++no, [oui, non]); pont.appeler(no, chemin, JSON.stringify(corps)); });
   const r = await fetch("/api/" + chemin, { method: "POST", body: JSON.stringify(corps) }).catch(() => null);
   if (!r) throw new Error("Echo-system s'est arrêté. Ferme puis rouvre cette fenêtre.");
   const v = await r.json();
@@ -36,9 +47,11 @@ export async function api(chemin, corps = {}) {
 }
 
 export function ecouter(app, suivi) {
-  const s = new EventSource("/api/evenements?app=" + app);
-  s.onmessage = (e) => {
-    const { ev, p } = JSON.parse(e.data);
-    suivi[ev]?.(p);
-  };
+  const recevoir = ({ ev, p }) => suivi[ev]?.(p);
+  if (pont) {
+    window.EchoEvenement = recevoir;
+    api("etat").then((p) => suivi.etat?.(p));
+    return;
+  }
+  new EventSource("/api/evenements?app=" + app).onmessage = (e) => recevoir(JSON.parse(e.data));
 }

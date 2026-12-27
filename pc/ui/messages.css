@@ -22,6 +22,7 @@ nav h1 { font-size: 27px; flex: 1; transition: translate var(--glisse-duree) var
 #fils .corps { min-width: 0; }
 #fils .nom, #fils .extrait { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fils .nom { font-weight: 600; }
+#fils small { font-weight: 500; font-size: 12.5px; color: var(--encre-2); margin-left: 7px; }
 #fils .extrait { color: var(--encre-2); font-size: 14px; }
 #fils time { font-size: 12.5px; color: var(--encre-2); align-self: start; padding-top: 4px; }
 #fils i { width: 10px; height: 10px; border-radius: 50%; background: var(--bleu); grid-column: 3; justify-self: end; scale: 0; transition: scale var(--ressort-duree) var(--ressort); }
@@ -86,21 +87,24 @@ main { position: relative; min-width: 0; min-height: 0; }
   nav { transition: translate var(--glisse-duree) var(--glisse); }
   body.ouvert nav { translate: -104% 0; visibility: hidden; transition: translate var(--glisse-duree) var(--glisse), visibility 0s var(--glisse-duree); }
   #choisi, #vide { display: none; }
-  nav header { padding: 16px 14px 12px 22px; }
+  nav header { padding: calc(16px + var(--haut, 0px)) 14px 12px 22px; }
   nav h1 { font-size: 32px; }
   .rond { width: 46px; height: 46px; }
   #chercher { height: 46px; right: 70px; border-radius: 23px; clip-path: inset(0 0 0 calc(100% - 46px) round 23px); font-size: 16px; }
-  #liste { padding: 2px 8px 16px; }
+  #liste { padding: 2px 8px calc(16px + var(--bas, 0px)); }
   #fils button { grid-template-columns: 54px 1fr auto; padding: 11px 14px 11px 10px; }
   #fils .pastille { width: 54px; height: 54px; }
   #fils .extrait { font-size: 15px; }
-  .retour { display: grid; position: absolute; left: 12px; top: 16px; transition: translate var(--glisse-duree) var(--glisse); }
+  .retour { display: grid; position: absolute; left: 12px; top: calc(16px + var(--haut, 0px)); transition: translate var(--glisse-duree) var(--glisse); }
   body:not(.ouvert) .retour { translate: -90px 0; }
-  #conversation { padding: 84px 14px 84px; }
+  #entete { top: calc(14px + var(--haut, 0px)); }
+  #conversation { padding: calc(84px + var(--haut, 0px)) 14px calc(84px + var(--bas, 0px)); }
   .bulle { max-width: 82%; }
-  #ecrire { left: 10px; right: 10px; bottom: 10px; }
+  #ecrire { left: 10px; right: 10px; bottom: calc(10px + var(--bas, 0px)); }
+  #lecture-seule { bottom: calc(24px + var(--bas, 0px)); }
+  #bandeau { bottom: calc(78px + var(--bas, 0px)); }
   #texte { font-size: 16px; }
-  #destinataire { left: 68px; right: 12px; top: 12px; }
+  #destinataire { left: 68px; right: 12px; top: calc(12px + var(--haut, 0px)); }
   #a { font-size: 16px; }
-  #propositions { left: 6px; right: 6px; }
+  #propositions { left: 6px; right: 6px; top: calc(78px + var(--haut, 0px)); }
 }

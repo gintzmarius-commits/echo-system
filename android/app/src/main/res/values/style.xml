@@ -1,0 +1,12 @@
+<resources>
+    <style name="Echo" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowBackground">@color/fond</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <color name="fond">#EFF5FB</color>
+    <color name="pale">#E3EEF8</color>
+    <color name="bleu">#0B66D8</color>
+</resources>

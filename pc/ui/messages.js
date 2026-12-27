@@ -71,7 +71,7 @@ function dessinerFils() {
       b.ariaCurrent = String(f.id === actif?.id);
       b.onclick = () => ouvrir(f);
       pastille(b.querySelector(".pastille"), f);
-      b.querySelector(".nom").textContent = f.nom;
+      b.querySelector(".nom").replaceChildren(f.nom, el("small", { textContent: f.app ?? "" }));
       b.querySelector(".extrait").textContent = f.extrait || "Photo ou pièce jointe";
       b.querySelector("time").textContent = dateCourte(f.date);
       b.querySelector("i").ariaLabel = nonlu ? "non lu" : "";
@@ -105,7 +105,7 @@ async function chargerFils() {
   fils = await tel("fils");
   if (actif?.id === null && actif.nums.length) {
     // le premier SMS vient de créer la conversation
-    const f = fils.find((f) => f.nums.length === 1 && memeNumero(f.nums[0], actif.nums[0]));
+    const f = fils.find((f) => f.nums.length === 1 && !f.app && memeNumero(f.nums[0], actif.nums[0]));
     if (f) actif = { ...f };
   }
   marquerVu();
@@ -129,17 +129,17 @@ function montrerPanneau() {
   if (!nouveau) synchroniser($("#propositions"), []);
   if (!actif) return void [$("#ecrire"), $("#lecture-seule")].forEach((e) => basculer(e, false, EN_BAS));
   const groupe = actif.nums.length > 1;
-  const muet = !nouveau && !groupe && !estNumero(actif.nums[0] ?? "");
-  basculer($("#ecrire"), !groupe && !muet, EN_BAS);
-  if (groupe || muet)   $("#lecture-seule").textContent = groupe
-    ? "Groupe en lecture seule. Réponds depuis ton téléphone."
+  const muet = !nouveau && !actif.rep && (groupe || !estNumero(actif.nums[0] ?? ""));
+  basculer($("#ecrire"), !muet, EN_BAS);
+  if (muet)   $("#lecture-seule").textContent = groupe
+    ? "Groupe en lecture seule. Réponds depuis Google Messages."
     : "Cet expéditeur n'accepte pas de réponse.";
-  basculer($("#lecture-seule"), groupe || muet, EN_BAS);
+  basculer($("#lecture-seule"), muet, EN_BAS);
   for (const a of $("#entete").getAnimations()) a.cancel();
   $("#titre").textContent = actif.nom;
   pastille($("#entete-pastille"), actif);
-  $("#numero").textContent = groupe ? `${actif.nums.length} personnes` : actif.nums[0] === actif.nom ? "" : actif.nums[0] ?? "";
-  $("#numero").hidden = !groupe;
+  $("#numero").textContent = groupe ? `${actif.nums.length} personnes` : actif.app || (actif.nums[0] === actif.nom ? "" : actif.nums[0] ?? "");
+  $("#numero").hidden = !groupe && !actif.app;
 }
 
 function changer(cible) {
@@ -343,7 +343,7 @@ async function envoyer(texte) {
   locaux.push(l);
   dessiner(true);
   try {
-    await tel("envoyer", { a: cible.nums[0], texte });
+    await tel("envoyer", { a: cible.nums[0], texte, fil: cible.id ?? 0 });
     l.etat = "envoye";
   } catch (e) {
     l.etat = "rate";
@@ -385,9 +385,11 @@ $("#texte").onkeydown = (e) => {
 };
 
 $(".retour").onclick = fermer;
+// bouton Retour d'Android
+window.EchoRetour = () => (actif && etroit.matches ? (fermer(), true) : false);
 $("#entete").onclick = () => {
   const n = $("#numero");
-  if (!n.textContent || actif.nums.length > 1) return;
+  if (!n.textContent || actif.nums.length > 1 || actif.app) return;
   const avant = cadre($("#titre"));
   n.hidden = !n.hidden;
   glisser($("#titre"), avant, REBOND);
@@ -447,7 +449,7 @@ function proposer() {
 }
 function choisir(c, garderTexte = false) {
   const texte = $("#texte").value;
-  const f = fils.find((f) => f.nums.length === 1 && memeNumero(f.nums[0], c.num));
+  const f = fils.find((f) => f.nums.length === 1 && !f.app && memeNumero(f.nums[0], c.num));
   if (f) ouvrir(f);
   else { changer({ id: null, nums: [c.num], nom: c.nom }); venir($("#entete"), { translate: "0 -90px" }); }
   if (texte && !garderTexte) $("#texte").value = texte;

@@ -1,0 +1,115 @@
+name: Fabrique
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: fabrique
+
+jobs:
+  pc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: pc/go.mod, cache-dependency-path: pc/go.sum }
+      - run: cd pc && go vet . && GOOS=windows go vet . && go test -race ./...
+      - run: sudo apt-get update -q && sudo apt-get install -yq nsis && pc/fabriquer.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: pc, path: out/*.exe }
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.14.3 }
+      - run: cd android && gradle --no-daemon -q testDebugUnitTest assembleDebug assembleRelease 2>&1 | tee ../gradle.txt; exit ${PIPESTATUS[0]}
+        env: { SIGNATURE: "${{ secrets.SIGNATURE }}" }
+      - run: |
+          mkdir out
+          cp android/app/build/outputs/apk/debug/app-debug.apk out/essai.apk
+          cp android/app/build/outputs/apk/release/app-release.apk out/Echo-system.apk
+          $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs out/Echo-system.apk | tee signature.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: out/*.apk }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: captures-gradle, path: "*.txt" }
+
+  essai-android:
+    needs: android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: pc/go.mod, cache-dependency-path: pc/go.sum }
+      - uses: actions/download-artifact@v4
+        with: { name: android }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: cd pc && go build -o echo-system . && pip install -q playwright
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env: { ECHO_DIR: /tmp/echo }
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 -u scripts/essai_android.py essai.apk 2>&1 | tee captures.txt; mkdir -p captures; mv captures.txt captures/android-essai.txt; grep -q 'TOUT EST BON' captures/android-essai.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: captures-android, path: captures }
+
+  essai-windows:
+    needs: pc
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: pc }
+      - run: pip install -q websockets cryptography pillow
+      - shell: bash
+        env: { PYTHONUTF8: 1 }
+        run: |
+          mkdir -p captures
+          ./Echo-system-Installation.exe //S
+          python -u scripts/essai_windows.py 2>&1 | tee captures/windows-essai.txt
+          cp "$LOCALAPPDATA/Echo-system/journal.txt" captures/windows-journal.txt || true
+          grep -q 'TOUT EST BON' captures/windows-essai.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: captures-windows, path: captures }
+
+  # Range les captures et journaux dans la branche « captures », pour les relire facilement.
+  captures:
+    if: always()
+    needs: [android, essai-android, essai-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: captures-*, merge-multiple: true }
+      - run: |
+          echo "${{ github.sha }} android=${{ needs.android.result }} essai-android=${{ needs.essai-android.result }} essai-windows=${{ needs.essai-windows.result }}" > resultat.txt
+          git init -q -b captures && git add -A
+          git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Captures de ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" captures
+
+  publier:
+    needs: [essai-android, essai-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: fichiers }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=$(cat VERSION)
+          if gh release view "v$V" >/dev/null 2>&1; then echo "v$V existe déjà"; exit 0; fi
+          gh release create "v$V" --target "$GITHUB_SHA" --title "Echo-system $V" --notes-file NOUVEAUTES.md \
+            fichiers/pc/Echo-system-Installation.exe fichiers/android/Echo-system.apk

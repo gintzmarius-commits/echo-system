@@ -1,0 +1,107 @@
+package fr.echosystem
+
+import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.Network
+import android.os.Build
+import android.os.IBinder
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+
+object Reglages {
+    private fun p(c: Context) = c.getSharedPreferences("echo", Context.MODE_PRIVATE)
+    // shortcut: un seul PC relié à la fois, passer à une liste quand le Mac arrive.
+    fun pc(c: Context): Association? = p(c).getString("pc", null)?.let { runCatching { Association.lire(it) }.getOrNull() }
+    fun relier(c: Context, a: Association?) = p(c).edit().putString("pc", a?.json()?.toString()).remove("adresse").apply()
+    fun adresse(c: Context): String? = p(c).getString("adresse", null)
+    fun adresse(c: Context, a: String) = p(c).edit().putString("adresse", a).apply()
+}
+
+class Echo : Application() {
+    val boite by lazy { Boite(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        demarrer()
+    }
+
+    /** Lance ce qui peut l'être avec les autorisations du moment. Sans effet si c'est déjà fait. */
+    fun demarrer() {
+        boite.surveiller()
+        if (Reglages.pc(this) == null || !boite.smsPermis) return
+        runCatching { ContextCompat.startForegroundService(this, Intent(this, EchoService::class.java)) }
+            .onFailure { Log.w("Echo", "service refusé pour l'instant", it) }
+    }
+
+    fun relier(a: Association?) {
+        stopService(Intent(this, EchoService::class.java))
+        Reglages.relier(this, a)
+        demarrer()
+        boite.annoncer("telephone")
+    }
+}
+
+class Demarrage : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) = (c.applicationContext as Echo).demarrer()
+}
+
+/** Garde la liaison avec le PC ouverte. Sa notification rappelle qu'un PC peut lire les messages. */
+class EchoService : Service() {
+    private lateinit var lien: Lien
+    private val app get() = application as Echo
+    private val envoi: (String, Any?) -> Unit = { ev, p -> if (ev == "recu" || ev == "change") lien.envoyer(ev, p) }
+    private val reseau = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(n: Network) = lien.reveiller()
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        lien = Lien(this, app.boite) {
+            connecte = lien.connecte
+            getSystemService(NotificationManager::class.java).notify(1, notification())
+            app.boite.annoncer("telephone")
+        }
+        getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel("lien", "Liaison avec le PC", NotificationManager.IMPORTANCE_LOW))
+        app.boite.ecouter(envoi)
+        getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(reseau)
+    }
+
+    override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
+        ServiceCompat.startForeground(this, 1, notification(), if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING else 0)
+        lien.demarrer()
+        return START_STICKY
+    }
+
+    private fun notification() = NotificationCompat.Builder(this, "lien")
+        .setSmallIcon(R.drawable.ic_petit)
+        .setContentTitle((Reglages.pc(this)?.nom ?: "PC").let { if (lien.connecte) "Relié à $it" else "En attente de $it" })
+        .setContentText(if (lien.connecte) "Ce PC peut lire et envoyer tes messages." else "La liaison revient toute seule sur le même Wi-Fi.")
+        .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, EchoActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+        .setOngoing(true).setShowWhen(false).build()
+
+    override fun onDestroy() {
+        lien.arreter()
+        connecte = false
+        app.boite.oublier(envoi)
+        getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(reseau)
+        super.onDestroy()
+    }
+
+    override fun onBind(i: Intent?): IBinder? = null
+
+    companion object {
+        @Volatile var connecte = false
+            private set
+    }
+}
