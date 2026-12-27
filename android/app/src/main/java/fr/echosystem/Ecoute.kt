@@ -82,7 +82,7 @@ class Ecoute : NotificationListenerService() {
             "com.discord" to "Discord",
             "org.telegram.messenger" to "Telegram",
             "org.thoughtcrime.securesms" to "Signal",
-        ) + if (BuildConfig.DEBUG) mapOf("com.android.shell" to "") else emptyMap()
+        ) + if (BuildConfig.DEBUG) mapOf("com.android.shell" to "", "fr.echosystem" to "") else emptyMap()
 
         private val boutons = ConcurrentHashMap<String, Notification.Action>()
         private val cles = ConcurrentHashMap<String, String>()

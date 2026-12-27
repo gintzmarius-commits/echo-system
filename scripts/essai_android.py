@@ -28,6 +28,7 @@ def messages(f):
 noyau = subprocess.Popen([os.path.abspath("pc/echo-system"), "--noyau"])
 try:
     attendre("le noyau répond", lambda: api("etat")["pc"])
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")  # l'émulateur est lent, ses alertes cachent l'écran
     adb("install", "-g", sys.argv[1])
     adb("shell", "am", "start", "-n", "fr.echosystem/.EchoActivity")
     time.sleep(20)
@@ -57,6 +58,15 @@ try:
     assert "Google Messages" in e.get("erreur", ""), e
     print("ok : réponse impossible bien expliquée")
 
+    # La même personne écrit en RCS : une seule conversation, et la réponse repart en RCS.
+    adb("shell", "am", "start", "-n", "fr.echosystem/.EssaiActivity", "--es", "num", f["nums"][0], "--es", "rcs", "'Et en RCS ?'")
+    r = attendre("le RCS rejoint la conversation des SMS", lambda: fil("Et en RCS ?"))
+    assert r["id"] == f["id"], r
+    assert api("tel/envoyer", {"a": f["nums"][0], "texte": "Je reponds en RCS", "fil": f["id"]}) is True
+    attendre("la réponse part par le bouton Répondre", lambda: "RCS envoyé : Je reponds en RCS" in adb("logcat", "-d", "-s", "Echo:I").decode())
+    assert [m["texte"] for m in messages(f)][:2] == ["Je reponds en RCS", "Et en RCS ?"], messages(f)
+    assert not fil("Je reponds en RCS")["nonlus"], "une réponse ne doit pas être marquée non lue"
+
     time.sleep(5)  # la notification du SMS a été triée entre-temps
     n = [m["texte"] for m in messages(f)].count("On y va demain ?")
     assert n == 1, f"SMS en double : {n}"
@@ -69,7 +79,7 @@ try:
     time.sleep(7)
     capture("2-messages-android")
     l, h = 1080, 2400
-    adb("shell", "input", "tap", str(l // 2), str(int(h * .24)))
+    adb("shell", "input", "tap", str(l // 2), str(int(h * .17)))
     time.sleep(3)
     capture("3-conversation-android")
     adb("shell", "input", "keyevent", "BACK")

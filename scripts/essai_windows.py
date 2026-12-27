@@ -28,18 +28,25 @@ subprocess.Popen([sys.executable, "scripts/faux_tel.py", api("associer", {})["co
 attendre("téléphone relié", lambda: api("etat")["connecte"])
 time.sleep(4)
 capture("win-2-relie")
+
+
+def touches(*codes):
+    for haut in (0, 2):
+        for t in codes[:: -1 if haut else 1]:
+            ctypes.windll.user32.keybd_event(t, 0, haut, 0)
+    time.sleep(2)
+
+
+# Le Windows d'essai démarre en « Ne pas déranger » : Win+N met le curseur sur la cloche, Espace la réactive.
+touches(0x5B, 0x4E)
+touches(0x20)
+touches(0x1B)
 pousse.write_text("")
-time.sleep(1.5)
+time.sleep(2.5)
 capture("win-3-notification")
-# le Windows d'essai est en « Ne pas déranger » : on regarde aussi le centre de notifications (Win+N)
-for haut in (0, 2):
-    for touche in (0x5B, 0x4E)[:: -1 if haut else 1]:
-        ctypes.windll.user32.keybd_event(touche, 0, haut, 0)
-time.sleep(3)
+touches(0x5B, 0x4E)
 capture("win-3b-centre")
-ctypes.windll.user32.keybd_event(0x1B, 0, 0, 0)
-ctypes.windll.user32.keybd_event(0x1B, 0, 2, 0)
-time.sleep(1)
+touches(0x1B)
 
 assert api("ouvrir", {}) is True
 time.sleep(10)

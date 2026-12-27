@@ -124,11 +124,15 @@ class Boite(private val ctx: Context) {
         val adresses = lire(Uri.parse("content://mms-sms/canonical-addresses"), null, null, null, null) {
             it.getLong(it.getColumnIndexOrThrow("_id")) to (it.getString(it.getColumnIndexOrThrow("address")) ?: "")
         }.toMap()
-        return lire(Uri.parse("content://mms-sms/conversations?simple=true"), arrayOf("_id", "date", "recipient_ids", "snippet", "read", "message_count"), null, null, "date DESC") { c ->
+        // Non lu seulement si le dernier message l'est : répondre depuis le PC vaut lecture.
+        val nonlus = HashMap<Long, Long>()
+        lire(Sms.CONTENT_URI, arrayOf("thread_id", "date"), "read = 0 AND type = 1", null, null) { nonlus.merge(it.getLong(0), it.getLong(1), ::maxOf) }
+        lire(Mms.CONTENT_URI, arrayOf("thread_id", "date"), "read = 0 AND msg_box = 1", null, null) { nonlus.merge(it.getLong(0), it.getLong(1) * 1000, ::maxOf) }
+        return lire(Uri.parse("content://mms-sms/conversations?simple=true"), arrayOf("_id", "date", "recipient_ids", "snippet", "message_count"), null, null, "date DESC") { c ->
             val nums = (c.getString(2) ?: "").split(" ").mapNotNull { adresses[it.toLongOrNull()] }
-            if (nums.isEmpty() || c.getInt(5) == 0) return@lire null
+            if (nums.isEmpty() || c.getInt(4) == 0) return@lire null
             val qui = nums.map(::contact)
-            Fil(c.getLong(0), nums, qui.joinToString(", ") { it.nom }, qui.singleOrNull()?.photo, c.getString(3) ?: "", c.getLong(1), c.getInt(4) == 0)
+            Fil(c.getLong(0), nums, qui.joinToString(", ") { it.nom }, qui.singleOrNull()?.photo, c.getString(3) ?: "", c.getLong(1), (nonlus[c.getLong(0)] ?: 0) >= c.getLong(1) - 1000)
         }.filterNotNull()
     }
 

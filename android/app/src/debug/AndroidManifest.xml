@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Test automatique seulement : relie sans passer par la caméra. Absent de la version publiée. -->
+    <!-- Essais automatiques seulement. Absent de la version publiée. -->
     <application>
         <activity android:name=".EssaiActivity" android:exported="true" />
+        <receiver android:name=".EssaiReponse" android:exported="false" />
     </application>
 </manifest>
