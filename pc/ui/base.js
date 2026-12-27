@@ -2,9 +2,20 @@ export const $ = (s) => document.querySelector(s);
 
 export function el(nom, props = {}, ...enfants) {
   const e = Object.assign(document.createElement(nom), props);
-  e.append(...enfants);
+  e.append(...enfants.filter((x) => x != null && x !== false));
   return e;
 }
+
+// Les icônes de icones.svg, produites par logos/icones.py.
+export function icone(nom, plein = false) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("class", plein ? "ic plein" : "ic");
+  s.setAttribute("aria-hidden", "true");
+  s.append(document.createElementNS("http://www.w3.org/2000/svg", "use"));
+  s.firstChild.setAttribute("href", "icones.svg#" + nom);
+  return s;
+}
+for (const e of document.querySelectorAll("[data-ic]")) e.prepend(icone(e.dataset.ic));
 
 // Met une liste à jour sans recréer ce qui n'a pas changé, pour que les animations ne sautent pas.
 // Chaque objet a une clé k ; creer(o) fabrique l'élément, habiller(e, o) le met à jour. Renvoie les nouveaux.
@@ -24,21 +35,29 @@ export function synchroniser(parent, objets, creer, habiller) {
   return neufs;
 }
 
-// Photos des MMS et des contacts : même demande au téléphone.
+// Photos des messages et des contacts : on les demande au téléphone.
 export const image = (id) => "/api/image/" + encodeURIComponent(id);
 
-// Sur PC, le noyau répond en HTTP. Dans l'appli Android, EchoPont (Ecrans.kt) prend sa place.
-const pont = window.EchoPont;
-const attente = new Map();
-let no = 0;
-window.EchoReponse = (n, ok, v) => {
-  const [oui, non] = attente.get(n);
-  attente.delete(n);
-  ok ? oui(v) : non(new Error(v.erreur));
-};
+// Mêmes teintes et même choix que sur Android (Theme.kt) : la même personne a la même couleur partout.
+const TEINTES = ["#d3e4ff #0b57d0", "#e9ddff #6e3ad6", "#ffd8e8 #c2185b", "#ffdad5 #c5281f", "#ffdfc2 #b04a00", "#fde9a2 #835600", "#ccefd3 #12733a", "#c1eee8 #00766b", "#c8eafb #02709f", "#dde0ff #3d4ed1"].map((t) => t.split(" "));
+export function pastille(e, nom, photo, groupe = false) {
+  const pour = nom + "|" + (photo ?? "") + groupe;
+  if (e.dataset.pour === pour) return e;
+  e.dataset.pour = pour;
+  let h = 0;
+  for (let i = 0; i < nom.length; i++) h = (Math.imul(31, h) + nom.charCodeAt(i)) | 0;
+  const [pale, vif] = TEINTES[(h & 0x7fffffff) % TEINTES.length];
+  e.style.setProperty("--pale", pale);
+  e.style.setProperty("--vif", vif);
+  const lettre = nom.trimStart().match(/^\p{L}/u)?.[0].toUpperCase();
+  e.replaceChildren(groupe ? icone("Gens") : lettre ?? icone("Personne"));
+  if (!photo) return e;
+  const img = el("img", { src: image(photo), alt: "" });
+  img.onload = () => e.dataset.pour === pour && e.replaceChildren(img); // la lettre reste si la photo ne vient pas
+  return e;
+}
 
 export async function api(chemin, corps = {}) {
-  if (pont) return new Promise((oui, non) => { attente.set(++no, [oui, non]); pont.appeler(no, chemin, JSON.stringify(corps)); });
   const r = await fetch("/api/" + chemin, { method: "POST", body: JSON.stringify(corps) }).catch(() => null);
   if (!r) throw new Error("Echo-system s'est arrêté. Ferme puis rouvre cette fenêtre.");
   const v = await r.json();
@@ -47,11 +66,8 @@ export async function api(chemin, corps = {}) {
 }
 
 export function ecouter(app, suivi) {
-  const recevoir = ({ ev, p }) => suivi[ev]?.(p);
-  if (pont) {
-    window.EchoEvenement = recevoir;
-    api("etat").then((p) => suivi.etat?.(p));
-    return;
-  }
-  new EventSource("/api/evenements?app=" + app).onmessage = (e) => recevoir(JSON.parse(e.data));
+  new EventSource("/api/evenements?app=" + app).onmessage = (e) => {
+    const { ev, p } = JSON.parse(e.data);
+    suivi[ev]?.(p);
+  };
 }

@@ -1,0 +1,183 @@
+"""Parcourt les applis Android sur un émulateur rempli, comme le ferait un doigt, et photographie chaque page."""
+import pathlib, sys, time
+
+from android import Film, adb, capture, ecrire, fluidite, ouvrir, retour, toucher, voir
+from pc import attendre
+
+
+def preparer(apk):
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")  # l'émulateur est lent, ses alertes cachent l'écran
+    adb("shell", "settings", "put", "system", "time_12_24", "24")
+    adb("install", "-g", apk)
+    adb("shell", "cmd", "appops", "set", "fr.echosystem", "WRITE_SMS", "allow")
+    adb("shell", "cmd", "deviceidle", "whitelist", "+fr.echosystem")
+    ouvrir("EssaiActivity", "--ez", "semer", "true")
+    attendre("contacts, messages et appels créés", lambda: b"semis fini" in adb("logcat", "-d", "-s", "Echo:I"))
+
+
+def parcourir(d):
+    c = lambda nom: capture(d, nom)
+    ouvrir("MessagesActivity")
+    voir("Messages")
+    c("01-messages")
+    toucher("Inès Martin")
+    voir("Parfait, à samedi")
+    c("02-conversation")
+    toucher("Photo")
+    voir("Enregistrer dans la galerie")
+    c("03-photo-en-grand")
+    toucher("Enregistrer dans la galerie")
+    time.sleep(2)
+    retour()
+    toucher("Ajouter une pièce jointe")
+    voir("Photos et vidéos")
+    c("04-ajouter")
+    retour()
+    toucher("Inès Martin")
+    voir("ines.martin@example.com")
+    c("05-contact")
+    toucher("Modifier")
+    voir("Ajouter un numéro")
+    c("06-modifier")
+    retour()
+    retour()
+    retour()
+    toucher("Nouveau message")
+    voir("À")
+    c("07-nouveau")
+    ecrire("lu")
+    toucher("Lucas Bernard")
+    voir("Je te rappelle*")
+    c("08-lien-numero")
+    retour()
+    retour()
+
+    ouvrir("ContactsActivity")
+    voir("Contacts")
+    c("10-contacts")
+    ouvrir("TelephoneActivity")
+    voir("Téléphone")
+    c("11-recents")
+    toucher("Clavier")
+    for t in "4637":
+        toucher(t)
+    c("12-clavier")
+    ouvrir("EchoActivity")
+    voir("Scanner le code")
+    c("13-echo-system")
+
+    adb("shell", "cmd", "uimode", "night", "yes")
+    time.sleep(2)
+    c("20-nuit-echo-system")
+    ouvrir("MessagesActivity")
+    c("21-nuit-messages")
+    toucher("Inès Martin")
+    c("22-nuit-conversation")
+    retour()
+    ouvrir("TelephoneActivity")
+    c("23-nuit-clavier")
+    adb("shell", "cmd", "uimode", "night", "no")
+
+
+def mesurer():
+    """Vitesse d'ouverture et travail de l'appli à chaque image. L'émulateur est plus lent qu'un téléphone : ce sont des maximums."""
+    for nom in ("MessagesActivity", "TelephoneActivity", "ContactsActivity"):
+        adb("shell", "am", "force-stop", "fr.echosystem")
+        time.sleep(2)
+        froid = ouvrir(nom)
+        time.sleep(3)
+        adb("shell", "input", "keyevent", "HOME")
+        time.sleep(1.5)
+        print(f"{nom} : {froid} ms à froid, {ouvrir(nom)} ms ensuite", flush=True)
+    ouvrir("MessagesActivity")
+    time.sleep(2)
+    glisser = lambda: [adb("shell", "input", "swipe", "540", "1700", "540", "700", "250") or time.sleep(.3) or adb("shell", "input", "swipe", "540", "700", "540", "1700", "250") for _ in range(4)]
+    glisser()  # une fois à vide : Android compile ce qu'il découvre
+    print("défilement de la liste :", fluidite(glisser))
+    print("ouvrir une conversation :", fluidite(lambda: toucher("Inès Martin") or time.sleep(1)))
+    print("défilement de la conversation :", fluidite(glisser))
+    retour()
+
+
+def appels(d):
+    """L'émulateur sait se faire appeler. Téléphone devient l'appli d'appel."""
+    adb("shell", "cmd", "role", "add-role-holder", "android.app.role.DIALER", "fr.echosystem")
+    ouvrir("TelephoneActivity")
+    adb("emu", "gsm", "call", "0639981201")
+    attendre("l'appel sonne", lambda: b"channel=sonne" in adb("shell", "dumpsys", "notification", "--noredact"))
+    time.sleep(3)
+    capture(d, "30-notification-appel")
+    adb("shell", "input", "tap", "773", "436")  # « Répondre » dans la notification, que uiautomator ne voit pas
+    voir("Haut-parleur")
+    capture(d, "31-en-appel")
+    toucher("Micro")
+    toucher("Clavier", 5)
+    capture(d, "32-clavier-en-appel")
+    toucher("Raccrocher")
+    time.sleep(3)
+    capture(d, "33-apres")
+
+    adb("shell", "input", "keyevent", "SLEEP")
+    time.sleep(2)
+    adb("emu", "gsm", "call", "0639981202")
+    voir("Répondre par message")
+    capture(d, "34-ecran-eteint")
+    toucher("Refuser")
+    time.sleep(3)
+
+    ouvrir("TelephoneActivity")
+    toucher("Clavier")
+    for t in "0639981205":
+        toucher(t)
+    toucher("Appeler")
+    voir("Appel…")
+    capture(d, "35-appel-sortant")
+    adb("emu", "gsm", "accept", "0639981205")
+    voir("0:0*")
+    adb("emu", "gsm", "call", "0639981203")
+    voir("Répondre")
+    capture(d, "36-deuxieme-appel")
+    toucher("Répondre")
+    voir("Permuter")
+    capture(d, "37-deux-appels")
+    toucher("Raccrocher")
+    time.sleep(2)
+    toucher("Raccrocher")
+    time.sleep(3)
+    adb("shell", "cmd", "role", "remove-role-holder", "android.app.role.DIALER", "fr.echosystem")
+
+
+def films(d):
+    ouvrir("MessagesActivity")
+    voir("Messages")
+    toucher("Inès Martin")
+    _, x, y, *_ = voir("Photo")
+    with Film(d, "f1-photo"):
+        adb("shell", "input", "tap", str(x), str(y))
+        time.sleep(2)
+        adb("shell", "input", "swipe", "540", "1100", "560", "1600", "400")
+        time.sleep(2)
+    toucher("SMS")
+    ecrire("Coucou")
+    _, x, y, *_ = voir("Envoyer")
+    with Film(d, "f2-envoi"):
+        adb("shell", "input", "tap", str(x), str(y))
+        time.sleep(3)
+    retour()
+    retour()
+
+
+if __name__ == "__main__":
+    d = pathlib.Path("vues")
+    d.mkdir(exist_ok=True)
+    try:
+        preparer(sys.argv[1])
+        quoi = sys.argv[2:] or ["parcourir", "appels", "films", "mesurer"]
+        if "parcourir" in quoi: parcourir(d)
+        if "appels" in quoi: appels(d)
+        if "films" in quoi: films(d)
+        if "mesurer" in quoi: mesurer()
+        print("TOUT EST BON")
+    finally:
+        capture(d, "99-fin")
+        (d / "android.txt").write_bytes(adb("logcat", "-d", "-s", "Echo:*", "AndroidRuntime:E", "ActivityManager:E")[-60000:])

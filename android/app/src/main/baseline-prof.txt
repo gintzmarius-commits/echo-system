@@ -1,0 +1,2 @@
+HSPLfr/echosystem/**->**(**)**
+Lfr/echosystem/**;

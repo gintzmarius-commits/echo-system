@@ -10,23 +10,30 @@ class Conversation(val cle: String, val app: String, val nom: String, val num: S
     val id: Long get() = -1L - (cle.hashCode().toLong() and 0xffffffffL)
 }
 
-class Note(val id: Long, val de: String, val texte: String, val date: Long, val moi: Boolean)
+/** piece : le type d'une photo reçue avec sa notification, rangée dans notes/<id>. */
+class Note(val id: Long, val de: String, val texte: String, val date: Long, val moi: Boolean, val piece: String? = null)
 
 /** Les messages qu'Android ne range nulle part (RCS…), notés au passage de leur notification. */
-class Notes(ctx: Context) : SQLiteOpenHelper(ctx, "notes.db", null, 1) {
+class Notes(ctx: Context) : SQLiteOpenHelper(ctx, "notes.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE notes (id INTEGER PRIMARY KEY, cle TEXT, app TEXT, nom TEXT, num TEXT, groupe INTEGER, de TEXT, texte TEXT, date INTEGER, moi INTEGER, lu INTEGER, UNIQUE(cle, date, texte, moi))")
+        db.execSQL("CREATE TABLE notes (id INTEGER PRIMARY KEY, cle TEXT, app TEXT, nom TEXT, num TEXT, groupe INTEGER, de TEXT, texte TEXT, date INTEGER, moi INTEGER, lu INTEGER, piece TEXT, UNIQUE(cle, date, texte, moi))")
         db.execSQL("CREATE INDEX parDate ON notes (cle, date)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, a: Int, b: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, a: Int, b: Int) {
+        if (a < 2) db.execSQL("ALTER TABLE notes ADD COLUMN piece TEXT")
+    }
 
-    /** Renvoie false si ce message était déjà noté. */
-    fun ajouter(c: Conversation, de: String, texte: String, date: Long, moi: Boolean): Boolean =
+    /** Renvoie l'identifiant de la note, ou null si ce message était déjà noté. */
+    fun ajouter(c: Conversation, de: String, texte: String, date: Long, moi: Boolean, piece: String? = null): Long? =
         writableDatabase.insertWithOnConflict("notes", null, ContentValues().apply {
             put("cle", c.cle); put("app", c.app); put("nom", c.nom); put("num", c.num); put("groupe", if (c.groupe) 1 else 0)
-            put("de", de); put("texte", texte); put("date", date); put("moi", if (moi) 1 else 0); put("lu", if (moi) 1 else 0)
-        }, SQLiteDatabase.CONFLICT_IGNORE) != -1L
+            put("de", de); put("texte", texte); put("date", date); put("moi", if (moi) 1 else 0); put("lu", if (moi) 1 else 0); put("piece", piece)
+        }, SQLiteDatabase.CONFLICT_IGNORE).takeIf { it != -1L }
+
+    /** Une photo reçue revient avec chaque nouvelle notification, parfois sous un autre texte. */
+    fun existe(c: Conversation, date: Long, moi: Boolean): Boolean =
+        readableDatabase.rawQuery("SELECT 1 FROM notes WHERE cle = ? AND date = ? AND moi = ?", arrayOf(c.cle, "$date", if (moi) "1" else "0")).use { it.moveToFirst() }
 
     fun lu(cle: String) = writableDatabase.execSQL("UPDATE notes SET lu = 1 WHERE cle = ?", arrayOf(cle))
 
@@ -37,7 +44,13 @@ class Notes(ctx: Context) : SQLiteOpenHelper(ctx, "notes.db", null, 1) {
         }
 
     fun messages(conv: Conversation, avant: Long, max: Int): List<Note> =
-        readableDatabase.rawQuery("SELECT id, de, texte, date, moi FROM notes WHERE cle = ? AND date <= ? ORDER BY date DESC LIMIT $max", arrayOf(conv.cle, "$avant")).use { c ->
-            generateSequence { if (c.moveToNext()) Note(c.getLong(0), c.getString(1), c.getString(2), c.getLong(3), c.getInt(4) == 1) else null }.toList()
+        readableDatabase.rawQuery("SELECT id, de, texte, date, moi, piece FROM notes WHERE cle = ? AND date <= ? ORDER BY date DESC LIMIT $max", arrayOf(conv.cle, "$avant")).use { c ->
+            generateSequence { if (c.moveToNext()) Note(c.getLong(0), c.getString(1), c.getString(2), c.getLong(3), c.getInt(4) == 1, c.getString(5)) else null }.toList()
+        }
+
+    /** motif : pour LIKE, avec « ! » comme échappement. */
+    fun chercher(motif: String): List<Pair<Conversation, Note>> =
+        readableDatabase.rawQuery("SELECT cle, app, nom, num, groupe, id, de, texte, date, moi FROM notes WHERE texte LIKE ? ESCAPE '!' ORDER BY date DESC LIMIT 60", arrayOf(motif)).use { c ->
+            generateSequence { if (c.moveToNext()) Conversation(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getInt(4) == 1) to Note(c.getLong(5), c.getString(6), c.getString(7), c.getLong(8), c.getInt(9) == 1) else null }.toList()
         }
 }

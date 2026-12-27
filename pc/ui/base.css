@@ -1,60 +1,66 @@
 @font-face { font-family: Figtree; src: url(fonts/figtree.woff2) format("woff2"); font-weight: 300 900; }
+/* Mêmes couleurs que sur Android (Theme.kt). */
 :root {
   color-scheme: light dark;
-  --encre: light-dark(#0c2234, #eef5fa);
-  --encre-2: light-dark(#506678, #9db3c4);
-  --bleu: light-dark(#0b66d8, #1a73e3);
-  --bleu-texte: light-dark(#0a58bd, #8cc2ff);
-  --recu: light-dark(#ffffffd9, #22384ae0);
-  --plein: light-dark(#fbfdff, #1a2d3d);
-  --alerte: light-dark(#b3261e, #ffb1a8);
-  --verre: light-dark(#ffffff5c, #ffffff14);
-  --reflet: light-dark(#fff, #ffffff66);
-  --reflet-2: light-dark(#ffffffa6, #ffffff2b);
-  --ombre: light-dark(#1b4a7533, #00000080);
+  --fond: light-dark(#fff, #0b0d11);
+  --cote: light-dark(#f6f7fa, #101319);
+  --texte: light-dark(#12151b, #f1f3f7);
+  --doux: light-dark(#626a79, #9ba3b2);
+  --carte: light-dark(#f1f3f7, #1a1d24);
+  --appui: light-dark(#e7eaf0, #242832);
+  --accent: light-dark(#0b63e5, #2468e4);
+  --lien: light-dark(#0b5bd3, #7fb2ff);
+  --vert: light-dark(#0e9f4b, #16a853);
+  --rouge: light-dark(#d32c27, #ff8a80);
+  --verre: light-dark(#ffffff85, #2328329e);
+  --reflet: light-dark(#fff, #ffffff52);
+  --arete: light-dark(#1b2a441a, #ffffff17);
+  --creux: light-dark(#1b2a440b, #00000026);
+  --ombre: light-dark(#1b2a4430, #00000099);
   /* remplacés au démarrage par de vraies courbes de ressort (mouvement.js) */
   --ressort: ease-out;
   --ressort-duree: .4s;
   --glisse: ease-out;
   --glisse-duree: .4s;
 }
-* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+* { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; }
-body {
-  color: var(--encre);
-  font: 15px/1.42 Figtree, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  /* deux grandes courbes à peine visibles : calme, mais le verre a quelque chose à dévier */
-  background:
-    radial-gradient(circle 78vmax at 104% 128%, light-dark(#c9dff3, #17334a) 0, light-dark(#d9e8f6, #11283a) 99.8%, transparent 100%),
-    radial-gradient(circle 70vmax at -8% -52%, light-dark(#fff, #152c3e) 0, light-dark(#f9fcff, #102333) 99.8%, transparent 100%),
-    linear-gradient(light-dark(#eff5fb, #0c1a26), light-dark(#e3eef8, #0e2130));
-}
-h1, h2 { font-weight: 700; letter-spacing: -.015em; }
+body { color: var(--texte); background: var(--fond); font: 15px/1.42 Figtree, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+h1, h2 { font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
 button, input, textarea { font: inherit; color: inherit; }
 button { border: 0; background: none; cursor: pointer; padding: 0; }
-input::placeholder, textarea::placeholder { color: var(--encre-2); opacity: 1; }
-:focus-visible { outline: 2px solid var(--bleu); outline-offset: 3px; }
+input, textarea { border: 0; background: none; outline: none; min-width: 0; }
+input::placeholder, textarea::placeholder { color: var(--doux); opacity: 1; }
+:is(button, a, [tabindex]):focus-visible { outline: 2px solid var(--lien); outline-offset: 2px; }
 [hidden] { display: none !important; }
-.lien { color: var(--bleu-texte); font-weight: 600; padding: 6px 0; }
-.discret { color: var(--encre-2); }
+.discret { color: var(--doux); }
+.lien { color: var(--lien); font-weight: 600; }
+.ic { width: 21px; height: 21px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.ic.plein { fill: currentColor; }
+.bouton { background: var(--accent); color: #fff; font-weight: 600; border-radius: 27px; min-height: 48px; padding: 0 26px; }
 
-/* Le verre : posé seulement sur ce qu'on touche. verre.js ajoute la déviation des bords. */
+/* Le verre : seulement sur ce qui flotte. verre.js y ajoute la courbure des bords. */
 .verre {
-  isolation: isolate;
-  background: var(--verre);
-  backdrop-filter: blur(12px) saturate(1.4);
-  box-shadow: inset 0 1.2px 0 var(--reflet), inset 0 -1px 0 var(--reflet-2), inset 1px 0 0 var(--reflet-2), inset -1px 0 0 var(--reflet-2), 0 10px 28px -12px var(--ombre);
+  background: linear-gradient(light-dark(#ffffff52, #ffffff14), transparent 50%, var(--creux)), var(--verre);
+  backdrop-filter: blur(9px) saturate(1.5);
+  box-shadow: inset 1px 1.2px 0 var(--reflet), inset -1px -1px 0 light-dark(#ffffffb0, #ffffff30), inset 0 0 0 1px var(--arete), 0 12px 26px -10px var(--ombre), 0 1px 5px -2px var(--ombre);
 }
-/* une lueur suit la souris sur le verre */
-.verre::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1; pointer-events: none;
-  display: none;
-  background: radial-gradient(circle 90px at var(--mx, 50%) var(--my, 0), light-dark(#ffffffb0, #ffffff30), transparent);
-}
-@media (hover: hover) { .verre:hover::after { display: block; } }
-.rond { position: relative; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; flex: none; }
-.rond svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
-/* tout ce qui se touche s'enfonce, puis revient avec un ressort */
+/* l'ordinateur peine à suivre : même forme, sans flou */
+.leger .verre { backdrop-filter: none !important; background: light-dark(#fffffff2, #1c2028f5); }
+.rond { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.rond.bleu { background: linear-gradient(#ffffff2e, transparent 60%), var(--accent); color: #fff; }
+/* tout ce qui se touche réagit, puis revient avec un ressort */
 .touche { transition: scale var(--ressort-duree) var(--ressort); }
-.touche:active { scale: .93; transition: scale .09s ease-out; }
+.touche:active { scale: .94; transition: scale .08s ease-out; }
+.rond.touche:active { scale: 1.1; }
+.touche:disabled { opacity: .45; cursor: default; scale: none; }
+
+/* Le disque pâle et la lettre vive de chaque prénom. */
+.pastille {
+  width: var(--t, 48px); height: var(--t, 48px); border-radius: 50%; display: grid; place-items: center; flex: none; overflow: hidden;
+  font-weight: 600; font-size: calc(var(--t, 48px) * .43); line-height: 1;
+  background: light-dark(var(--pale), color-mix(in oklab, var(--vif) 58%, #0b0d11)); color: light-dark(var(--vif), var(--pale));
+}
+.pastille img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pastille .ic { width: 50%; height: 50%; }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }

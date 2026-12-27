@@ -85,7 +85,7 @@ func (s *session) ecrire(p paquet) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	ctx, stop := context.WithTimeout(s.fin, 20*time.Second)
+	ctx, stop := context.WithTimeout(s.fin, 20*time.Second+time.Duration(len(clair)/200_000)*time.Second) // les pièces jointes prennent leur temps
 	defer stop()
 	return s.ws.Write(ctx, websocket.MessageBinary, s.envoi.aead.Seal(nil, s.envoi.nonce(), clair, nil))
 }

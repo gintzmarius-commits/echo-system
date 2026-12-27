@@ -12,3 +12,4 @@ func zoneNotification(n *noyau) {
 func remettreDevant(string) bool { return false }
 func alerte(s string)            { fmt.Println(s) }
 func fenetre(_, url string)      { fmt.Println(url) }
+func ouvrirLien(s string) error  { fmt.Println("lien", s); return nil }

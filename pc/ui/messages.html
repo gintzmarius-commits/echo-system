@@ -7,30 +7,40 @@
 <link rel="stylesheet" href="messages.css">
 <body>
 <nav aria-label="Conversations">
-  <header>
+  <div id="liste">
     <h1>Messages</h1>
-    <button id="loupe" class="rond verre touche" aria-label="Rechercher une conversation"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></button>
-    <button id="nouveau" class="rond verre touche" title="Nouveau message (Ctrl+N)" aria-label="Nouveau message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-    <input id="chercher" type="search" placeholder="Rechercher" aria-label="Rechercher une conversation" tabindex="-1">
-  </header>
-  <div id="liste"><span id="choisi" hidden></span><ul id="fils"></ul></div>
+    <span id="choisi" hidden></span>
+    <ul id="fils"></ul>
+    <h2 id="dans" class="discret" hidden>Dans les messages</h2>
+    <ul id="trouves"></ul>
+    <p id="rien" class="discret" hidden>Rien trouvé.</p>
+  </div>
+  <div class="bas">
+    <label class="recherche verre" data-ic="Chercher"><input id="chercher" type="search" placeholder="Chercher" aria-label="Chercher une conversation ou un message"></label>
+    <button id="nouveau" class="rond bleu verre touche" data-ic="Crayon" title="Nouveau message (Ctrl+N)" aria-label="Nouveau message"></button>
+  </div>
 </nav>
 <main>
   <div id="conversation" tabindex="-1"><div id="fil" class="fil"></div></div>
   <p id="vide" class="discret">Choisis une conversation.</p>
-  <button class="retour rond verre touche" aria-label="Retour aux conversations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button>
-  <button id="entete" class="verre touche" aria-label="Voir le numéro" hidden><span class="pastille" id="entete-pastille" aria-hidden="true"></span><span><span id="titre"></span><span id="numero" class="discret" hidden></span></span></button>
-  <div id="destinataire" class="verre" hidden>
-    <label for="a">À</label>
-    <input id="a" placeholder="Nom ou numéro" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="propositions">
-  </div>
+  <button id="retour" class="rond verre touche" data-ic="Retour" aria-label="Retour aux conversations"></button>
+  <button id="entete" class="verre touche" title="Voir le contact" hidden><span class="pastille" id="entete-pastille" aria-hidden="true"></span><span id="titre"></span></button>
+  <button id="appeler" class="rond verre touche" data-ic="Appeler" title="Appeler avec le téléphone" aria-label="Appeler avec le téléphone" hidden></button>
+  <label id="destinataire" class="verre" hidden>À <input id="a" placeholder="Nom ou numéro" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="propositions"></label>
   <ul id="propositions" role="listbox"></ul>
-  <p id="bandeau" role="status" hidden></p>
-  <form id="ecrire" class="verre" hidden>
-    <textarea id="texte" rows="1" placeholder="SMS" aria-label="Message"></textarea>
-    <button id="envoyer" class="touche" aria-label="Envoyer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11.5L12 5.5l6 6"/></svg></button>
+  <p id="bandeau" class="verre" role="status" hidden></p>
+  <form id="ecrire" hidden>
+    <ul id="joints"></ul>
+    <button type="button" id="joindre" class="rond verre touche" data-ic="Plus" title="Ajouter une pièce jointe" aria-label="Ajouter une pièce jointe"></button>
+    <div id="champ" class="verre">
+      <textarea id="texte" rows="1" placeholder="Message" aria-label="Message"></textarea>
+      <button id="envoyer" class="touche" data-ic="Envoyer" aria-label="Envoyer"></button>
+    </div>
+    <input id="fichiers" type="file" multiple hidden>
   </form>
   <p id="lecture-seule" class="discret" hidden></p>
+  <aside id="contact" aria-label="Contact" hidden></aside>
 </main>
+<div id="photo" role="dialog" aria-label="Photo" hidden><img alt=""><button class="rond touche" data-ic="Croix" aria-label="Fermer"></button><a class="rond touche" data-ic="Enregistrer" title="Enregistrer" aria-label="Enregistrer"></a></div>
 <script type="module" src="verre.js"></script>
 <script type="module" src="messages.js"></script>

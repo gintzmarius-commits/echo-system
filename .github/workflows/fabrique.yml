@@ -27,10 +27,10 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.14.3 }
-      - run: cd android && gradle --no-daemon -q testDebugUnitTest assembleDebug assembleRelease 2>&1 | tee ../gradle.txt; exit ${PIPESTATUS[0]}
+      - run: cd android && gradle --no-daemon -q testDebugUnitTest assembleEssai assembleRelease 2>&1 | tee ../gradle.txt; exit ${PIPESTATUS[0]}
       - run: |
           mkdir out
-          cp android/app/build/outputs/apk/debug/app-debug.apk out/essai.apk
+          cp android/app/build/outputs/apk/essai/app-essai.apk out/essai.apk
           cp android/app/build/outputs/apk/release/app-release.apk out/Echo-system.apk
           cp $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/lib/apksigner.jar out/
       - uses: actions/upload-artifact@v4
@@ -50,7 +50,7 @@ jobs:
         with: { name: android }
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
-      - run: cd pc && go build -o echo-system . && pip install -q playwright
+      - run: cd pc && go build -o echo-system . && pip install -q playwright pillow
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         env: { ECHO_DIR: /tmp/echo }

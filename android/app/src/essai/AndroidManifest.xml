@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Essais automatiques seulement. Absent de la version publiée. -->
+    <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
     <application>
         <activity android:name=".EssaiActivity" android:exported="true" />
         <receiver android:name=".EssaiReponse" android:exported="false" />

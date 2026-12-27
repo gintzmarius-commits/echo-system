@@ -1,124 +1,140 @@
 package fr.echosystem
 
 import android.Manifest
+import android.app.Activity
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
-import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.database.Cursor
 import android.net.Uri
 import android.os.Handler
 import android.os.HandlerThread
-import android.provider.ContactsContract.CommonDataKinds.Phone
-import android.provider.ContactsContract.Contacts
-import android.provider.ContactsContract.PhoneLookup
+import android.provider.Telephony
 import android.provider.Telephony.Mms
 import android.provider.Telephony.Sms
 import android.telephony.SmsManager
 import android.telephony.SubscriptionManager
 import android.util.Base64
+import android.util.Log
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 private const val PAGE = 50
 
-class Contact(val nom: String, val photo: String?)
-
-class Fil(val id: Long, val nums: List<String>, val nom: String, val photo: String?, var extrait: String, var date: Long, var nonlu: Boolean, val app: String = "", val rep: Boolean = false) {
-    fun json(): JSONObject = JSONObject().put("id", id).put("nums", JSONArray(nums)).put("nom", nom).put("photo", photo ?: "")
-        .put("extrait", extrait).put("date", date).put("nonlus", if (nonlu) 1 else 0).put("app", app).put("rep", rep)
-}
-
 /**
  * Tous les messages du téléphone, pour le PC comme pour l'écran.
  * SMS et MMS : la base commune d'Android. RCS et autres messageries : ce qu'Ecoute.kt a noté (voir Notes.kt).
  */
-class Boite(private val ctx: Context) {
+class Boite(private val ctx: Context, val repertoire: Repertoire) {
     private val r = ctx.contentResolver
     val notes = Notes(ctx)
-    private val contacts = ConcurrentHashMap<String, Contact>()
     private val auditeurs = CopyOnWriteArraySet<(String, Any?) -> Unit>()
     private val fond = Handler(HandlerThread("boite").apply { start() }.looper)
+    private val envois = Executors.newCachedThreadPool()
+    private val lus = ctx.getSharedPreferences("lus", Context.MODE_PRIVATE)
+    private val memoire = File(ctx.filesDir, "fils.json")
     private var observe = false
     private var dernierSms = 0L
     private var dernierMms = 0L
+
+    /** Les conversations, de la plus récente à la plus ancienne. null tant que rien n'est lu. */
+    val fils = MutableStateFlow<List<Fil>?>(null)
+    /** Avance à chaque changement : l'écran relit la conversation ouverte. */
+    val version = MutableStateFlow(0)
+    private val pages = ConcurrentHashMap<Long, Page>()
+
+    /** Un message écrit ici et pas encore rangé par Android : il s'affiche tout de suite. */
+    private class Attente(val fil: Long, val nums: List<String>, @Volatile var message: Message)
+    private val attentes = CopyOnWriteArrayList<Attente>()
+    /** Le message rangé par Android garde la clé de son attente : à l'écran, c'est le même. */
+    private val alias = ConcurrentHashMap<String, String>()
+    private val extraits = ConcurrentHashMap<String, String>()
+    /** Dans quelle conversation chaque discussion RCS s'affiche. */
+    @Volatile private var places = emptyMap<String, Long>()
 
     fun ecouter(f: (String, Any?) -> Unit) { auditeurs += f }
     fun oublier(f: (String, Any?) -> Unit) { auditeurs -= f }
     fun annoncer(ev: String, p: Any? = null) = auditeurs.forEach { it(ev, p) }
 
-    fun permis(p: String) = ContextCompat.checkSelfPermission(ctx, p) == PackageManager.PERMISSION_GRANTED
-    val smsPermis get() = permis(Manifest.permission.READ_SMS) && permis(Manifest.permission.SEND_SMS)
+    val smsPermis get() = ctx.permis(Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS)
 
-    /** À appeler dès que les autorisations sont là. */
-    @Synchronized fun surveiller() {
-        if (observe || !smsPermis) return
+    init { repertoire.quandChange = { actualiser() } }
+
+    /** Affiche d'abord la liste d'hier, puis lit la vraie. Sans effet de bord si c'est déjà fait. */
+    fun ouvrir() {
+        fond.post {
+            if (fils.value == null) runCatching { fils.value = JSONArray(memoire.readText()).objets().map(Fil::lire) }
+            if (smsPermis) { repertoire.assurer(); surveiller(); relire.run() }
+        }
+    }
+
+    private fun surveiller() {
+        if (observe) return
         observe = true
         dernierSms = max(Sms.CONTENT_URI)
         dernierMms = max(Mms.CONTENT_URI)
         val nouveau = Runnable { nouveautes() }
         r.registerContentObserver(Uri.parse("content://mms-sms/"), true, object : ContentObserver(fond) {
-            override fun onChange(selfChange: Boolean) { fond.removeCallbacks(nouveau); fond.postDelayed(nouveau, 300) }
-        })
-        if (permis(Manifest.permission.READ_CONTACTS)) r.registerContentObserver(Contacts.CONTENT_URI, true, object : ContentObserver(fond) {
-            override fun onChange(selfChange: Boolean) { contacts.clear() }
+            override fun onChange(selfChange: Boolean) { fond.removeCallbacks(nouveau); fond.postDelayed(nouveau, 150) }
         })
     }
 
-    private fun max(uri: Uri): Long = lire(uri, arrayOf("_id"), null, null, "_id DESC") { it.getLong(0) }.firstOrNull() ?: 0
+    private fun max(uri: Uri): Long = lire(uri, arrayOf("_id"), null, null, "_id DESC LIMIT 1") { it.getLong(0) }.firstOrNull() ?: 0
 
     private fun nouveautes() {
         lire(Sms.CONTENT_URI, arrayOf("_id", "thread_id", "address", "body", "type"), "_id > ?", arrayOf("$dernierSms"), "_id") {
             dernierSms = it.getLong(0)
-            if (it.getInt(4) == Sms.MESSAGE_TYPE_INBOX) arrive(it.getLong(1), contact(it.getString(2) ?: "").nom, it.getString(3) ?: "")
+            if (it.getInt(4) == Sms.MESSAGE_TYPE_INBOX) arrive(it.getLong(1), repertoire.nom(it.getString(2) ?: ""), it.getString(3) ?: "")
         }
-        lire(Mms.CONTENT_URI, arrayOf("_id", "thread_id", "m_type"), "_id > ? AND msg_box = 1 AND m_type = 132", arrayOf("$dernierMms"), "_id") {
+        lire(Mms.CONTENT_URI, arrayOf("_id", "thread_id"), "_id > ? AND msg_box = 1 AND m_type = 132", arrayOf("$dernierMms"), "_id") {
             dernierMms = it.getLong(0)
-            arrive(it.getLong(1), contact(expediteur(it.getLong(0))).nom, "Photo ou message multimédia")
+            arrive(it.getLong(1), repertoire.nom(expediteur(it.getLong(0))), extraitMms(it.getLong(1), -it.getLong(0)))
         }
-        annoncer("change")
+        relire.run()
     }
 
     fun arrive(fil: Long, nom: String, texte: String) =
         annoncer("recu", JSONObject().put("fil", fil).put("nom", nom).put("texte", texte))
 
-    fun repondre(m: String, p: JSONObject): Any {
-        if (!smsPermis) error("Ouvre Echo-system sur le téléphone et autorise les SMS.")
-        return when (m) {
-            "fils" -> JSONArray(fils().map(Fil::json))
-            "messages" -> messages(p.getLong("fil"), p.optLong("avant"))
-            "envoyer" -> envoyer(p.getString("a"), p.getString("texte"), p.optLong("fil"))
-            "contacts" -> tousContacts()
-            "image" -> image(p.getString("id")).let { (type, b) -> JSONObject().put("type", type).put("b", Base64.encodeToString(b, Base64.NO_WRAP)) }
-            else -> error("Mets à jour Echo-system sur le téléphone.")
+    /** Relit les conversations, puis prévient l'écran et le PC. */
+    fun actualiser() { fond.removeCallbacks(relire); fond.post(relire) }
+
+    private val relire = Runnable {
+        if (!smsPermis) return@Runnable
+        val l = lireFils()
+        if (l != fils.value) runCatching { memoire.writeText(JSONArray(l.take(40).map(Fil::json)).toString()) }
+        fils.value = l
+        version.value++
+        annoncer("change")
+        // Les conversations du haut de la liste sont lues d'avance : elles s'ouvriront sans attendre.
+        val haut = l.take(8).map { it.id }
+        pages.keys.retainAll(haut.toSet())
+        for ((i, id) in haut.withIndex()) runCatching {
+            val p = page(id)
+            if (i < 3) p.liste.take(12).flatMap { it.pieces }.filter { it.image }.take(3).forEach { Medias.lire(ctx, it.id, Medias.COTE) }
         }
     }
 
-    private fun <T> lire(uri: Uri, cols: Array<String>?, ou: String?, args: Array<String>?, tri: String?, max: Int = Int.MAX_VALUE, f: (Cursor) -> T): List<T> {
-        val l = mutableListOf<T>()
-        r.query(uri, cols, ou, args, tri)?.use { while (l.size < max && it.moveToNext()) l += f(it) }
+    private fun <T> lire(uri: Uri, cols: Array<String>?, ou: String?, args: Array<String>?, tri: String?, f: (Cursor) -> T): List<T> {
+        val l = ArrayList<T>()
+        r.query(uri, cols, ou, args, tri)?.use { while (it.moveToNext()) l += f(it) }
         return l
     }
 
-    fun contact(num: String): Contact = contacts.getOrPut(num) {
-        if (num.isBlank()) return@getOrPut Contact("Inconnu", null)
-        val l = if (!permis(Manifest.permission.READ_CONTACTS)) emptyList() else runCatching {
-            lire(Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(num)), arrayOf(PhoneLookup.DISPLAY_NAME, PhoneLookup.CONTACT_ID, PhoneLookup.PHOTO_URI), null, null, null, 1) {
-                Contact(it.getString(0) ?: num, if (it.isNull(2)) null else "c${it.getLong(1)}")
-            }
-        }.getOrDefault(emptyList())
-        l.firstOrNull() ?: Contact(num, null)
-    }
+    // ---- Conversations
 
     private fun filsSms(): List<Fil> {
         val adresses = lire(Uri.parse("content://mms-sms/canonical-addresses"), null, null, null, null) {
@@ -131,153 +147,301 @@ class Boite(private val ctx: Context) {
         return lire(Uri.parse("content://mms-sms/conversations?simple=true"), arrayOf("_id", "date", "recipient_ids", "snippet", "message_count"), null, null, "date DESC") { c ->
             val nums = (c.getString(2) ?: "").split(" ").mapNotNull { adresses[it.toLongOrNull()] }
             if (nums.isEmpty() || c.getInt(4) == 0) return@lire null
-            val qui = nums.map(::contact)
-            Fil(c.getLong(0), nums, qui.joinToString(", ") { it.nom }, qui.singleOrNull()?.photo, c.getString(3) ?: "", c.getLong(1), (nonlus[c.getLong(0)] ?: 0) >= c.getLong(1) - 1000)
+            val id = c.getLong(0)
+            val date = c.getLong(1)
+            Fil(id, nums, nomDe(nums), if (nums.size == 1) repertoire.qui(nums[0])?.photo else null,
+                c.getString(3)?.ifBlank { null } ?: extraitMms(id, date), date, (nonlus[id] ?: 0) >= date - 1000 && date > lus.getLong("$id", 0))
         }.filterNotNull()
     }
+
+    /** Android ne résume pas les MMS : on lit le dernier, une seule fois. */
+    private fun extraitMms(fil: Long, date: Long): String = extraits["$fil|$date"] ?: run {
+        val id = lire(Mms.CONTENT_URI, arrayOf("_id"), "thread_id = ? AND msg_box != 3 AND m_type IN (128, 132)", arrayOf("$fil"), "date DESC LIMIT 1") { it.getLong(0) }.firstOrNull()
+        val parts = if (id == null) emptyList() else lire(PARTS, arrayOf("ct", "text"), "mid = ? AND ct != 'application/smil'", arrayOf("$id"), null) { (it.getString(0) ?: "") to it.getString(1) }
+        val texte = parts.firstOrNull { it.first == "text/plain" && !it.second.isNullOrBlank() }?.second ?: parts.firstOrNull { it.first != "text/plain" }?.let { Piece("", it.first).nature }
+        texte?.also { extraits["$fil|$date"] = it } ?: "Pièce jointe"
+    }
+
+    private fun nomDe(nums: List<String>): String =
+        if (nums.size == 1) repertoire.nom(nums[0]) else nums.joinToString(", ") { repertoire.nom(it).substringBefore(' ').ifEmpty { it } }
 
     /** Les conversations RCS rejoignent celle des SMS quand c'est la même personne. */
     private fun rattacher(sms: List<Fil>, c: Conversation): Fil? =
         if (c.app.isNotEmpty() || c.groupe) null
         else sms.firstOrNull { it.nums.size == 1 && (c.num.isNotEmpty() && memeNumero(it.nums[0], c.num) || it.nom == c.nom) }
 
-    fun fils(): List<Fil> {
-        val sms = filsSms()
-        val seuls = notes.conversations().mapNotNull { c ->
-            val f = rattacher(sms, c)
-            if (f == null) return@mapNotNull Fil(c.id, listOf(c.num.ifEmpty { c.nom }), c.nom, if (c.num.isEmpty()) null else contact(c.num).photo, c.texte, c.date, c.nonlu, c.app, true)
-            if (c.date > f.date) { f.date = c.date; f.extrait = c.texte; f.nonlu = c.nonlu }
-            null
+    fun lireFils(): List<Fil> {
+        val l = LinkedHashMap<Long, Fil>()
+        filsSms().forEach { l[it.id] = it }
+        val sms = l.values.toList()
+        val place = HashMap<String, Long>()
+        for (c in notes.conversations()) {
+            val f = rattacher(sms, c)?.let { l[it.id] }
+            place[c.cle] = f?.id ?: c.id
+            if (f == null) l[c.id] = Fil(c.id, listOf(c.num.ifEmpty { c.nom }), c.nom, if (c.num.isEmpty()) null else repertoire.qui(c.num)?.photo, c.texte.ifEmpty { "Photo" }, c.date, c.nonlu, c.app, true)
+            else if (c.date > f.date) l[f.id] = f.copy(date = c.date, extrait = c.texte.ifEmpty { "Photo" }, nonlu = c.nonlu)
         }
-        return (sms + seuls).sortedByDescending { it.date }
+        places = place
+        for (a in attentes) l[a.fil]?.let { f ->
+            if (a.message.date > f.date) l[a.fil] = f.copy(date = a.message.date, extrait = a.message.texte.ifEmpty { a.message.pieces.firstOrNull()?.nature ?: "" }, nonlu = false)
+        }
+        return l.values.sortedByDescending { it.date }
     }
 
     private fun conversationsDe(fil: Long): List<Conversation> {
         val l = notes.conversations()
-        if (fil < 0) return l.filter { it.id == fil }
-        val sms = filsSms().filter { it.id == fil }
-        return l.filter { rattacher(sms, it) != null }
+        if (l.any { it.cle !in places }) lireFils()
+        return l.filter { places[it.cle] == fil }
     }
 
     /** L'identifiant sous lequel l'interface connaît cette conversation. */
-    fun filDe(c: Conversation): Long = rattacher(filsSms(), c)?.id ?: c.id
+    fun filDe(c: Conversation): Long = places[c.cle] ?: rattacher(filsSms(), c)?.id ?: c.id
 
-    private fun messages(fil: Long, avant: Long): JSONObject {
-        val l = mutableListOf<JSONObject>()
-        val limite = if (avant > 0) avant else Long.MAX_VALUE
-        fun ajouter(cle: String, sens: String, date: Long, texte: String, images: List<String> = emptyList(), autres: Int = 0, de: String = "") {
-            l += JSONObject().put("cle", cle).put("sens", sens).put("date", date).put("texte", texte).put("images", JSONArray(images)).put("autres", autres).put("de", de)
-        }
-        if (fil > 0) {
-            val groupe = filsSms().firstOrNull { it.id == fil }?.let { it.nums.size > 1 } ?: false
-            lire(Sms.CONTENT_URI, arrayOf("_id", "date", "body", "type", "address"), "thread_id = ? AND date <= ? AND type != 3", arrayOf("$fil", "$limite"), "date DESC", PAGE) {
-                val sens = sens(it.getInt(3))
-                ajouter("s${it.getLong(0)}", sens, it.getLong(1), it.getString(2) ?: "", de = if (groupe && sens == "recu") contact(it.getString(4) ?: "").nom else "")
+    /** La conversation avec ces numéros, qu'elle existe déjà ou non. */
+    fun filPour(nums: List<String>): Fil =
+        fils.value?.firstOrNull { f -> f.app.isEmpty() && f.nums.size == nums.size && f.nums.all { a -> nums.any { memeNumero(a, it) } } }
+            ?: Fil(Telephony.Threads.getOrCreateThreadId(ctx, nums.toSet()), nums, nomDe(nums), if (nums.size == 1) repertoire.qui(nums[0])?.photo else null, "", 0, false)
+
+    /** On vient de lire cette conversation ici : la notification de Google Messages n'a plus lieu d'être. */
+    fun lu(fil: Long) {
+        envois.execute {
+            val f = fils.value?.firstOrNull { it.id == fil }
+            if (f?.nonlu == true) {
+                lus.edit().putLong("$fil", System.currentTimeMillis()).apply()
+                conversationsDe(fil).forEach { notes.lu(it.cle) }
+                actualiser()
             }
-            lire(Mms.CONTENT_URI, arrayOf("_id", "date", "msg_box"), "thread_id = ? AND date <= ? AND msg_box != 3 AND m_type IN (128, 132)", arrayOf("$fil", "${limite / 1000}"), "date DESC", PAGE) { m ->
-                val id = m.getLong(0)
-                val textes = mutableListOf<String>()
-                val images = mutableListOf<String>()
-                var autres = 0
-                lire(Uri.parse("content://mms/part"), arrayOf("_id", "ct", "text"), "mid = ?", arrayOf("$id"), null) {
-                    val type = it.getString(1) ?: ""
-                    when {
-                        type == "text/plain" -> textes += it.getString(2) ?: ""
-                        type.startsWith("image/") -> images += "p${it.getLong(0)}"
-                        type != "application/smil" -> autres++
+            Ecoute.retirer { filDe(it) == fil }
+        }
+    }
+
+    // ---- Messages
+
+    fun enMemoire(fil: Long): Page? = pages[fil]
+
+    /** 50 messages, du plus récent au plus ancien, à partir de la date demandée. */
+    fun page(fil: Long, avant: Long = 0): Page {
+        val l = ArrayList<Message>()
+        val limite = if (avant > 0) avant else Long.MAX_VALUE
+        if (fil > 0) {
+            val groupe = fils.value?.firstOrNull { it.id == fil }?.groupe ?: false
+            lire(Sms.CONTENT_URI, arrayOf("_id", "date", "body", "type", "address"), "thread_id = ? AND date <= ? AND type != 3", arrayOf("$fil", "$limite"), "date DESC LIMIT $PAGE") {
+                val sens = sens(it.getInt(3))
+                l += Message("s${it.getLong(0)}", sens, it.getLong(1), it.getString(2) ?: "", de = if (groupe && sens == Sens.RECU) repertoire.nom(it.getString(4) ?: "") else "")
+            }
+            val mms = lire(Mms.CONTENT_URI, arrayOf("_id", "date", "msg_box", "resp_st"), "thread_id = ? AND date <= ? AND msg_box != 3 AND m_type IN (128, 132)", arrayOf("$fil", "${limite / 1000}"), "date DESC LIMIT $PAGE") { m ->
+                val rate = !m.isNull(3) && m.getInt(3) !in intArrayOf(0, 128)
+                Triple(m.getLong(0), m.getLong(1) * 1000, if (rate && m.getInt(2) != 1) Sens.ECHEC else sens(m.getInt(2)))
+            }
+            val textes = HashMap<Long, String>()
+            val pieces = HashMap<Long, List<Piece>>()
+            if (mms.isNotEmpty()) lire(PARTS, arrayOf("_id", "mid", "ct", "text", "name", "cl"), "mid IN (${mms.joinToString(",") { "${it.first}" }})", null, "mid, seq, _id") {
+                val mid = it.getLong(1)
+                val type = it.getString(2) ?: ""
+                when {
+                    type == "application/smil" -> Unit
+                    type == "text/plain" -> it.getString(3)?.ifEmpty { null }?.let { t -> textes.merge(mid, t) { a, b -> "$a\n$b" } }
+                    else -> {
+                        val id = "p${it.getLong(0)}"
+                        val (w, h) = if (type.startsWith("image/")) Medias.taille(ctx, id) else 0 to 0
+                        pieces[mid] = (pieces[mid] ?: emptyList()) + Piece(id, type, it.getString(4) ?: it.getString(5) ?: "", w, h)
                     }
                 }
-                val sens = sens(m.getInt(2))
-                ajouter("m$id", sens, m.getLong(1) * 1000, textes.joinToString("\n"), images, autres, if (groupe && sens == "recu") contact(expediteur(id)).nom else "")
             }
+            for ((id, date, sens) in mms)
+                l += Message("m$id", sens, date, textes[id] ?: "", pieces[id] ?: emptyList(), if (groupe && sens == Sens.RECU) repertoire.nom(expediteur(id)) else "")
         }
         for (c in conversationsDe(fil)) for (n in notes.messages(c, limite, PAGE))
-            ajouter("r${n.id}", if (n.moi) "envoye" else "recu", n.date, n.texte, de = if (c.groupe && !n.moi) n.de else "")
-        l.sortByDescending { it.getLong("date") }
-        return JSONObject().put("liste", JSONArray(l.take(PAGE))).put("suite", l.size >= PAGE)
+            l += Message("r${n.id}", if (n.moi) Sens.ENVOYE else Sens.RECU, n.date, n.texte, n.piece?.let { t -> Medias.taille(ctx, "n${n.id}").let { (w, h) -> listOf(Piece("n${n.id}", t, "", w, h)) } } ?: emptyList(), if (c.groupe && !n.moi) n.de else "")
+        l.sortByDescending { it.date }
+        val suite = l.size >= PAGE
+        val coupe = if (l.size > PAGE) l.subList(0, PAGE) else l
+        if (avant == 0L) synchronized(alias) {
+            for (a in attentes) if (a.fil == fil) {
+                val m = a.message
+                val range = coupe.firstOrNull { it.moi && !alias.containsKey(it.cle) && it.texte == m.texte && it.pieces.size == m.pieces.size && it.date >= m.date - 2000 }
+                if (range != null) { alias[range.cle] = m.cle; attentes -= a }
+            }
+        }
+        val rendus = coupe.map { m -> alias[m.cle]?.let { m.copy(cle = it) } ?: m }
+        val reste = if (avant == 0L) attentes.filter { it.fil == fil }.map { it.message } else emptyList()
+        return Page((reste + rendus).distinctBy { it.cle }.sortedByDescending { it.date }, suite).also { if (avant == 0L) pages[fil] = it }
     }
 
-    private fun sens(boite: Int) = when (boite) { 1 -> "recu"; 2 -> "envoye"; 5 -> "echec"; else -> "encours" }
+    private fun sens(boite: Int) = when (boite) { 1 -> Sens.RECU; 2 -> Sens.ENVOYE; 5 -> Sens.ECHEC; else -> Sens.ENCOURS }
 
     private fun expediteur(mms: Long): String =
-        lire(Uri.parse("content://mms/$mms/addr"), arrayOf("address"), "type = 137", null, null, 1) { it.getString(0) ?: "" }.firstOrNull() ?: ""
+        lire(Uri.parse("content://mms/$mms/addr"), arrayOf("address"), "type = 137", null, null) { it.getString(0) ?: "" }.firstOrNull() ?: ""
 
-    fun image(id: String): Pair<String, ByteArray> {
-        val n = id.drop(1).toLong()
-        return when (id[0]) {
-            'c' -> {
-                val uri = ContentUris.withAppendedId(Contacts.CONTENT_URI, n)
-                "image/jpeg" to (Contacts.openContactPhotoInputStream(r, uri, true) ?: error("Pas de photo.")).use { it.readBytes() }
-            }
-            'p' -> {
-                val uri = Uri.parse("content://mms/part/$n")
-                val type = lire(uri, arrayOf("ct"), null, null, null, 1) { it.getString(0) }.first()
-                type to (r.openInputStream(uri) ?: error("Photo illisible.")).use { it.readBytes() }
-            }
-            else -> error("Image inconnue.")
+    /** Les messages qui contiennent ce texte, du plus récent au plus ancien. */
+    fun chercher(q: String): List<Pair<Fil, Message>> {
+        val connus = fils.value?.associateBy { it.id } ?: return emptyList()
+        val motif = "%" + q.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
+        val sms = lire(Sms.CONTENT_URI, arrayOf("_id", "thread_id", "date", "body", "type"), "body LIKE ? ESCAPE '!' AND type != 3", arrayOf(motif), "date DESC LIMIT 60") {
+            connus[it.getLong(1)]?.let { f -> f to Message("s${it.getLong(0)}", sens(it.getInt(4)), it.getLong(2), it.getString(3) ?: "") }
+        }.filterNotNull()
+        val rcs = notes.chercher(motif).mapNotNull { (c, n) -> connus[filDe(c)]?.let { it to Message("r${n.id}", if (n.moi) Sens.ENVOYE else Sens.RECU, n.date, n.texte) } }
+        return (sms + rcs).sortedByDescending { it.second.date }.take(60)
+    }
+
+    // ---- Envoi
+
+    /** Vrai si la réponse partira en RCS (ou par l'autre messagerie), par le bouton de sa notification. */
+    fun parNotification(fil: Long): Boolean = canal(fil) != null
+
+    private fun canal(fil: Long): Conversation? {
+        val rcs = conversationsDe(fil).maxByOrNull { it.date } ?: return null
+        val sms = if (fil > 0) lire(Sms.CONTENT_URI, arrayOf("date"), "thread_id = ?", arrayOf("$fil"), "date DESC LIMIT 1") { it.getLong(0) }.firstOrNull() ?: 0 else 0
+        return rcs.takeIf { it.date > sms && Ecoute.peutRepondre(it) }
+    }
+
+    /** Envoie depuis l'écran : le message apparaît aussitôt, son état suit. */
+    fun ecrire(fil: Fil, texte: String, ids: List<String>) {
+        val pieces = ids.map { Medias.type(ctx, it).let { t -> val (w, h) = if (t.startsWith("image/")) Medias.taille(ctx, it) else 0 to 0; Piece(it, t, Medias.nom(ctx, it), w, h) } }
+        val a = Attente(fil.id, fil.nums, Message("a${System.nanoTime()}", Sens.ENCOURS, System.currentTimeMillis(), texte, pieces))
+        attentes += a
+        actualiser()
+        partir(a)
+    }
+
+    private fun partir(a: Attente) = envois.execute {
+        runCatching {
+            val limite = limiteMms()
+            envoyer(a.nums, a.message.texte, a.fil, if (a.message.pieces.isEmpty()) emptyList() else Medias.preparer(ctx, a.message.pieces.map { it.id }, limite))
+        }.onFailure {
+            Log.w("Echo", "envoi impossible", it)
+            a.message = a.message.copy(sens = Sens.ECHEC, erreur = it.message ?: "Le message n'est pas parti.")
+        }.onSuccess {
+            // Android range le message lui-même, et page() fait le lien. Ce délai évite tout doublon si le lien échoue.
+            a.message = a.message.copy(sens = Sens.ENVOYE)
+            fond.postDelayed({ if (attentes.remove(a)) relire.run() }, 15_000)
         }
+        actualiser()
     }
 
-    private fun tousContacts(): JSONArray {
-        if (!permis(Manifest.permission.READ_CONTACTS)) return JSONArray()
-        val l = lire(Phone.CONTENT_URI, arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER), null, null, Phone.DISPLAY_NAME) { (it.getString(0) ?: "") to (it.getString(1) ?: "") }
-        return JSONArray(l.filter { it.second.isNotBlank() }.distinctBy { it.first to it.second.filter(Char::isDigit).takeLast(9) }
-            .map { JSONObject().put("nom", it.first.ifEmpty { it.second }).put("num", it.second) })
+    /** Renvoie un message en échec, ou l'oublie. Android garde les siens : on les renvoie comme neufs. */
+    fun reessayer(fil: Fil, m: Message) {
+        val a = attentes.firstOrNull { it.message.cle == m.cle }
+        if (a != null) {
+            a.message = a.message.copy(sens = Sens.ENCOURS, date = System.currentTimeMillis(), erreur = null)
+            actualiser()
+            partir(a)
+        } else ecrire(fil, m.texte, m.pieces.map { it.id })
     }
 
-    private fun envoyer(num: String, texte: String, fil: Long): Boolean {
-        val rcs = conversationsDe(fil).maxByOrNull { it.date }
-        val dernierSmsDuFil = if (fil > 0) lire(Sms.CONTENT_URI, arrayOf("date"), "thread_id = ?", arrayOf("$fil"), "date DESC", 1) { it.getLong(0) }.firstOrNull() ?: 0 else 0
-        // On répond par le chemin du dernier message : RCS si c'en est un, SMS sinon.
-        if (rcs != null && rcs.date > dernierSmsDuFil && Ecoute.repondre(ctx, rcs, texte)) {
+    fun abandonner(m: Message) {
+        attentes.removeIf { it.message.cle == m.cle }
+        actualiser()
+    }
+
+    /**
+     * On répond par le chemin du dernier message : RCS si c'en est un, SMS sinon. Une pièce jointe ou un groupe passe en MMS.
+     * Attend la réponse du réseau.
+     */
+    fun envoyer(nums: List<String>, texte: String, fil: Long, pieces: List<Joint> = emptyList()): Boolean {
+        val rcs = if (pieces.isEmpty()) canal(fil) else null
+        if (rcs != null && Ecoute.repondre(ctx, rcs, texte)) {
             notes.ajouter(rcs, "", texte, System.currentTimeMillis(), true)
-            annoncer("change")
+            actualiser()
             return true
         }
-        if (fil < 0 && rcs != null && rcs.num.isEmpty()) error("Réponds une fois depuis ${rcs.app.ifEmpty { "Google Messages" }} : la notification n'est plus disponible.")
-        sms(rcs?.num?.ifEmpty { null }?.takeIf { fil < 0 } ?: num, texte)
+        var a = nums
+        if (fil < 0) {
+            val c = conversationsDe(fil).firstOrNull() ?: error("Cette conversation n'existe plus.")
+            if (c.num.isEmpty()) error(if (pieces.isEmpty()) "Réponds une fois depuis ${c.app.ifEmpty { "Google Messages" }} : la notification n'est plus disponible."
+                else "${c.app.ifEmpty { "Google Messages" }} ne permet pas d'envoyer de pièce jointe d'ici.")
+            a = listOf(c.num)
+        }
+        a = a.map { n -> n.filterNot { it.isWhitespace() || it in "-.()" } }.filter(::estNumero)
+        if (a.isEmpty()) error("Cet expéditeur n'accepte pas de réponse.")
+        if (pieces.isEmpty() && a.size == 1) sms(a[0], texte) else mms(a, texte, pieces)
         return true
     }
 
-    private fun sms(num: String, texte: String) {
+    @Suppress("DEPRECATION")
+    private fun gestionnaire(): SmsManager {
         val carte = SubscriptionManager.getDefaultSmsSubscriptionId().takeIf { it != SubscriptionManager.INVALID_SUBSCRIPTION_ID }
-            ?: lire(Sms.CONTENT_URI, arrayOf("sub_id"), "sub_id >= 0", null, "date DESC", 1) { it.getInt(0) }.firstOrNull()
-        @Suppress("DEPRECATION")
-        val g = if (carte != null) SmsManager.getSmsManagerForSubscriptionId(carte) else SmsManager.getDefault()
-        val morceaux = g.divideMessage(texte)
-        val fin = CountDownLatch(morceaux.size)
+            ?: lire(Sms.CONTENT_URI, arrayOf("sub_id"), "sub_id >= 0", null, "date DESC LIMIT 1") { it.getInt(0) }.firstOrNull()
+        return if (carte != null) SmsManager.getSmsManagerForSubscriptionId(carte) else SmsManager.getDefault()
+    }
+
+    fun limiteMms(): Int = maxOf(gestionnaire().carrierConfigValues?.getInt(SmsManager.MMS_CONFIG_MAX_MESSAGE_SIZE) ?: 0, 300 * 1024) * 9 / 10
+
+    /** Donne à l'envoi un accusé par morceau, attend, et renvoie le premier code d'erreur (0 si tout va bien). */
+    private fun attendre(morceaux: Int, minutes: Long, envoi: (ArrayList<PendingIntent>) -> Unit): Int {
+        val fin = CountDownLatch(morceaux)
         val erreur = AtomicInteger(0)
         val action = "fr.echosystem.ENVOYE.${numero.incrementAndGet()}"
         val rec = object : BroadcastReceiver() {
             override fun onReceive(c: Context?, i: Intent?) {
-                if (resultCode != android.app.Activity.RESULT_OK) erreur.set(resultCode)
+                if (resultCode != Activity.RESULT_OK) erreur.compareAndSet(0, resultCode)
                 fin.countDown()
             }
         }
         ContextCompat.registerReceiver(ctx, rec, IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
         try {
-            val i = ArrayList(morceaux.indices.map {
-                PendingIntent.getBroadcast(ctx, it, Intent(action).setPackage(ctx.packageName), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT)
-            })
-            g.sendMultipartTextMessage(num, null, morceaux, i, null)
-            if (!fin.await(60, TimeUnit.SECONDS)) error("Pas de réponse du réseau. Vérifie sur le téléphone avant de renvoyer.")
+            envoi(ArrayList(List(morceaux) { PendingIntent.getBroadcast(ctx, it, Intent(action).setPackage(ctx.packageName), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT) }))
+            if (!fin.await(minutes, TimeUnit.MINUTES)) error("Pas de réponse du réseau. Vérifie avant de renvoyer.")
         } finally {
             ctx.unregisterReceiver(rec)
         }
-        when (erreur.get()) {
+        return erreur.get()
+    }
+
+    private fun sms(num: String, texte: String) {
+        val g = gestionnaire()
+        val morceaux = g.divideMessage(texte)
+        when (val e = attendre(morceaux.size, 1) { g.sendMultipartTextMessage(num, null, morceaux, it, null) }) {
             0 -> Unit
             SmsManager.RESULT_ERROR_NO_SERVICE -> error("Pas de réseau mobile.")
             SmsManager.RESULT_ERROR_RADIO_OFF -> error("Le téléphone est en mode avion.")
-            else -> error("Le SMS n'est pas parti (code ${erreur.get()}).")
+            else -> error("Le SMS n'est pas parti (code $e).")
         }
     }
 
-    private companion object { val numero = AtomicInteger() }
-}
+    private fun mms(a: List<String>, texte: String, pieces: List<Joint>) {
+        val (f, uri) = Medias.fichier(ctx, "envoi.pdu")
+        f.writeBytes(Multimedia.composer(a, texte, pieces, "E${System.currentTimeMillis().toString(16)}"))
+        val e = try { attendre(1, 5) { gestionnaire().sendMultimediaMessage(ctx, uri, null, null, it[0]) } } finally { f.parentFile?.deleteRecursively() }
+        when (e) {
+            0 -> Unit
+            SmsManager.MMS_ERROR_NO_DATA_NETWORK, SmsManager.MMS_ERROR_UNABLE_CONNECT_MMS -> error("Pas de connexion au réseau MMS. Active les données mobiles.")
+            SmsManager.MMS_ERROR_INVALID_APN -> error("Le MMS n'est pas réglé pour ton opérateur (APN).")
+            else -> error("Le MMS n'est pas parti (code $e).")
+        }
+    }
 
-/** +33 6 12… et 06 12… sont le même numéro. */
-fun memeNumero(a: String, b: String): Boolean {
-    val x = a.filter(Char::isDigit)
-    val y = b.filter(Char::isDigit)
-    return if (x.length < 9 || y.length < 9) x.isNotEmpty() && x == y else x.takeLast(9) == y.takeLast(9)
+    // ---- Questions du PC
+
+    fun repondre(m: String, p: JSONObject): Any {
+        if (!smsPermis) error("Ouvre Echo-system sur le téléphone et autorise les SMS.")
+        repertoire.assurer()
+        return when (m) {
+            "fils" -> JSONArray(lireFils().map(Fil::json))
+            "messages" -> page(p.getLong("fil"), p.optLong("avant")).let { JSONObject().put("liste", JSONArray(it.liste.map(Message::json))).put("suite", it.suite) }
+            "lu" -> { lu(p.getLong("fil")); true }
+            "chercher" -> JSONArray(chercher(p.getString("q")).map { (f, m) -> m.json().put("fil", f.id) })
+            "envoyer" -> {
+                val pieces = p.optJSONArray("pieces")?.objets()?.map { Joint(it.getString("nom"), it.getString("type"), Base64.decode(it.getString("b"), Base64.DEFAULT)) } ?: emptyList()
+                val texte = p.getString("texte")
+                envoyer(p.optJSONArray("a")?.textes() ?: listOf(p.getString("a")), texte, p.optLong("fil"), if (pieces.isEmpty()) pieces else Medias.reduire(pieces, limiteMms() - texte.length * 3))
+            }
+            "image" -> { val id = p.getString("id"); check(id.take(1) in listOf("c", "C", "p", "n") && id.drop(1).toLongOrNull() != null) { "Image inconnue." }
+                Medias.pourPC(ctx, id).let { (type, b) -> JSONObject().put("type", type).put("b", Base64.encodeToString(b, Base64.NO_WRAP)) } }
+            "contacts" -> JSONArray((repertoire.liste.value ?: emptyList()).map { JSONObject().put("id", it.id).put("nom", it.nom).put("nums", JSONArray(it.nums)).put("photo", it.photo ?: "").put("favori", it.favori) })
+            "fiche" -> (p.optLong("id").takeIf { it > 0 } ?: repertoire.qui(p.optString("num"))?.id)?.let(repertoire::fiche)?.json() ?: JSONObject().put("id", 0)
+            "enregistrer" -> {
+                val id = p.optLong("id")
+                val avant = if (id > 0) repertoire.fiche(id) ?: error("Ce contact n'existe plus.") else Fiche()
+                (repertoire.fiche(repertoire.enregistrer(avant.avec(p))) ?: error("Ce contact n'existe plus.")).json()
+            }
+            "appeler" -> { Journal.appeler(ctx, p.getString("num")); true }
+            else -> error("Mets à jour Echo-system sur le téléphone.")
+        }
+    }
+
+    private companion object {
+        val numero = AtomicInteger()
+        val PARTS: Uri = Uri.parse("content://mms/part")
+    }
 }

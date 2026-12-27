@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.app.RemoteInput
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
@@ -22,11 +23,15 @@ import java.util.concurrent.ConcurrentHashMap
 class Ecoute : NotificationListenerService() {
     private val boite get() = (application as Echo).boite
     private val fond = Handler(HandlerThread("ecoute").apply { start() }.looper)
+    private val photos = ConcurrentHashMap<Uri, ByteArray>()
 
     override fun onListenerConnected() {
+        ici = this
         // retrouve aussi les boutons « Répondre » après un redémarrage
         runCatching { activeNotifications }.getOrNull()?.forEach(::onNotificationPosted)
     }
+
+    override fun onListenerDisconnected() { ici = null }
 
     override fun onNotificationPosted(s: StatusBarNotification) {
         val app = APPS[s.packageName] ?: return
@@ -34,24 +39,34 @@ class Ecoute : NotificationListenerService() {
         val autres = style.messages.filter { it.person != null }
         val dernier = autres.lastOrNull()?.person ?: return
         val nom = (style.conversationTitle ?: dernier.name ?: return).toString()
-        val num = autres.firstNotNullOfOrNull { it.person?.uri?.takeIf { u -> u.startsWith("tel:") } }?.let { android.net.Uri.decode(it.substring(4)) } ?: ""
+        val num = autres.firstNotNullOfOrNull { it.person?.uri?.takeIf { u -> u.startsWith("tel:") } }?.let { Uri.decode(it.substring(4)) } ?: ""
         val c = Conversation("${s.packageName}|${s.notification.shortcutId ?: nom}", app, nom, if (style.isGroupConversation) "" else num, style.isGroupConversation)
         s.notification.actions?.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true }?.let { boutons[c.cle] = it }
-        cles[s.key] = c.cle
+        cles[s.key] = c
+        // Une photo est prêtée le temps de la notification : on la copie tout de suite.
+        for (m in style.messages) {
+            val uri = m.dataUri?.takeIf { m.dataMimeType?.startsWith("image/") == true } ?: continue
+            fond.post { runCatching { contentResolver.openInputStream(uri)!!.use { it.readBytes() } }.onSuccess { photos[uri] = it } }
+        }
         // Un SMS a aussi sa notification : on laisse à la base d'Android le temps de le ranger, puis on trie.
         fond.postDelayed({
             var neuf = false
             for (m in style.messages) {
-                val texte = m.text?.toString()?.ifBlank { null } ?: if (m.dataUri != null) "Photo ou pièce jointe (à ouvrir sur le téléphone)" else continue
+                val photo = m.dataUri?.let { photos.remove(it) }
+                val dit = m.text?.toString()?.trim().orEmpty()
+                // « Photo » tout seul ne dit rien de plus que la photo elle-même
+                val texte = if (photo != null && dit.length < 12) "" else dit.ifEmpty { if (m.dataUri != null) "Pièce jointe à ouvrir dans ${app.ifEmpty { "Google Messages" }}" else continue }
                 val moi = m.person == null
-                if (app.isEmpty() && dansAndroid(texte, m.timestamp)) continue
-                if (boite.notes.ajouter(c, m.person?.name?.toString() ?: "", texte, m.timestamp, moi) && !moi) {
+                if (app.isEmpty() && dansAndroid(texte, m.timestamp) || m.dataUri != null && boite.notes.existe(c, m.timestamp, moi)) continue
+                val note = boite.notes.ajouter(c, m.person?.name?.toString() ?: "", texte, m.timestamp, moi, if (photo != null) m.dataMimeType else null) ?: continue
+                if (photo != null) Medias.ranger(this, note, photo)
+                if (!moi) {
                     neuf = true
                     if (System.currentTimeMillis() - m.timestamp < 120_000)
-                        boite.arrive(boite.filDe(c), if (c.groupe) "${m.person?.name} (${c.nom})" else c.nom, texte)
+                        boite.arrive(boite.filDe(c), if (c.groupe) "${m.person?.name} (${c.nom})" else c.nom, texte.ifEmpty { "Photo" })
                 }
             }
-            if (neuf) boite.annoncer("change")
+            if (neuf) boite.actualiser()
         }, 2500)
     }
 
@@ -66,9 +81,9 @@ class Ecoute : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(s: StatusBarNotification, r: RankingMap?, raison: Int) {
-        val cle = cles.remove(s.key) ?: return
+        val cle = cles.remove(s.key)?.cle ?: return
         // l'appli d'origine retire sa notification quand on a lu la conversation
-        if (raison == REASON_APP_CANCEL || raison == REASON_CLICK) fond.postDelayed({ boite.notes.lu(cle); boite.annoncer("change") }, 2600)
+        if (raison == REASON_APP_CANCEL || raison == REASON_CLICK) fond.postDelayed({ boite.notes.lu(cle); boite.actualiser() }, 2600)
     }
 
     companion object {
@@ -82,10 +97,18 @@ class Ecoute : NotificationListenerService() {
             "com.discord" to "Discord",
             "org.telegram.messenger" to "Telegram",
             "org.thoughtcrime.securesms" to "Signal",
-        ) + if (BuildConfig.DEBUG) mapOf("com.android.shell" to "", "fr.echosystem" to "") else emptyMap()
+        ) + if (BuildConfig.ESSAI) mapOf("com.android.shell" to "", "fr.echosystem" to "") else emptyMap()
 
         private val boutons = ConcurrentHashMap<String, Notification.Action>()
-        private val cles = ConcurrentHashMap<String, String>()
+        private val cles = ConcurrentHashMap<String, Conversation>()
+        @Volatile private var ici: Ecoute? = null
+
+        fun peutRepondre(c: Conversation) = boutons.containsKey(c.cle)
+
+        /** Retire les notifications des conversations lues dans notre appli. */
+        fun retirer(lue: (Conversation) -> Boolean) {
+            for ((cle, c) in cles) if (lue(c)) runCatching { ici?.cancelNotification(cle) }
+        }
 
         fun repondre(ctx: Context, c: Conversation, texte: String): Boolean {
             val a = boutons[c.cle] ?: return false

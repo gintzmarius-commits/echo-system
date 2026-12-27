@@ -1,0 +1,4 @@
+<!-- Ce que l'appli peut prêter à une autre : les pièces jointes en cours d'envoi, de partage ou d'ouverture. -->
+<paths>
+    <cache-path name="echange" path="echange/" />
+</paths>

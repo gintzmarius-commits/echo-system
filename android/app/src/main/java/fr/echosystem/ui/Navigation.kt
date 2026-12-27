@@ -1,0 +1,145 @@
+package fr.echosystem.ui
+
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.ViewTreeObserver
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.core.view.WindowCompat
+import fr.echosystem.Echo
+import fr.echosystem.Fil
+import fr.echosystem.Journal
+import fr.echosystem.permis
+
+/** Les pages que Messages, Téléphone et Contacts ont en commun. Accueil est propre à chaque appli. */
+sealed interface Route {
+    data object Accueil : Route
+    data class Conversation(val fil: Fil, val texte: String = "", val ids: List<String> = emptyList()) : Route
+    /** À qui écrire ? ids : des pièces déjà choisies, quand on partage depuis une autre appli. */
+    data class Nouveau(val texte: String = "", val ids: List<String> = emptyList()) : Route
+    /** Le contact, ou le numéro s'il n'est à personne. */
+    data class Contact(val id: Long, val num: String = "") : Route
+    data class Edition(val id: Long, val num: String = "") : Route
+}
+
+val LocalActivite = staticCompositionLocalOf<Activite> { error("hors d'une activité") }
+
+abstract class Activite : ComponentActivity() {
+    val app get() = application as Echo
+    val pile = Pile<Route>(Route.Accueil)
+    /** Avance quand une autorisation a pu changer. */
+    var autorisations by mutableIntStateOf(0)
+        private set
+    private var suite: (() -> Unit)? = null
+    private val demande = registerForActivityResult(RequestMultiplePermissions()) { r ->
+        app.demarrer()
+        autorisations++
+        val f = suite
+        suite = null
+        if (r.values.all { it }) f?.invoke()
+        else if (r.any { !it.value && !shouldShowRequestPermissionRationale(it.key) }) {
+            // Android ne demandera plus : il faut passer par la fiche de l'appli
+            dire("Autorise-le ici, dans « Autorisations ».")
+            ouvrirFiche()
+        }
+    }
+
+    @Composable protected abstract fun Accueil()
+    /** Vrai quand le premier écran a de quoi s'afficher. */
+    protected open fun pret() = true
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        fluide()
+        setContent {
+            val nuit = isSystemInDarkTheme()
+            LaunchedEffect(nuit) { WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = !nuit; isAppearanceLightNavigationBars = !nuit } }
+            Theme(nuit) {
+                CompositionLocalProvider(LocalActivite provides this) {
+                    Pages(pile) { r ->
+                        when (r) {
+                            Route.Accueil -> Accueil()
+                            is Route.Conversation -> PageConversation(r.fil, r.texte, r.ids)
+                            is Route.Nouveau -> PageNouveau(r.texte, r.ids)
+                            is Route.Contact -> PageContact(r.id, r.num)
+                            is Route.Edition -> PageEdition(r.id, r.num)
+                        }
+                    }
+                }
+            }
+        }
+        // L'écran de démarrage reste jusqu'à ce que la liste soit lue (300 ms au plus) : jamais de page vide.
+        val limite = System.currentTimeMillis() + 300
+        window.decorView.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (!pret() && System.currentTimeMillis() < limite) return false
+                window.decorView.viewTreeObserver.removeOnPreDrawListener(this)
+                return true
+            }
+        })
+    }
+
+    /** Demande l'affichage le plus rapide de l'écran (90, 120 Hz…) : sans cela beaucoup de téléphones restent à 60. */
+    private fun fluide() {
+        val ecran = if (Build.VERSION.SDK_INT >= 30) display else @Suppress("DEPRECATION") windowManager.defaultDisplay
+        val m = ecran?.mode ?: return
+        val vite = ecran.supportedModes.filter { it.physicalWidth == m.physicalWidth && it.physicalHeight == m.physicalHeight }.maxByOrNull { it.refreshRate } ?: return
+        window.attributes = window.attributes.apply { preferredDisplayModeId = vite.modeId }
+        if (Build.VERSION.SDK_INT >= 35) window.isFrameRatePowerSavingsBalanced = false
+    }
+
+    override fun onResume() {
+        super.onResume()
+        app.demarrer()
+        autorisations++
+    }
+
+    /** Fait [f] si tout est autorisé, sinon demande d'abord. */
+    fun avec(vararg p: String, f: () -> Unit) {
+        if (permis(*p)) f() else { suite = f; demande.launch(arrayOf(*p)) }
+    }
+
+    fun copier(texte: String) {
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, texte))
+        if (Build.VERSION.SDK_INT < 33) dire("Copié") // au-delà, Android le confirme lui-même
+    }
+
+    fun ouvrirFiche() = lancer(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+
+    /** Ouvre une autre appli. Dit ce qui manque si aucune ne sait le faire. */
+    fun lancer(i: Intent, sinon: String = "Aucune appli ne sait ouvrir ça.") {
+        runCatching { startActivity(i) }.onFailure { dire(sinon) }
+    }
+
+    fun appeler(num: String) = avec(Manifest.permission.CALL_PHONE) { runCatching { Journal.appeler(this, num) }.onFailure { dire(it.message ?: "L'appel n'est pas parti.") } }
+
+    fun ecrire(nums: List<String>) = avec(*SMS) { pile.ouvrir(Route.Conversation(app.boite.filPour(nums))) }
+
+    /** La fiche de cette personne, ou du numéro s'il n'est pas dans le répertoire. */
+    fun fiche(num: String) = pile.ouvrir(Route.Contact(app.repertoire.qui(num)?.id ?: 0, num))
+
+    companion object {
+        val SMS = arrayOf(Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS)
+        val CONTACTS = arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)
+        val APPELS = arrayOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_CALL_LOG)
+        val NOTIFICATIONS = if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else emptyArray()
+    }
+}

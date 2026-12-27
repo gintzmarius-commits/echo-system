@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 val numero = rootProject.file("../VERSION").readText().trim()
@@ -17,22 +18,35 @@ android {
     }
     buildTypes {
         // Signée ensuite avec la vraie clé, qui ne passe jamais par GitHub (voir publier.yml).
-        release { signingConfig = signingConfigs.getByName("debug") }
+        release {
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+        // La version publiée, plus les entrées des essais automatiques : c'est elle que l'émulateur essaie.
+        create("essai") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            buildConfigField("boolean", "ESSAI", "true")
+        }
+        all { if (name != "essai") buildConfigField("boolean", "ESSAI", "false") }
     }
-    // L'interface est exactement celle du PC : mêmes fichiers.
-    sourceSets["main"].assets.srcDir("../../pc/ui")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
-    buildFeatures { buildConfig = true }
+    buildFeatures { buildConfig = true; compose = true }
 }
 
+kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }
+
 dependencies {
-    implementation("androidx.activity:activity-ktx:1.10.1")
+    implementation(platform("androidx.compose:compose-bom:2025.12.00"))
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.core:core-ktx:1.16.0")
-    implementation("androidx.webkit:webkit:1.14.0")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     testImplementation("junit:junit:4.13.2")

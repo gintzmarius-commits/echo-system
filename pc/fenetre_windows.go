@@ -64,6 +64,10 @@ func alerte(s string) {
 	pMessageBox.Call(0, uintptr(unsafe.Pointer(u16(s))), uintptr(unsafe.Pointer(u16("Echo-system"))), 0x30)
 }
 
+func ouvrirLien(s string) error {
+	return exec.Command("rundll32", "url.dll,FileProtocolHandler", s).Start()
+}
+
 func fenetre(titre, url string) {
 	runtime.LockOSThread()
 	dpi, _, _ := pGetDpiForSystem.Call()
@@ -82,7 +86,7 @@ func fenetre(titre, url string) {
 	})
 	if w == nil {
 		alerte("Il manque un composant de Windows : installe « Microsoft Edge WebView2 Runtime » depuis le site de Microsoft, puis relance l'application.")
-		exec.Command("rundll32", "url.dll,FileProtocolHandler", "https://developer.microsoft.com/microsoft-edge/webview2/").Start()
+		ouvrirLien("https://developer.microsoft.com/microsoft-edge/webview2/")
 		return
 	}
 	defer w.Destroy()

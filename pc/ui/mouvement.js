@@ -13,7 +13,7 @@ function ressort(raideur, amorti) {
 export const VIF = ressort(640, 36); // petits éléments
 export const DOUX = ressort(330, 26); // grands déplacements : dépasse de 4 %, puis se pose
 export const REBOND = ressort(400, 23); // ce qui surgit
-export const GOUTTE = ressort(95, 11); // les gouttes qui s'étirent dans Echo-system
+export const SORTIE = { duration: 220, easing: "cubic-bezier(.5,0,.9,.5)" };
 
 document.documentElement.style.setProperty("--ressort", REBOND.easing);
 document.documentElement.style.setProperty("--ressort-duree", REBOND.duration + "ms");
@@ -39,12 +39,8 @@ export async function basculer(e, visible, cache, r = DOUX) {
     e.hidden = false;
     return venir(e, cache, r, { delay: 140 }); // laisse la place à ce qui sort
   }
-  await partir(e, cache, { duration: 200, easing: "cubic-bezier(.5,0,.9,.5)" });
+  await partir(e, cache, SORTIE);
   if (!e.voulu) e.hidden = true;
-}
-// Le verre s'étire dans le sens du mouvement, puis reprend sa forme.
-export function etirer(e, forme = "1.08 .9") {
-  if (!reduit.matches) e.animate([{ scale: "1" }, { scale: forme, offset: 0.25 }, { scale: "1" }], { duration: DOUX.duration * 0.8, easing: "ease-in-out" });
 }
 // Déplace un élément depuis l'endroit où on le voyait.
 export function glisser(e, avant, r = DOUX, plus = {}) {
@@ -54,15 +50,3 @@ export function glisser(e, avant, r = DOUX, plus = {}) {
   return dx || dy || Object.keys(plus).length ? venir(e, { translate: `${dx}px ${dy}px`, ...plus }, r) : null;
 }
 export const cadre = (e) => e?.getBoundingClientRect();
-// Une petite cascade : chaque élément part un peu après le précédent.
-export function cascade(liste, depuis, pas = 24, r = DOUX) {
-  liste.forEach((e, i) => venir(e, depuis, r, { delay: i * pas }));
-}
-
-addEventListener("pointermove", (ev) => {
-  const v = ev.target.closest?.(".verre");
-  if (!v) return;
-  const b = v.getBoundingClientRect();
-  v.style.setProperty("--mx", ev.clientX - b.x + "px");
-  v.style.setProperty("--my", ev.clientY - b.y + "px");
-}, { passive: true });

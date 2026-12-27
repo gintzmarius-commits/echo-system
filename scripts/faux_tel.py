@@ -1,50 +1,150 @@
-"""Faux téléphone pour les essais sur Windows : noms et messages inventés."""
-import asyncio,base64,json,os,sys,time,io,websockets
+"""Faux téléphone pour essayer l'interface du PC : noms et messages inventés.
+
+    python scripts/faux_tel.py <code du QR> <fichier>   quand <fichier> apparaît, un message arrive
+"""
+import asyncio, base64, io, json, os, sys, time
+
+import websockets
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from cryptography.hazmat.primitives import hashes
-POUSSE=sys.argv[2]
-q=json.loads(base64.urlsafe_b64decode(sys.argv[1][6:]+'=='))
-now=int(time.time()*1000); H=3600e3; J=24*H
 from PIL import Image, ImageDraw
-im=Image.new('RGB',(640,420),(90,160,190)); d=ImageDraw.Draw(im); d.rectangle((0,260,640,420),fill=(225,200,140)); d.ellipse((470,50,550,130),fill=(255,220,90)); b=io.BytesIO(); im.save(b,'JPEG'); IMG=base64.b64encode(b.getvalue()).decode()
-def m(k,s,dt,t,imgs=(),de='',autres=0): return dict(cle=k,sens=s,date=int(now-dt),texte=t,images=list(imgs),autres=autres,de=de)
-F={1:dict(nom='Léa Martin',nums=['0639981204'],nonlus=1),2:dict(nom='Papa',nums=['0639984517'],nonlus=0),3:dict(nom='Chronopost',nums=['Chronopost'],nonlus=1),4:dict(nom='Hugo, Inès, Sam',nums=['0601','0602','0603'],nonlus=0),5:dict(nom='06 39 98 77 60',nums=['0639987760'],nonlus=0)}
-M={1:[m('s1','recu',J+3*H,'T\'as fini l\'exposé d\'histoire ?'),m('s2','envoye',J+2.9*H,'Presque, il me manque la conclusion'),m('s3','envoye',J+2.89*H,'Je te l\'envoie ce soir'),m('m1','recu',5*H,'Regarde la vue à Sète ce matin',['p7']),m('s4','recu',4.95*H,'On y va demain ?'),m('s5','envoye',4*H,'Grave ! 14 h devant la gare, ça te va ?'),m('s6','echec',3.9*H,'Je ramène le ballon'),m('s7','recu',60e3,'Parfait, à demain')],
-2:[m('s8','recu',J*2,'Tu rentres à quelle heure ?'),m('s9','envoye',J*2-6e5,'Vers 19 h')],
-3:[m('s10','recu',7*H,'Votre colis sera livré demain entre 9 h et 12 h.')],
-4:[m('m2','recu',J*3,'Ciné samedi ?',de='Hugo'),m('m3','recu',J*3-6e4,'Je suis partante',de='Inès')],
-5:[m('s%d'%(100+i),'recu' if i%3 else 'envoye',J*20-i*H,'Message numéro %d'%i) for i in range(130)]}
+
+CODE = json.loads(base64.urlsafe_b64decode(sys.argv[1][6:] + "=="))
+POUSSE = sys.argv[2]
+H, J = 3600e3, 24 * 3600e3
+maintenant = lambda: int(time.time() * 1000)
+T0 = maintenant()
+
+
+def image(l, h, haut, bas):
+    im = Image.linear_gradient("L").resize((l, h))
+    im = Image.composite(Image.new("RGB", (l, h), bas), Image.new("RGB", (l, h), haut), im)
+    d = ImageDraw.Draw(im)
+    d.ellipse((l * .62, h * .14, l * .8, h * .14 + l * .18), fill="white")
+    b = io.BytesIO()
+    im.save(b, "JPEG", quality=90)
+    return b.getvalue()
+
+
+PIECES = {"p7": ("image/jpeg", image(1280, 860, (45, 123, 216), (255, 199, 154))), "p8": ("application/pdf", b"%PDF-1.4 essai"), "c2": ("image/jpeg", image(400, 400, (255, 179, 107), (224, 86, 122)))}
+PIECES["C2"] = PIECES["c2"]
+
+
+def m(cle, sens, age, texte, pieces=(), de=""):
+    return dict(cle=cle, sens=sens, date=int(T0 - age), texte=texte, pieces=list(pieces), de=de)
+
+
+def fil(nom, nums, nonlus=0, photo="", app="", rep=False):
+    return dict(nom=nom, nums=nums, nonlus=nonlus, photo=photo, app=app, rep=rep)
+
+
+FILS = {1: fil("Inès Martin", ["0639981201"], 1), 2: fil("Lucas Bernard", ["0639981202"], photo="c2"), 3: fil("Chronopost", ["Chronopost"], 1), 4: fil("Hugo, Léa, Sam", ["0639981207", "0639981210", "0639981214"]),
+        5: fil("06 39 98 77 60", ["0639987760"]), 6: fil("Maman", ["0639981203"]), 7: fil("Zoé Laurent", ["0639981208"]), -5: fil("Yanis", ["Yanis"], app="WhatsApp", rep=True)}
+VUE = dict(id="p7", type="image/jpeg", nom="vue.jpg", l=1280, h=860)
+MESSAGES = {
+    1: [m("s1", "recu", 3.2 * H, "Tu viens au ciné samedi ?"), m("s2", "envoye", 3.1 * H, "Oui ! C'est à quelle heure ?"), m("s3", "recu", 3.05 * H, "20 h 15, on se retrouve devant"), m("s4", "recu", 3.04 * H, "Et prends les billets ici : https://example.com/seance"),
+        m("s5", "envoye", 3 * H, "Parfait, à samedi"), m("s6", "envoye", 2.99 * H, "😄"), m("m1", "recu", .4 * H, "Regarde la vue", [VUE]), m("s7", "echec", .3 * H, "Trop beau"), m("m2", "recu", .02 * H, "", [dict(id="p8", type="application/pdf", nom="programme.pdf", l=0, h=0)])],
+    2: [m("s8", "recu", 2 * J, "Tu rentres à quelle heure ?"), m("s9", "envoye", 2 * J - 6e5, "Vers 19 h")],
+    3: [m("s10", "recu", 7 * H, "Votre colis sera livré demain entre 9 h et 12 h.")],
+    4: [m("m3", "recu", 3 * J, "Ciné samedi ?", de="Hugo"), m("m4", "recu", 3 * J - 6e4, "Je suis partante", de="Léa")],
+    5: [m(f"s{100 + i}", "recu" if i % 3 else "envoye", 20 * J - i * H, f"Message numéro {i}") for i in range(130)],
+    6: [m("s11", "recu", 9 * H, "N'oublie pas le pain en rentrant")],
+    7: [m("s12", "envoye", 6 * J, "Ok ça marche")],
+    -5: [m("r1", "recu", 5 * H, "On joue ce soir ?")],
+}
+FICHES = {1: dict(id=1, nom="Inès Martin", prenom="Inès", famille="Martin", entreprise="Lycée Paul-Valéry", poste="", photo="", favori=True, modifiable=True, compte="", anniversaire="2008-05-12", note="",
+                  nums=[dict(id=11, valeur="0639981201", etiquette="Mobile", modifiable=True)], mails=[dict(id=12, valeur="ines.martin@example.com", etiquette="Personnel", modifiable=True)], adresses=[])}
+
+
+def resume(i):
+    d = max(MESSAGES[i], key=lambda x: x["date"])
+    return dict(id=i, **FILS[i], extrait=d["texte"] or "Document PDF", date=d["date"])
+
+
 async def main():
-  async with websockets.connect('ws://127.0.0.1:47800/lien',max_size=None) as ws:
-    n=os.urandom(16); await ws.send(json.dumps({'id':q['i'],'n':base64.b64encode(n).decode()}))
-    r=json.loads(await ws.recv()); k=HKDF(hashes.SHA256(),64,n+base64.b64decode(r['n']),b'echo-system v1').derive(base64.b64decode(q['k']))
-    E,D=AESGCM(k[:32]),AESGCM(k[32:]); c=[0,0]
-    async def env(o):
-      x=c[0]; c[0]+=1; await ws.send(E.encrypt(x.to_bytes(12,'big'),json.dumps(o).encode(),None))
-    async def rec():
-      b=await ws.recv(); x=c[1]; c[1]+=1; return json.loads(D.decrypt(x.to_bytes(12,'big'),b,None))
-    await env({'ev':'bonjour','p':{'nom':'Xiaomi 14T'}}); print('PC',await rec(),flush=True)
-    async def rep(p):
-      a=p.get('p',{}); mm=p['m']; e=None; r=None
-      if mm=='fils': r=sorted([dict(id=i,**f,extrait=M[i][-1]['texte'],date=M[i][-1]['date']) for i,f in F.items()],key=lambda f:-f['date'])
-      elif mm=='messages':
-        l=sorted(M[a['fil']],key=lambda x:-x['date']); l=[x for x in l if not a['avant'] or x['date']<=a['avant']]; r=dict(liste=l[:50],suite=len(l)>50)
-      elif mm=='image': r=dict(type='image/jpeg',b=IMG)
-      elif mm=='contacts': r=[dict(nom='Léa Martin',num='06 39 98 12 04'),dict(nom='Mamie',num='0465712208'),dict(nom='Maxime',num='0639985112')]
-      elif mm=='envoyer':
-        await asyncio.sleep(1)
-        if 'rate' in a['texte']: e='Pas de réseau mobile.'
-        else:
-          i=next((i for i,f in F.items() if f['nums'][0][-8:]==a['a'][-8:]),None)
-          if i is None: i=len(F)+1; F[i]=dict(nom=a['a'],nums=[a['a']],nonlus=0); M[i]=[]
-          M[i].append(dict(m('x%d'%time.time_ns(),'envoye',0,a['texte']),date=int(time.time()*1000))); r={'ok':True}
-      await env({'id':p['id'],**({'e':e} if e else {'r':r})})
-      if mm=='envoyer' and not e: await env({'ev':'change'})
-    async def pousser():
-      while not os.path.exists(POUSSE): await asyncio.sleep(.2)
-      M[2].append(dict(m('s99','recu',0,'Tu passes prendre le pain ?'),date=int(time.time()*1000))); F[2]['nonlus']=1
-      await env({'ev':'recu','p':{'fil':2,'nom':'Papa','texte':'Tu passes prendre le pain ?'}}); await env({'ev':'change'})
-    asyncio.create_task(pousser())
-    while True: asyncio.create_task(rep(await rec()))
+    async with websockets.connect("ws://127.0.0.1:47800/lien", max_size=None) as ws:
+        n = os.urandom(16)
+        await ws.send(json.dumps({"id": CODE["i"], "n": base64.b64encode(n).decode()}))
+        r = json.loads(await ws.recv())
+        cles = HKDF(hashes.SHA256(), 64, n + base64.b64decode(r["n"]), b"echo-system v1").derive(base64.b64decode(CODE["k"]))
+        sortie, entree = AESGCM(cles[:32]), AESGCM(cles[32:])
+        compteurs = [0, 0]
+
+        async def envoyer(o):
+            c = compteurs[0]
+            compteurs[0] += 1
+            await ws.send(sortie.encrypt(c.to_bytes(12, "big"), json.dumps(o).encode(), None))
+
+        async def recevoir():
+            b = await ws.recv()
+            c = compteurs[1]
+            compteurs[1] += 1
+            return json.loads(entree.decrypt(c.to_bytes(12, "big"), b, None))
+
+        def repondre(q, a):
+            if q == "fils":
+                return sorted((resume(i) for i in FILS), key=lambda f: -f["date"])
+            if q == "messages":
+                l = [x for x in sorted(MESSAGES[a["fil"]], key=lambda x: -x["date"]) if not a["avant"] or x["date"] <= a["avant"]]
+                return dict(liste=l[:50], suite=len(l) >= 50)
+            if q == "image":
+                t, b = PIECES[a["id"]]
+                return dict(type=t, b=base64.b64encode(b).decode())
+            if q == "contacts":
+                return [dict(id=i, nom=n, nums=x, photo=p, favori=False) for i, n, x, p in [(1, "Inès Martin", ["0639981201"], ""), (2, "Lucas Bernard", ["0639981202"], "c2"), (8, "Mamie", ["0465712208"], ""), (9, "Maxime", ["0639985112", "0465000001"], "")]]
+            if q == "chercher":
+                return [dict(x, fil=i) for i, l in MESSAGES.items() for x in l if a["q"].lower() in x["texte"].lower()][:20]
+            if q == "fiche":
+                return FICHES[1] if a.get("num", "").endswith("981201") else dict(id=0)
+            if q == "enregistrer":
+                f = FICHES[1]
+                f.update({k: a[k] for k in ("prenom", "famille", "entreprise", "note")}, nom=f"{a['prenom']} {a['famille']}".strip())
+                f["nums"] = [dict(id=x["id"] or 90 + i, valeur=x["valeur"], etiquette="Mobile", modifiable=True) for i, x in enumerate(a["nums"])]
+                return f
+            if q == "lu":
+                FILS[a["fil"]]["nonlus"] = 0
+                return True
+            if q == "appeler":
+                print("APPEL", a["num"], flush=True)
+                return True
+            raise KeyError(q)
+
+        async def traiter(p):
+            q, a = p["m"], p.get("p") or {}
+            if q != "envoyer":
+                return await envoyer({"id": p["id"], "r": repondre(q, a)})
+            await asyncio.sleep(1)
+            if "rate" in a["texte"]:
+                return await envoyer({"id": p["id"], "e": "Pas de réseau mobile."})
+            i = next((i for i, f in FILS.items() if [x[-9:] for x in f["nums"]] == [x[-9:] for x in a["a"]]), None)
+            if i is None:
+                i = max(FILS) + 1
+                FILS[i] = fil(a["a"][0], a["a"])
+                MESSAGES[i] = []
+            pieces = []
+            for x in a.get("pieces", []):
+                k = f"p{len(PIECES) + 100}"
+                PIECES[k] = (x["type"], base64.b64decode(x["b"]))
+                l, h = Image.open(io.BytesIO(PIECES[k][1])).size if x["type"].startswith("image/") else (0, 0)
+                pieces.append(dict(id=k, type=x["type"], nom=x["nom"], l=l, h=h))
+            MESSAGES[i].append(dict(m(f"x{time.time_ns()}", "envoye", 0, a["texte"], pieces), date=maintenant()))
+            await envoyer({"id": p["id"], "r": True})
+            await envoyer({"ev": "change"})
+
+        async def pousser():
+            while not os.path.exists(POUSSE):
+                await asyncio.sleep(.2)
+            MESSAGES[6].append(dict(m("s99", "recu", 0, "Tu passes prendre le pain ?"), date=maintenant()))
+            FILS[6]["nonlus"] = 1
+            await envoyer({"ev": "recu", "p": {"fil": 6, "nom": "Maman", "texte": "Tu passes prendre le pain ?"}})
+            await envoyer({"ev": "change"})
+
+        await envoyer({"ev": "bonjour", "p": {"nom": "Xiaomi 14T"}})
+        print("PC", await recevoir(), flush=True)
+        asyncio.create_task(pousser())
+        while True:
+            asyncio.create_task(traiter(await recevoir()))
+
+
 asyncio.run(main())

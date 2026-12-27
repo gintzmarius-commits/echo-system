@@ -1,0 +1,8 @@
+# Éléments d'autres auteurs
+
+- **Figtree** (police), SIL Open Font License 1.1 : https://github.com/erikdkennedy/figtree
+- **Lucide** (icônes de l'interface), licence ISC, Copyright (c) Lucide Icons and Contributors : https://lucide.dev
+- **L'effet de verre** d'Android suit la méthode de Backdrop de Kyant, licence Apache 2.0 : https://github.com/Kyant0/AndroidLiquidGlass
+- **ZXing Android Embedded** (lecture du QR code) et **OkHttp**, licence Apache 2.0
+
+Les logos des applis sont des dessins originaux, produits par `logos/dessiner.py`.

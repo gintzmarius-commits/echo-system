@@ -4,11 +4,13 @@ Une suite pour relier ses appareils, quelle que soit leur marque.
 
 | Dossier | Contenu |
 |---|---|
-| `pc/` | Echo-system et Messages for Windows (Go, WebView2) |
-| `pc/ui/` | L'interface, partagée par le PC et Android |
-| `android/` | Echo-system et Messages pour Android (Kotlin) |
+| `android/` | Echo-system, Messages, Téléphone et Contacts pour Android (Kotlin, Jetpack Compose), dans un seul APK |
+| `pc/` | Echo-system et Messages for Windows (Go, WebView2) ; l'interface est dans `pc/ui/` |
+| `logos/` | Les logos et les icônes, avec les programmes qui les produisent |
 | `scripts/` | Essais automatiques sur un vrai Windows et un Android émulé |
 
 Chaque envoi sur `main` lance les essais. La version est ensuite signée hors de GitHub, puis publiée depuis la branche `publication`.
 
 La liaison est chiffrée de bout en bout (AES-256-GCM) avec une clé qui ne circule que dans le QR code. Le PC ne garde aucun message sur son disque.
+
+Android ne donne pas accès aux RCS de Google. Echo-system les lit dans leurs notifications et y répond avec leur bouton « Répondre » ; il ne voit donc ni ceux d'avant son installation, ni ceux envoyés depuis Google Messages.

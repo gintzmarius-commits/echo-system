@@ -7,46 +7,28 @@
 <link rel="stylesheet" href="echo.css">
 <body>
 <main>
-  <div class="scene" id="scene" hidden>
-    <svg viewBox="0 0 760 380" aria-hidden="true">
-      <!-- Les cercles fusionnent comme des gouttes, puis le contour est rendu en verre. -->
-      <filter id="goutte" x="0" y="0" width="760" height="380" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-        <feGaussianBlur in="SourceAlpha" stdDeviation="13"/>
-        <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 26 -11.5" result="forme"/>
-        <feMorphology in="forme" radius="1.1" result="dedans"/>
-        <feComposite in="forme" in2="dedans" operator="out" result="bord"/>
-        <feGaussianBlur in="bord" stdDeviation="7"/><feComposite in2="forme" operator="in" result="lueur"/>
-        <feFlood class="f-corps"/><feComposite in2="forme" operator="in" result="corps"/>
-        <feFlood class="f-reflet"/><feComposite in2="bord" operator="in" result="contour"/>
-        <feFlood class="f-reflet"/><feComposite in2="lueur" operator="in" result="halo"/>
-        <feOffset in="forme" dy="16"/><feGaussianBlur stdDeviation="15" result="o"/>
-        <feFlood class="f-ombre"/><feComposite in2="o" operator="in"/><feComposite in2="forme" operator="out" result="ombre"/>
-        <feMerge><feMergeNode in="ombre"/><feMergeNode in="corps"/><feMergeNode in="halo"/><feMergeNode in="halo"/><feMergeNode in="contour"/></feMerge>
-      </filter>
-      <path id="fil-lien" d="M351 190H478" pathLength="1"/>
-      <g filter="url(#goutte)"><circle id="g-pc" cx="250" cy="190" r="98"/><circle id="g-tel" cx="545" cy="190" r="70"/><circle id="g-message" cx="545" cy="190" r="23"/></g>
-    </svg>
-    <div class="etiquette" id="e-pc"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="10" width="32" height="22" rx="3.5"/><path d="M4 38h40"/></svg><strong id="pc"></strong></div>
-    <button class="etiquette touche" id="e-tel" aria-haspopup="dialog"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="5" width="20" height="38" rx="5"/><path d="M21.5 37.5h5"/></svg><strong id="tel-nom"></strong></button>
+  <h1>Echo-system</h1>
+  <div class="cartes">
+    <section id="relie" class="carte" hidden>
+      <span class="disque" id="disque" data-ic="Telephone"></span>
+      <h2 id="tel-nom"></h2>
+      <p id="etat" class="discret" role="status"></p>
+      <button id="retirer" class="lien touche">Retirer ce téléphone</button>
+    </section>
+    <section id="associer" class="carte" hidden>
+      <div class="qr" id="qr"><img id="qr-lien" alt="QR code à scanner avec l'appli Echo-system"><img id="qr-apk" alt="QR code pour télécharger l'appli Android"></div>
+      <h2 id="qr-titre"></h2>
+      <p id="qr-aide" class="discret"></p>
+      <button class="lien touche" id="retourner"></button>
+    </section>
   </div>
-  <p id="etat" class="discret" role="status"></p>
+  <div class="applis"><button id="ouvrir-messages" class="touche"><img src="messages.png" alt="">Messages</button></div>
 </main>
-
-<section id="associer" class="verre" hidden>
-  <h2 id="qr-titre">Relie ton téléphone</h2>
-  <div class="qr" id="qr"><img id="qr-lien" alt="QR code à scanner avec l'appli Echo-system"><img id="qr-apk" alt="QR code pour télécharger l'appli Android"></div>
-  <p id="qr-aide"></p>
-  <button class="lien" id="retourner"></button>
-</section>
-
-<button id="ouvrir-messages" class="verre touche" hidden><img src="messages.svg" alt="">Messages</button>
-
 <dialog id="fiche">
   <form method="dialog">
     <h2 id="fiche-nom"></h2>
-    <p>Si tu le retires, ce PC n'aura plus accès à ses messages. Il faudra scanner un nouveau code pour le relier.</p>
-    <div class="choix"><button class="lien" value="oui">Retirer</button><button class="garder touche" value="non" autofocus>Garder</button></div>
+    <p class="discret">Ce PC n'aura plus accès à ses messages. Pour le relier à nouveau, il faudra scanner un code.</p>
+    <div class="choix"><button class="bouton doux touche" value="non" autofocus>Annuler</button><button class="bouton danger touche" value="oui">Retirer</button></div>
   </form>
 </dialog>
-<script type="module" src="verre.js"></script>
 <script type="module" src="echo.js"></script>

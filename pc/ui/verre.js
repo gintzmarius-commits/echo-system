@@ -1,5 +1,5 @@
 // Vrai verre : les bords du panneau dévient l'image derrière lui, comme une lentille.
-// Fonctionne dans Chrome, Android et WebView2 (Windows). Ailleurs, le CSS garde un flou simple.
+// Fonctionne dans Chrome et WebView2 (Windows). Ailleurs, le CSS garde un flou simple.
 const NS = "http://www.w3.org/2000/svg";
 const svg = document.createElementNS(NS, "svg");
 svg.setAttribute("width", 0);
@@ -42,18 +42,34 @@ function poser(e) {
   const st = getComputedStyle(e);
   const rond = st.borderTopLeftRadius;
   const rayon = rond.endsWith("%") ? l / 2 : parseFloat(rond) || 0;
-  const bord = Math.min(24, h / 2, l / 2);
+  const bord = Math.min(18, h / 2.6, l / 2.6);
   const id = (e.dataset.verre ||= "v" + numero++);
   svg.querySelector("#" + id)?.remove();
   svg.insertAdjacentHTML("beforeend",
     `<filter id="${id}" x="0" y="0" width="${l}" height="${h}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
       <feImage href="${carte(l, h, rayon, bord)}" x="0" y="0" width="${l}" height="${h}" result="c"/>
-      <feGaussianBlur in="SourceGraphic" stdDeviation="${st.getPropertyValue("--flou") || 2.5}" result="f"/>
-      <feDisplacementMap in="f" in2="c" scale="52" xChannelSelector="R" yChannelSelector="G"/></filter>`);
-  e.style.backdropFilter = `url(#${id}) saturate(1.4)`;
+      <feGaussianBlur in="SourceGraphic" stdDeviation="${st.getPropertyValue("--flou") || 6}" result="f"/>
+      <feDisplacementMap in="f" in2="c" scale="40" xChannelSelector="R" yChannelSelector="G"/></filter>`);
+  e.style.backdropFilter = `url(#${id}) saturate(1.5)`;
 }
-if (CSS.supports("backdrop-filter", "url(#a)") && /Chrome/.test(navigator.userAgent)) {
-  document.body.append(svg);
-  const taille = new ResizeObserver((l) => l.forEach((x) => poser(x.target)));
-  for (const e of document.querySelectorAll(".verre")) taille.observe(e);
+
+// Un petit ordinateur peut peiner avec ce verre quand une liste défile. On le mesure, et on passe s'il le faut au verre simple.
+const simple = () => document.documentElement.classList.add("leger");
+let precedente = 0, durees = null;
+function mesurer(t) {
+  if (precedente) durees.push(t - precedente);
+  precedente = t;
+  if (durees.length < 45) return requestAnimationFrame(mesurer);
+  const mediane = durees.sort((a, b) => a - b)[22];
+  if (mediane > 21) { simple(); localStorage.setItem("leger", "1"); } // moins de 48 images par seconde
+  durees = null;
+}
+if (localStorage.getItem("leger")) simple();
+else {
+  addEventListener("scroll", () => { if (!durees && !document.documentElement.matches(".leger")) { durees = []; precedente = 0; requestAnimationFrame(mesurer); } }, { capture: true, passive: true });
+  if (CSS.supports("backdrop-filter", "url(#a)") && /Chrome/.test(navigator.userAgent)) {
+    document.body.append(svg);
+    const taille = new ResizeObserver((l) => l.forEach((x) => poser(x.target)));
+    for (const e of document.querySelectorAll(".verre")) taille.observe(e);
+  }
 }

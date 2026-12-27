@@ -9,8 +9,10 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"mime"
 	"net/http"
 	"net/url"
+	"path"
 	"regexp"
 	"time"
 
@@ -22,7 +24,10 @@ var ui embed.FS
 
 const lienAPK = "https://github.com/gintzmarius-commits/echo-system/releases/latest/download/Echo-system.apk"
 
-var typesImage = regexp.MustCompile(`^image/(jpeg|jpg|png|gif|webp|bmp)$`)
+var (
+	typesImage = regexp.MustCompile(`^image/(jpeg|jpg|png|gif|webp|bmp)$`)
+	lienSur    = regexp.MustCompile(`^(https?://|mailto:)[^\s"<>]+$`)
+)
 
 func repondreJSON(w http.ResponseWriter, v any, err error) {
 	w.Header().Set("Content-Type", "application/json")
@@ -104,9 +109,19 @@ func (n *noyau) web() http.Handler {
 		repondreJSON(w, true, lancer("messages"))
 	})
 
+	// Un lien reçu dans un message s'ouvre dans le navigateur, jamais dans nos fenêtres.
+	mux.HandleFunc("POST /api/naviguer", func(w http.ResponseWriter, r *http.Request) {
+		var lien string
+		if json.NewDecoder(r.Body).Decode(&lien) != nil || !lienSur.MatchString(lien) {
+			http.Error(w, "lien refusé", http.StatusBadRequest)
+			return
+		}
+		repondreJSON(w, true, ouvrirLien(lien))
+	})
+
 	// Les fenêtres parlent directement au téléphone, le noyau ne garde aucun message.
 	mux.HandleFunc("POST /api/tel/{m}", func(w http.ResponseWriter, r *http.Request) {
-		p, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+		p, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 30<<20)) // les pièces jointes : 20 Mo au plus, un tiers de plus en base64
 		if err != nil || !json.Valid(p) {
 			http.Error(w, "requête invalide", http.StatusBadRequest)
 			return
@@ -115,20 +130,39 @@ func (n *noyau) web() http.Handler {
 		repondreJSON(w, res, err)
 	})
 
-	mux.HandleFunc("GET /api/image/{id}", func(w http.ResponseWriter, r *http.Request) {
+	piece := func(w http.ResponseWriter, r *http.Request) (typ string, b []byte, ok bool) {
 		p, _ := json.Marshal(map[string]string{"id": r.PathValue("id")})
 		res, err := n.appeler(r.Context(), "image", p)
-		var img struct {
+		var x struct {
 			Type string `json:"type"`
 			B    []byte `json:"b"`
 		}
-		if err != nil || json.Unmarshal(res, &img) != nil || !typesImage.MatchString(img.Type) {
-			http.Error(w, "image indisponible", http.StatusBadGateway)
+		if err != nil || json.Unmarshal(res, &x) != nil {
+			http.Error(w, "pièce jointe indisponible", http.StatusBadGateway)
+			return "", nil, false
+		}
+		return x.Type, x.B, true
+	}
+	mux.HandleFunc("GET /api/image/{id}", func(w http.ResponseWriter, r *http.Request) {
+		typ, b, ok := piece(w, r)
+		if !ok {
 			return
 		}
-		w.Header().Set("Content-Type", img.Type)
-		w.Header().Set("Cache-Control", "private, max-age=86400")
-		w.Write(img.B)
+		if !typesImage.MatchString(typ) {
+			http.Error(w, "ce n'est pas une image", http.StatusUnsupportedMediaType)
+			return
+		}
+		w.Header().Set("Content-Type", typ)
+		w.Header().Set("Cache-Control", "private, max-age=600")
+		w.Write(b)
+	})
+	// Toute autre pièce s'enregistre, elle ne s'affiche jamais dans nos fenêtres.
+	mux.HandleFunc("GET /api/piece/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if _, b, ok := piece(w, r); ok {
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(r.URL.Query().Get("nom"))}))
+			w.Write(b)
+		}
 	})
 
 	return n.proteger(mux)
@@ -141,7 +175,7 @@ func (n *noyau) appeler(ctx context.Context, m string, p json.RawMessage) (json.
 	if s == nil {
 		return nil, errHorsLigne
 	}
-	ctx, stop := context.WithTimeout(ctx, 75*time.Second) // un envoi de SMS peut prendre 60 s
+	ctx, stop := context.WithTimeout(ctx, 6*time.Minute) // un MMS peut prendre 5 minutes
 	defer stop()
 	return s.appeler(ctx, m, p)
 }
@@ -155,7 +189,7 @@ func (n *noyau) proteger(h http.Handler) http.Handler {
 		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
 		bon := func(s string) bool { return subtle.ConstantTimeCompare([]byte(s), []byte(n.cfg.Jeton)) == 1 }
 		if r.URL.Path == "/entrer" && bon(r.URL.Query().Get("jeton")) {
 			http.SetCookie(w, &http.Cookie{Name: "echo", Value: n.cfg.Jeton, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})

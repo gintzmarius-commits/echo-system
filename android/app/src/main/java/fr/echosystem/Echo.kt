@@ -28,7 +28,9 @@ object Reglages {
 }
 
 class Echo : Application() {
-    val boite by lazy { Boite(this) }
+    val repertoire by lazy { Repertoire(this) }
+    val boite by lazy { Boite(this, repertoire) }
+    val journal by lazy { Journal(this) }
 
     override fun onCreate() {
         super.onCreate()
@@ -37,7 +39,7 @@ class Echo : Application() {
 
     /** Lance ce qui peut l'être avec les autorisations du moment. Sans effet si c'est déjà fait. */
     fun demarrer() {
-        boite.surveiller()
+        boite.ouvrir()
         if (Reglages.pc(this) == null || !boite.smsPermis) return
         runCatching { ContextCompat.startForegroundService(this, Intent(this, EchoService::class.java)) }
             .onFailure { Log.w("Echo", "service refusé pour l'instant", it) }
