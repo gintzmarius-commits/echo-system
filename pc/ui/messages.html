@@ -12,10 +12,10 @@
     <button id="nouveau" class="rond verre touche" title="Nouveau message (Ctrl+N)" aria-label="Nouveau message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     <input id="chercher" type="search" placeholder="Rechercher" aria-label="Rechercher une conversation" tabindex="-1">
   </header>
-  <div id="liste"><span id="choisi"></span><ul id="fils"></ul></div>
+  <div id="liste"><span id="choisi" hidden></span><ul id="fils"></ul></div>
 </nav>
 <main>
-  <div id="conversation" tabindex="-1"><div id="fil"></div></div>
+  <div id="conversation" tabindex="-1"><div id="fil" class="fil"></div></div>
   <p id="vide" class="discret">Choisis une conversation.</p>
   <button class="retour rond verre touche" aria-label="Retour aux conversations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button>
   <button id="entete" class="verre touche" aria-label="Voir le numéro" hidden><span class="pastille" id="entete-pastille" aria-hidden="true"></span><span><span id="titre"></span><span id="numero" class="discret" hidden></span></span></button>

@@ -1,4 +1,5 @@
-// Toutes les animations de la suite partent d'ici : des ressorts, jamais de courbe fixe.
+// Toutes les animations de la suite partent d'ici : des ressorts, et jamais de fondu.
+// Ce qui arrive vient d'un bord, d'un autre élément ou grandit depuis zéro.
 const reduit = matchMedia("(prefers-reduced-motion: reduce)");
 
 // Ressort amorti (masse 1) échantillonné en courbe CSS linear().
@@ -9,13 +10,15 @@ function ressort(raideur, amorti) {
   const pts = Array.from({ length: 41 }, (_, i) => (i === 40 ? 1 : +x((fin * i) / 40).toFixed(4)));
   return { easing: `linear(${pts})`, duration: Math.round(fin * 1000) };
 }
-export const VIF = ressort(620, 40); // petits éléments
-export const DOUX = ressort(300, 29); // grands déplacements
-export const REBOND = ressort(380, 21); // ce qui surgit
+export const VIF = ressort(640, 36); // petits éléments
+export const DOUX = ressort(330, 26); // grands déplacements : dépasse de 4 %, puis se pose
+export const REBOND = ressort(400, 23); // ce qui surgit
 export const GOUTTE = ressort(95, 11); // les gouttes qui s'étirent dans Echo-system
 
 document.documentElement.style.setProperty("--ressort", REBOND.easing);
 document.documentElement.style.setProperty("--ressort-duree", REBOND.duration + "ms");
+document.documentElement.style.setProperty("--glisse", DOUX.easing);
+document.documentElement.style.setProperty("--glisse-duree", DOUX.duration + "ms");
 
 // Anime un élément depuis un état vers sa place normale.
 export function venir(e, depuis, r = DOUX, options = {}) {
@@ -25,9 +28,23 @@ export function venir(e, depuis, r = DOUX, options = {}) {
 // Anime vers un état, puis rend la main.
 export function partir(e, vers, r = VIF, options = {}) {
   if (reduit.matches || !e) return Promise.resolve();
-  // une page qui sort reste visible le temps de sortir
-  const debut = vers.visibility ? [{ offset: 0, visibility: "visible" }] : [];
-  return e.animate([...debut, { offset: 1, ...vers }], { ...r, ...options }).finished.catch(() => {});
+  return e.animate([{ offset: 1, ...vers }], { ...r, ...options }).finished.catch(() => {});
+}
+// Fait entrer ou sortir un élément par le même chemin. cache = sa position hors de vue.
+export async function basculer(e, visible, cache, r = DOUX) {
+  if ((e.voulu ?? !e.hidden) === visible) return;
+  e.voulu = visible;
+  for (const a of e.getAnimations()) a.cancel();
+  if (visible) {
+    e.hidden = false;
+    return venir(e, cache, r, { delay: 140 }); // laisse la place à ce qui sort
+  }
+  await partir(e, cache, { duration: 200, easing: "cubic-bezier(.5,0,.9,.5)" });
+  if (!e.voulu) e.hidden = true;
+}
+// Le verre s'étire dans le sens du mouvement, puis reprend sa forme.
+export function etirer(e, forme = "1.08 .9") {
+  if (!reduit.matches) e.animate([{ scale: "1" }, { scale: forme, offset: 0.25 }, { scale: "1" }], { duration: DOUX.duration * 0.8, easing: "ease-in-out" });
 }
 // Déplace un élément depuis l'endroit où on le voyait.
 export function glisser(e, avant, r = DOUX, plus = {}) {

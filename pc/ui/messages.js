@@ -1,5 +1,5 @@
 import { $, el, api, ecouter, image, synchroniser } from "./base.js";
-import { VIF, DOUX, REBOND, venir, partir, glisser, cadre, cascade } from "./mouvement.js";
+import { VIF, DOUX, REBOND, venir, partir, glisser, cadre, cascade, basculer, etirer } from "./mouvement.js";
 
 let fils = [];
 let contacts = null;
@@ -49,6 +49,7 @@ function pastille(e, f) {
   return e;
 }
 
+const DE_GAUCHE = { translate: "-115% 0" };
 function dessinerFils() {
   const q = sansAccent($("#chercher").value.trim());
   const liste = fils.filter((f) => !q || sansAccent(f.nom).includes(q) || (chiffres(q) && f.nums.some((n) => chiffres(n).includes(chiffres(q)))));
@@ -75,10 +76,10 @@ function dessinerFils() {
       b.querySelector("time").textContent = dateCourte(f.date);
       b.querySelector("i").ariaLabel = nonlu ? "non lu" : "";
     });
-  if (premiere) cascade(neufs.slice(0, 12), { opacity: 0, translate: "0 26px" }, 28);
+  if (premiere) cascade(neufs.slice(0, 12), DE_GAUCHE, 32);
   else {
     for (const [e, b] of avant) if (e.isConnected) glisser(e, b); // la conversation qui remonte pousse les autres
-    for (const e of neufs) venir(e, { opacity: 0, scale: ".9" }, REBOND);
+    for (const e of neufs) venir(e, DE_GAUCHE);
   }
   deplacerChoix();
 }
@@ -87,14 +88,14 @@ function dessinerFils() {
 function deplacerChoix() {
   const c = $("#choisi");
   const li = $("#fils [aria-current=true]")?.parentElement;
-  if (!li) { c.style.opacity = 0; return; }
+  if (!li) { c.hidden = true; return; }
   const y = $("#fils").offsetTop + li.offsetTop - 2;
-  const visible = c.style.opacity === "1";
+  const nouvelle = c.hidden;
+  c.hidden = false;
   const avant = cadre(c);
   c.style.height = li.offsetHeight + "px";
   c.style.transform = `translateY(${y}px)`;
-  c.style.opacity = 1;
-  if (!visible) return venir(c, { opacity: 0, scale: ".94" }, REBOND);
+  if (nouvelle) return venir(c, { scale: ".5 0" }, REBOND);
   if (Math.abs(avant.y - cadre(c).y) < 1) return;
   glisser(c, avant, DOUX);
   c.animate([{ scale: "1 1" }, { scale: ".97 1.16", offset: 0.22 }, { scale: "1 1" }], { duration: DOUX.duration * 0.7, easing: "ease-out" });
@@ -119,20 +120,22 @@ function marquerVu() {
   }
 }
 
+const EN_BAS = { translate: "0 120px" };
 function montrerPanneau() {
   const nouveau = actif?.id === null && !actif.nums.length;
   document.body.classList.toggle("ouvert", !!actif); // écran étroit : liste ou conversation
   $("#destinataire").hidden = !nouveau;
   $("#entete").hidden = !actif || nouveau;
   if (!nouveau) synchroniser($("#propositions"), []);
-  if (!actif) return;
+  if (!actif) return void [$("#ecrire"), $("#lecture-seule")].forEach((e) => basculer(e, false, EN_BAS));
   const groupe = actif.nums.length > 1;
   const muet = !nouveau && !groupe && !estNumero(actif.nums[0] ?? "");
-  $("#ecrire").hidden = groupe || muet;
-  $("#lecture-seule").hidden = !groupe && !muet;
-  $("#lecture-seule").textContent = groupe
+  basculer($("#ecrire"), !groupe && !muet, EN_BAS);
+  if (groupe || muet)   $("#lecture-seule").textContent = groupe
     ? "Groupe en lecture seule. Réponds depuis ton téléphone."
     : "Cet expéditeur n'accepte pas de réponse.";
+  basculer($("#lecture-seule"), groupe || muet, EN_BAS);
+  for (const a of $("#entete").getAnimations()) a.cancel();
   $("#titre").textContent = actif.nom;
   pastille($("#entete-pastille"), actif);
   $("#numero").textContent = groupe ? `${actif.nums.length} personnes` : actif.nums[0] === actif.nom ? "" : actif.nums[0] ?? "";
@@ -146,61 +149,82 @@ function changer(cible) {
   locaux = [];
   suite = false;
   vueDe.clear();
-  $("#fil").replaceChildren();
-  $("#fil").connus = new Map();
+  vider();
   $("#texte").value = brouillons.get(cible.id ?? "nouveau") ?? "";
-  const composeur = $("#ecrire").hidden;
   montrerPanneau();
   ajusterTexte(); // après l'affichage, sinon sa hauteur vaut zéro
-  if (composeur && !$("#ecrire").hidden) venir($("#ecrire"), { translate: "0 90px", scale: ".92" }, DOUX);
+}
+// Les bulles repartent chacune vers son bord pendant que la conversation suivante arrive.
+// Sur téléphone, tout passe par la droite : la liste occupe la gauche.
+const versBord = (e) => ({ translate: `${etroit.matches || e.matches(".moi, .etat") ? "" : "-"}104vw 0` });
+function vider() {
+  const vieux = $("#fil"), m = cadre($("main")), b = cadre(vieux);
+  const neuf = el("div", { id: "fil", className: "fil" });
+  vieux.replaceWith(neuf);
+  if (!vieux.children.length) return;
+  vieux.id = "";
+  vieux.style.cssText = `left:${b.x - m.x}px;top:${b.y - m.y}px;width:${b.width}px`;
+  const sortie = el("div", { className: "sortie" }, vieux);
+  $("main").prepend(sortie);
+  const visibles = [...vieux.children].filter((e) => { const r = cadre(e); return r.bottom > m.y && r.y < m.bottom; });
+  Promise.all(visibles.map((e) => partir(e, versBord(e), etroit.matches ? DOUX : { duration: 260, easing: "cubic-bezier(.5,0,.9,.4)" }, { fill: "forwards" }))).then(() => sortie.remove());
 }
 
 async function ouvrir(f) {
   if (f.id === actif?.id) return $("#texte").focus();
   const ligne = $("#fils").connus?.get(f.id)?.querySelector(".pastille");
   const depart = cadre(ligne);
+  const avant = $("#entete").hidden ? null : cadre($("#entete"));
   changer({ ...f });
-  arriverSur(depart);
+  if (ligne) envol(ligne, depart, 1);
+  else if (!avant) venir($("#entete"), { translate: "0 -90px" });
   marquerVu();
   dessinerFils();
   $("#texte").focus();
   await charger(true);
 }
 
-// Sur téléphone, la photo touchée dans la liste s'envole et devient l'en-tête de la conversation.
-function versLigne(ligne) {
-  const e = cadre($("#entete")), p = cadre($("#entete-pastille"));
-  const zoom = ligne.width / p.width;
-  const axe = (o, t) => ligne[o] + ligne[t] / 2 - (e[o] + e[t] / 2) - (p[o] + p[t] / 2 - e[o] - e[t] / 2) * zoom;
-  return `translate(${axe("x", "width")}px, ${axe("y", "height")}px) scale(${zoom})`;
+// La photo quitte sa ligne et s'ouvre en pastille de verre dans l'en-tête (sens 1), ou l'inverse (sens -1).
+async function envol(ligne, place, sens) {
+  const h = $("#entete");
+  const e = cadre(h), p = cadre($("#entete-pastille"));
+  const zoom = place.width / p.width;
+  const axe = (o, t) => place[o] + place[t] / 2 - (e[o] + e[t] / 2) - (p[o] + p[t] / 2 - e[o] - e[t] / 2) * zoom;
+  const photo = {
+    transform: `translate(${axe("x", "width")}px, ${axe("y", "height")}px) scale(${zoom})`,
+    clipPath: `inset(${p.y - e.y}px ${e.right - p.right}px ${e.bottom - p.bottom}px ${p.x - e.x}px round 60px)`,
+  };
+  ligne.style.visibility = "hidden"; // une seule photo à l'écran
+  if (sens > 0) {
+    etirer(h, ".94 1.1");
+    await venir(h, photo)?.finished.catch(() => {});
+  } else await partir(h, photo, DOUX);
+  ligne.style.visibility = "";
 }
-function arriverSur(depart) {
-  const e = $("#entete");
-  if (!etroit.matches) return void venir(e, { opacity: 0, scale: ".9", translate: "0 -8px" }, REBOND);
-  sortir([$("nav")], -40);
-  for (const x of [$("#conversation"), $(".retour")]) venir(x, { translate: "70px 0", opacity: 0 }, DOUX, { delay: 60 });
-  if (depart) venir(e, { transform: versLigne(depart) }, DOUX);
-}
-function sortir(liste, dx) {
-  for (const e of liste) partir(e, { visibility: "visible", opacity: 0, translate: `${dx}px 0` }, { duration: 130, easing: "ease-in" });
-}
-// Retour : l'en-tête redescend se poser sur sa ligne.
 async function fermer() {
   const id = actif.id;
-  const e = $("#entete");
-  const montre = !e.hidden;
+  const h = $("#entete");
+  const montre = !h.hidden;
   brouillons.set(id ?? "nouveau", $("#texte").value);
   $("#texte").blur();
   actif = null;
+  vider();
+  const d = $("#destinataire");
+  if (!d.hidden) partir(d, { translate: "110vw 0" }).then(() => actif || (d.hidden = true));
   montrerPanneau();
+  d.hidden = montre;
   dessinerFils();
-  sortir([$("#conversation"), $("#ecrire"), $("#lecture-seule"), $("#destinataire"), $(".retour")], 60);
-  venir($("nav"), { translate: "-30px 0", opacity: 0 }, DOUX, { delay: 70 });
   const ligne = $("#fils").connus.get(id)?.querySelector(".pastille");
   if (!montre || !ligne) return;
-  e.hidden = false;
-  await partir(e, { visibility: "visible", transform: versLigne(cadre(ligne)), opacity: 0 }, DOUX);
-  if (!actif) e.hidden = true;
+  h.hidden = false;
+  const nav = $("nav"); // la liste est encore en route : viser sa place finale
+  nav.style.cssText = "transition:none;translate:0";
+  const place = cadre(ligne);
+  nav.style.cssText = "transition:none;translate:-104%";
+  nav.offsetWidth;
+  nav.style.cssText = "";
+  await envol(ligne, place, -1);
+  if (!actif) h.hidden = true;
 }
 
 // Recharge les derniers messages, ou la page d'avant si plusAncien.
@@ -232,7 +256,7 @@ async function charger(auBout, plusAncien = false) {
     });
     dessiner(auBout);
   } catch (e) {
-    if (cible === actif && !msgs.size) $("#conversation").replaceChildren(el("p", { className: "heure", textContent: e.message }));
+    if (cible === actif && !msgs.size) $("#fil").replaceChildren(el("p", { className: "heure", textContent: e.message }));
   }
 }
 
@@ -245,6 +269,7 @@ function dessiner(auBout) {
   const fil = $("#fil");
   const colle = auBout || c.scrollHeight - c.scrollTop - c.clientHeight < 80;
   const distance = c.scrollHeight - c.scrollTop;
+  if (!fil.connus) fil.replaceChildren(); // efface un message d'erreur
   const premiere = !fil.children.length;
   const ancre = [...fil.querySelectorAll(".bulle")].at(-1);
   const avant = cadre(ancre)?.y;
@@ -267,7 +292,7 @@ function dessiner(auBout) {
     if (o.rate) {
       e.replaceChildren((o.rate.erreur ?? "Non envoyé.") + " ", el("button", { textContent: "Renvoyer", onclick: () => { locaux = locaux.filter((l) => !o.rate.no || l.no !== o.rate.no); envoyer(o.rate.texte); } }));
     } else if (!o.m && e.textContent !== o.texte) {
-      if (e.textContent) venir(e, { opacity: 0 }, VIF);
+      if (e.textContent) venir(e, { scale: "0" }, VIF);
       e.textContent = o.texte;
     }
   });
@@ -276,7 +301,7 @@ function dessiner(auBout) {
 
   if (premiere) {
     const vues = [...fil.children].slice(-14);
-    vues.forEach((e, i) => venir(e, { opacity: 0, translate: "0 34px" }, DOUX, { delay: (vues.length - i) * 13 }));
+    vues.forEach((e, i) => venir(e, e.matches(".heure") && !etroit.matches ? { scale: "0" } : versBord(e), DOUX, { delay: (vues.length - i) * 22 }));
     return;
   }
   if (!colle || !ancre) return neufs.filter((e) => e.matches(".moi")).forEach(decoller);
@@ -285,8 +310,8 @@ function dessiner(auBout) {
   if (monte > 0) venir(fil, { translate: `0 ${monte}px` }, DOUX, { delay: neufs.some((e) => e.matches(".moi")) ? ELAN : 0 });
   for (const e of neufs) {
     if (e.matches(".moi")) decoller(e);
-    else if (e.matches(".recu")) venir(e, { opacity: 0, scale: ".3", translate: "-14px 10px" }, REBOND, { delay: 40 });
-    else venir(e, { opacity: 0 }, VIF, { delay: 160 });
+    else if (e.matches(".recu")) venir(e, { scale: "0" }, REBOND, { delay: 40 });
+    else venir(e, { scale: "0" }, VIF, { delay: 200 });
   }
 }
 const ELAN = 70; // elle file d'abord sur le côté, puis monte
@@ -296,7 +321,7 @@ function decoller(e) {
   const dx = champ.x + 6 - b.x, dy = champ.y + (champ.height - b.height) / 2 - b.y;
   venir(e, { transform: `translateY(${dy}px)` }, DOUX, { delay: ELAN });
   venir(e, { translate: `${dx}px 0` }, VIF);
-  venir(e, { backgroundColor: "color-mix(in srgb, var(--bleu) 55%, transparent)" }, { duration: 130, easing: "ease-out" });
+  etirer($("#ecrire"), "1.012 .92"); // le champ se tasse sous l'élan
 }
 function bulle(m, c) {
   const b = el("div");
@@ -366,7 +391,7 @@ $("#entete").onclick = () => {
   const avant = cadre($("#titre"));
   n.hidden = !n.hidden;
   glisser($("#titre"), avant, REBOND);
-  if (!n.hidden) venir(n, { opacity: 0, translate: "0 -8px" }, REBOND);
+  if (!n.hidden) venir(n, { scale: "1 0" }, REBOND);
 };
 
 /* Recherche */
@@ -381,17 +406,17 @@ $("#chercher").onkeydown = (e) => e.key === "Escape" && $("#loupe").click();
 
 /* Nouveau message */
 async function nouveau() {
+  if ($("nav").matches(".recherche")) return $("#loupe").click();
   if (actif?.id === null && !actif.nums.length) return $("#a").focus();
   const plus = cadre($("#nouveau"));
   changer({ id: null, nums: [], nom: "" });
   dessinerFils();
-  if (etroit.matches) sortir([$("nav")], -40);
   // le bouton + s'ouvre et devient le champ « À »
   const d = $("#destinataire"), b = cadre(d);
   const reste = b.width - plus.width;
   venir(d, etroit.matches
     ? { translate: `${plus.right - b.right}px ${plus.y - b.y}px`, clipPath: `inset(4px 0 4px ${reste}px round 24px)` }
-    : { translate: `${plus.x - b.x}px ${plus.y - b.y}px`, clipPath: `inset(6px ${reste}px 6px 0 round 24px)` }, DOUX);
+    : { translate: `${plus.x - b.x}px ${plus.y - b.y}px`, clipPath: `inset(6px ${reste}px 6px 0 round 24px)` });
   $("#a").value = "";
   proposer();
   $("#a").focus();
@@ -417,14 +442,14 @@ function proposer() {
     ({ c }) => el("li", { role: "option", onpointerdown: (e) => e.preventDefault(), onclick: () => choisir(c) },
       el("span", { textContent: c.nom }), el("span", { className: "discret", textContent: c.num === c.nom ? "" : c.num })),
     (li, { i }) => (li.ariaSelected = String(i === choix)));
-  cascade(neufs, { opacity: 0, translate: "0 -14px" }, 22, VIF);
+  cascade(neufs, DE_GAUCHE, 26);
   $("#propositions [aria-selected=true]")?.scrollIntoView({ block: "nearest" });
 }
 function choisir(c, garderTexte = false) {
   const texte = $("#texte").value;
   const f = fils.find((f) => f.nums.length === 1 && memeNumero(f.nums[0], c.num));
   if (f) ouvrir(f);
-  else { changer({ id: null, nums: [c.num], nom: c.nom }); venir($("#entete"), { opacity: 0, scale: ".9" }, REBOND); }
+  else { changer({ id: null, nums: [c.num], nom: c.nom }); venir($("#entete"), { translate: "0 -90px" }); }
   if (texte && !garderTexte) $("#texte").value = texte;
   brouillons.delete("nouveau");
   $("#texte").focus();
@@ -479,20 +504,16 @@ async function toutCharger() {
     bandeau(e.message);
   }
 }
-let bandeauVoulu = "";
-async function bandeau(t) {
-  bandeauVoulu = t;
-  const b = $("#bandeau");
-  if (t && b.hidden) { b.textContent = t; b.hidden = false; venir(b, { opacity: 0, translate: "0 40px", scale: ".9" }, REBOND); }
-  else if (t) b.textContent = t;
-  else if (!b.hidden) { await partir(b, { opacity: 0, translate: "0 30px" }); b.hidden = !bandeauVoulu; }
+function bandeau(t) {
+  if (t) $("#bandeau").textContent = t;
+  basculer($("#bandeau"), !!t, { translate: "0 180px" });
 }
 ecouter("messages", {
   etat(e) {
     connecte = e.connecte;
     $("#envoyer").disabled = !connecte;
     bandeau(connecte ? "" : e.relie ? `${e.nom} n'est pas joignable. Même Wi-Fi que le PC ?` : "Relie un téléphone dans Echo-system.");
-    if (!e.relie) { fils = []; actif = null; contacts = null; montrerPanneau(); dessinerFils(); }
+    if (!e.relie) { fils = []; actif = null; vider(); contacts = null; montrerPanneau(); dessinerFils(); }
     if (connecte) { contacts = null; toutCharger(); }
     lecture();
   },

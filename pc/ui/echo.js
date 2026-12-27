@@ -1,5 +1,5 @@
 import { $, api, ecouter } from "./base.js";
-import { VIF, DOUX, REBOND, GOUTTE, venir, partir } from "./mouvement.js";
+import { DOUX, REBOND, GOUTTE, venir, partir } from "./mouvement.js";
 
 const ECART = 295; // du centre du PC au centre du téléphone
 let codes = null;
@@ -26,34 +26,56 @@ function tourner(apk) {
 }
 $("#retourner").onclick = () => {
   tourner(!$("#qr").classList.contains("dos"));
-  for (const e of [$("#qr-titre"), $("#qr-aide")]) venir(e, { opacity: 0, translate: "0 6px" }, VIF);
+  for (const e of [$("#qr-titre"), $("#qr-aide")]) venir(e, { scale: ".7" }, REBOND);
 };
 
-// La carte se resserre en goutte, le PC prend sa place, puis le téléphone s'en détache.
+// La carte rétrécie, exactement de la taille et à la place de la goutte du PC.
+function enGoutte() {
+  const scene = $("#scene"), carte = $("#associer");
+  const caches = [scene.hidden, carte.hidden];
+  scene.hidden = carte.hidden = false;
+  const g = $("#g-pc").getBoundingClientRect(), c = carte.getBoundingClientRect();
+  [scene.hidden, carte.hidden] = caches;
+  const [h, l] = [(c.height - g.height) / 2, (c.width - g.width) / 2];
+  return {
+    translate: `${g.x + g.width / 2 - c.x - c.width / 2}px ${g.y + g.height / 2 - c.y - c.height / 2}px`,
+    clipPath: `inset(${h}px ${l}px ${h}px ${l}px round ${g.width / 2}px)`,
+  };
+}
+const RENTRE = { duration: 340, easing: "cubic-bezier(.6,0,.8,.6)" };
+// La carte se resserre en goutte, qui devient le PC, puis le téléphone s'en détache.
 async function relier() {
   const carte = $("#associer");
-  if (!carte.hidden) {
-    await partir(carte, { scale: ".3", opacity: 0, borderRadius: "50%", translate: "-115px -30px" }, { duration: 260, easing: "cubic-bezier(.5,0,.8,.4)" });
+  const depuisCarte = !carte.hidden;
+  if (depuisCarte) {
+    await partir(carte, enGoutte(), RENTRE);
     carte.hidden = true;
   }
   $("#scene").hidden = $("#ouvrir-messages").hidden = false;
-  venir($("#g-pc"), { transform: "scale(.35)" }, REBOND);
-  venir($("#e-pc"), { opacity: 0, scale: ".6" }, REBOND, { delay: 90 });
+  venir($("#g-pc"), { transform: depuisCarte ? "scale(1.1, .9)" : "scale(0)" }, REBOND);
+  venir($("#e-pc"), { scale: "0" }, REBOND, { delay: 60 });
   venir($("#g-tel"), { transform: `translateX(${-ECART}px) scale(.55)` }, GOUTTE, { delay: 180 });
-  venir($("#e-tel"), { opacity: 0, transform: `translateX(${-ECART}px) scale(.4)` }, GOUTTE, { delay: 180 });
-  venir($("#ouvrir-messages"), { opacity: 0, translate: "0 80px", scale: ".8" }, REBOND, { delay: 420 });
-  venir($("#fil-lien"), { strokeDashoffset: 1, opacity: 0 }, DOUX, { delay: 800 });
+  venir($("#e-tel"), { transform: `translateX(${-ECART}px) scale(0)` }, GOUTTE, { delay: 180 });
+  venir($("#ouvrir-messages"), { translate: "0 130px" }, DOUX, { delay: 420 });
+  venir($("#fil-lien"), { strokeDashoffset: 1 }, DOUX, { delay: 800 });
 }
-// Le téléphone est réabsorbé, puis la carte ressort.
+// Le téléphone est réabsorbé, puis la goutte du PC s'ouvre et redevient la carte.
 async function separer() {
-  if (!$("#scene").hidden) {
-    partir($("#ouvrir-messages"), { opacity: 0, translate: "0 60px" });
-    partir($("#e-tel"), { opacity: 0, transform: `translateX(${-ECART}px) scale(.4)` }, { duration: 380, easing: "cubic-bezier(.6,0,.9,.5)" });
-    await partir($("#g-tel"), { transform: `translateX(${-ECART}px) scale(.55)` }, { duration: 380, easing: "cubic-bezier(.6,0,.9,.5)" });
-    $("#scene").hidden = $("#ouvrir-messages").hidden = true;
+  const scene = $("#scene"), carte = $("#associer");
+  if (!scene.hidden) {
+    document.body.classList.remove("connecte");
+    partir($("#ouvrir-messages"), { translate: "0 130px" }, RENTRE);
+    partir($("#e-tel"), { transform: `translateX(${-ECART}px) scale(0)` }, RENTRE);
+    partir($("#e-pc"), { scale: "0" }, RENTRE);
+    await partir($("#g-tel"), { transform: `translateX(${-ECART}px) scale(.55)` }, RENTRE);
+    const depart = enGoutte();
+    scene.hidden = $("#ouvrir-messages").hidden = true;
+    carte.hidden = false;
+    venir(carte, depart);
+  } else {
+    carte.hidden = false;
+    venir(carte, { scale: "0" }, REBOND);
   }
-  $("#associer").hidden = false;
-  venir($("#associer"), { opacity: 0, scale: ".4", borderRadius: "50%" }, REBOND);
 }
 
 async function afficher(e) {
@@ -74,7 +96,7 @@ async function afficher(e) {
   const texte = !e.relie ? "" : e.connecte ? "Tes messages arrivent ici en direct." : "Téléphone introuvable. Est-il sur le même Wi-Fi ?";
   if ($("#etat").textContent !== texte) {
     $("#etat").textContent = texte;
-    venir($("#etat"), { opacity: 0, translate: "0 8px" }, DOUX, { delay: avant?.relie ? 0 : 500 });
+    venir($("#etat"), { scale: "0" }, REBOND, { delay: avant?.relie ? 0 : 500 });
   }
 }
 
@@ -82,8 +104,8 @@ async function afficher(e) {
 function passerMessage() {
   if ($("#scene").hidden) return;
   $("#g-message").animate([
-    { transform: "translateX(0) scale(.8)", opacity: 1, easing: "cubic-bezier(.5,0,.3,1)" },
-    { transform: `translateX(${-ECART}px) scale(1)`, opacity: 1 },
+    { transform: "translateX(0) scale(.8)", easing: "cubic-bezier(.5,0,.3,1)" },
+    { transform: `translateX(${-ECART}px) scale(1)` },
   ], { duration: 780 });
   $("#g-tel").animate([{ transform: "none" }, { transform: "scale(.9, 1.06)", offset: 0.3 }, { transform: "none" }], { duration: 520, easing: "ease-in-out" });
   venir($("#g-pc"), { transform: "translateX(-7px) scale(1.1, .95)" }, REBOND, { delay: 620, fill: "none" });
@@ -96,7 +118,7 @@ $("#e-tel").onclick = () => {
   const d = $("#fiche");
   d.returnValue = "non";
   d.showModal();
-  venir(d, { opacity: 0, scale: ".5", translate: "160px -40px" }, REBOND);
+  venir(d, { scale: "0", translate: "150px -60px" }, REBOND);
   d.onclose = () => d.returnValue === "oui" && api("oublier");
 };
 

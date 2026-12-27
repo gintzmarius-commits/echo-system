@@ -6,21 +6,22 @@ main { display: grid; justify-items: center; margin-top: -76px; }
 .f-reflet { flood-color: var(--reflet); }
 .f-ombre { flood-color: var(--ombre); }
 circle { transform-box: fill-box; transform-origin: center; }
-#g-message { opacity: 0; }
-#fil-lien { fill: none; stroke: var(--bleu); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1; transition: stroke-dashoffset .5s, opacity .3s; stroke-dashoffset: 1; opacity: 0; }
-.connecte #fil-lien { stroke-dashoffset: 0; opacity: .85; }
+#g-message { transform: scale(0); }
+#g-tel, #e-tel { transition: transform var(--ressort-duree) var(--ressort), scale var(--ressort-duree) var(--ressort); }
+body:not(.connecte) :is(#g-tel, #e-tel) { transform: translateX(34px); } /* hors de portée : il s'éloigne et le trait se rompt */
+#fil-lien { fill: none; stroke: var(--bleu); stroke-width: 3; stroke-dasharray: 1; transition: stroke-dashoffset .3s ease-in; stroke-dashoffset: 1; }
+.connecte #fil-lien { stroke-dashoffset: 0; transition: stroke-dashoffset var(--glisse-duree) var(--glisse); }
 .etiquette { position: absolute; top: 190px; translate: -50% -50%; display: grid; justify-items: center; gap: 4px; text-align: center; line-height: 1.2; }
 .etiquette svg { width: 50px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; }
 #e-pc { left: 250px; width: 160px; }
-#e-tel { left: 545px; width: 116px; height: 116px; align-content: center; border-radius: 50%; font-size: 14px; transition: scale var(--ressort-duree) var(--ressort), opacity .4s; }
+#e-tel { left: 545px; width: 116px; height: 116px; align-content: center; border-radius: 50%; font-size: 14px; }
 #e-tel svg { width: 36px; }
-body:not(.connecte) #e-tel { opacity: .5; }
 #etat { font-size: 16px; min-height: 1.5em; text-align: center; max-width: 44ch; }
 
 #ouvrir-messages { position: fixed; bottom: 34px; left: 50%; margin-left: -88px; width: 176px; height: 62px; border-radius: 31px; display: flex; align-items: center; gap: 12px; padding-left: 11px; font-weight: 700; font-size: 16px; }
 #ouvrir-messages img { width: 40px; }
 
-#associer { position: fixed; inset: 0; margin: auto; width: 368px; height: fit-content; border-radius: 44px; padding: 30px 30px 20px; text-align: center; }
+#associer { position: fixed; inset: 0; margin: auto; width: 368px; height: fit-content; border-radius: 44px; padding: 30px 30px 20px; text-align: center; clip-path: inset(-60px round 90px); }
 #associer h2 { font-size: 24px; margin-bottom: 18px; }
 .qr { position: relative; aspect-ratio: 1; width: 250px; margin: 0 auto 16px; transform-style: preserve-3d; transition: transform var(--ressort-duree) var(--ressort); }
 .qr img { position: absolute; inset: 0; width: 100%; background: #fff; border-radius: 28px; padding: 8px; backface-visibility: hidden; }
