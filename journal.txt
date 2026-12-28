@@ -1,0 +1,48 @@
+/usr/bin/sh: 1: emulator: not found
+ok : contacts, messages et appels créés
+capture 01-messages
+ok : touché Inès Martin
+capture 02-conversation
+ok : touché Photo
+capture 03-photo-en-grand
+ok : touché Enregistrer dans la galerie
+ok : touché Ajouter une pièce jointe
+capture 04-ajouter
+ok : touché Inès Martin
+capture 05-contact
+ok : touché Modifier
+capture 06-modifier
+ok : touché Nouveau message
+capture 07-nouveau
+ok : touché Lucas Bernard
+capture 08-lien-numero
+capture 10-contacts
+capture 11-recents
+ok : touché Clavier
+ok : touché 4
+ok : touché 6
+ok : touché 3
+ok : touché 7
+capture 12-clavier
+capture 13-echo-system
+capture 20-nuit-echo-system
+capture 21-nuit-messages
+ok : touché Inès Martin
+capture 22-nuit-conversation
+capture 23-nuit-clavier
+TOUT EST BON
+capture 99-fin
+List of devices attached
+emulator-5554	device
+
+2813 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headless -port 5554 -avd test -no-window -
+3053 /usr/bin/sh -c (emulator -version | head -2; python3 -u scripts/vues_android.py neuf/essai.apk parcourir; adb devic
+3055 /usr/bin/sh -c (emulator -version | head -2; python3 -u scripts/vues_android.py neuf/essai.apk parcourir; adb devic
+[   10.416993] audit: type=1400 audit(1798423848.917:191): apparmor="STATUS" operation="profile_load" profile="unconfined" name="docker-default" pid=1664 comm="apparmor_parser"
+[   10.674596] Initializing XFRM netlink socket
+[   10.694202] bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+[   10.697945] systemd-fstab-generator[1887]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   10.968024] systemd-fstab-generator[2038]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   11.190711] Adding 3145724k swap on /swapfile.  Priority:-1 extents:3 across:24240124k 
+[   49.436240] hv_balloon: Max. dynamic memory size: 16384 MB
+[  202.060455] kvm: kvm [2813]: vcpu0, guest rIP: 0xffffffff89209cbd Unhandled WRMSR(0xc2) = 0xffff
