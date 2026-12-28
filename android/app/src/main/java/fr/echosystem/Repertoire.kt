@@ -10,6 +10,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.ContentObserver
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.provider.ContactsContract
@@ -102,12 +103,12 @@ class Repertoire(private val ctx: Context) {
             }
         }
         val l = ArrayList<Personne>()
-        r.query(Contacts.CONTENT_URI, arrayOf(Contacts._ID, Contacts.LOOKUP_KEY, Contacts.DISPLAY_NAME_PRIMARY, Contacts.PHOTO_ID, Contacts.STARRED), null, null, Contacts.SORT_KEY_PRIMARY)?.use {
+        r.query(Contacts.CONTENT_URI, arrayOf(Contacts._ID, Contacts.LOOKUP_KEY, Contacts.DISPLAY_NAME_PRIMARY, Contacts.PHOTO_ID, Contacts.STARRED, Contacts.PHOTO_FILE_ID), null, null, Contacts.SORT_KEY_PRIMARY)?.use {
             while (it.moveToNext()) {
                 val nom = it.getString(2)?.trim().orEmpty()
                 if (nom.isEmpty()) continue
                 val id = it.getLong(0)
-                l += Personne(id, it.getString(1) ?: "", nom, if (it.getLong(3) > 0) "c$id" else null, it.getInt(4) == 1, nums[id] ?: emptyList())
+                l += Personne(id, it.getString(1) ?: "", nom, photo("c$id", it.getLong(3), it.getLong(5)), it.getInt(4) == 1, nums[id] ?: emptyList())
             }
         }
         val m = HashMap<String, Personne>()
@@ -120,14 +121,17 @@ class Repertoire(private val ctx: Context) {
 
     fun assurer() { if (liste.value == null) charger() }
 
+    /** L'image en grand change de numéro de fichier quand on la remplace, pas toujours de numéro tout court. */
+    private fun photo(qui: String, numero: Long, fichier: Long) = if (numero > 0) "$qui.$numero$fichier" else null
+
     fun qui(num: String): Personne? = parNumero[cleNumero(num)]
     fun nom(num: String): String = qui(num)?.nom ?: if (num.isBlank()) "Inconnu" else joliNumero(num)
 
     /** Lit la fiche entière. null si le contact n'existe plus. */
     fun fiche(id: Long): Fiche? {
-        var f = r.query(ContentUris.withAppendedId(Contacts.CONTENT_URI, id), arrayOf(Contacts.DISPLAY_NAME_PRIMARY, Contacts.LOOKUP_KEY, Contacts.PHOTO_ID, Contacts.STARRED), null, null, null)?.use {
+        var f = r.query(ContentUris.withAppendedId(Contacts.CONTENT_URI, id), arrayOf(Contacts.DISPLAY_NAME_PRIMARY, Contacts.LOOKUP_KEY, Contacts.PHOTO_ID, Contacts.STARRED, Contacts.PHOTO_FILE_ID), null, null, null)?.use {
             if (!it.moveToFirst()) null
-            else Fiche(id = id, nom = it.getString(0) ?: "", cle = it.getString(1) ?: "", photo = if (it.getLong(2) > 0) "C$id" else null, favori = it.getInt(3) == 1)
+            else Fiche(id = id, nom = it.getString(0) ?: "", cle = it.getString(1) ?: "", photo = photo("C$id", it.getLong(2), it.getLong(4)), favori = it.getInt(3) == 1)
         } ?: return null
 
         // Un contact rassemble souvent plusieurs sources : Google, WhatsApp… On ne modifie que celles qui l'acceptent.
@@ -229,7 +233,6 @@ class Repertoire(private val ctx: Context) {
                 val uri = Uri.withAppendedPath(ContentUris.withAppendedId(RawContacts.CONTENT_URI, raw), RawContacts.DisplayPhoto.CONTENT_DIRECTORY)
                 (r.openAssetFileDescriptor(uri, "rw") ?: error("La photo n'a pas été enregistrée.")).use { a -> a.createOutputStream().use { it.write(photo) } }
             }
-            Medias.oublier("c${f.id}", "C${f.id}")
         }
         val id = r.query(ContentUris.withAppendedId(RawContacts.CONTENT_URI, raw), arrayOf(RawContacts.CONTACT_ID), null, null, null)?.use { if (it.moveToFirst()) it.getLong(0) else null } ?: f.id
         charger()
@@ -250,8 +253,12 @@ class Repertoire(private val ctx: Context) {
     private fun modifiable(type: String?): Boolean =
         type == null || ContentResolver.getSyncAdapterTypes().firstOrNull { it.accountType == type && it.authority == ContactsContract.AUTHORITY }?.supportsUploading() ?: true
 
-    /** Les nouveaux contacts vont dans le compte modifiable qui en contient déjà le plus, Google en général. */
+    /** Les nouveaux contacts vont dans le compte choisi dans les réglages d'Android, sinon dans le compte modifiable qui en contient déjà le plus. */
     private fun compteParDefaut(): Account? {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 36) RawContacts.DefaultAccount.getDefaultAccountForNewContacts(r).account
+            else if (Build.VERSION.SDK_INT >= 33) ContactsContract.Settings.getDefaultAccount(r) else null
+        }.getOrNull()?.let { return it }
         val n = HashMap<Account?, Int>()
         r.query(RawContacts.CONTENT_URI, arrayOf(RawContacts.ACCOUNT_NAME, RawContacts.ACCOUNT_TYPE), "${RawContacts.DELETED} = 0", null, null)?.use {
             while (it.moveToNext()) {

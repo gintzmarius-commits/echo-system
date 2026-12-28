@@ -2,7 +2,8 @@
     <!-- Essais automatiques seulement. Absent de la version publiée. -->
     <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
     <application>
-        <activity android:name=".EssaiActivity" android:exported="true" />
+        <activity android:name=".EssaiActivity" android:exported="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|density|screenSize|smallestScreenSize|layoutDirection|colorMode|fontWeightAdjustment|grammaticalGender" />
         <receiver android:name=".EssaiReponse" android:exported="false" />
     </application>
 </manifest>

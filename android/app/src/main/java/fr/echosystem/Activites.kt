@@ -69,7 +69,9 @@ class TelephoneActivity : Activite() {
     var onglet by mutableIntStateOf(0)
     var numero by mutableStateOf("")
     val reglages by lazy { getSharedPreferences("telephone", MODE_PRIVATE) }
-    private val role = registerForActivityResult(StartActivityForResult()) { app.journal.ouvrir() }
+    /** Android 15 refuse ce rôle aux applis installées hors du Play Store, tant qu'on ne l'a pas débloqué dans leur fiche. */
+    var refuse by mutableStateOf(false)
+    private val role = registerForActivityResult(StartActivityForResult()) { app.journal.ouvrir(); refuse = Build.VERSION.SDK_INT >= 35 && !Appels.parDefaut(this) }
 
     @Composable override fun Accueil() = AccueilTelephone()
     override fun pret() = app.journal.liste.value != null || !permis(*APPELS)

@@ -81,6 +81,11 @@ class EssaiActivity : Activity() {
             val id = e.repertoire.enregistrer(f, if (i == 1) image(600, 600, 0xFFFFB36B.toInt(), 0xFFE0567A.toInt()) else null)
             if (i in listOf(0, 1, 2, 4)) e.repertoire.favori(id, true)
         }
+        // Une photo remplacée doit changer de numéro, sinon l'ancienne resterait affichée. Android la range un peu après l'enregistrement.
+        fun photo(avant: String?): String { repeat(100) { e.repertoire.charger(); e.repertoire.qui("0639981202")?.photo?.takeIf { it != avant }?.let { return it }; Thread.sleep(100) }; error("photo pas renumérotée : $avant") }
+        val vieille = photo(null)
+        e.repertoire.enregistrer(e.repertoire.fiche(e.repertoire.qui("0639981202")!!.id)!!, image(600, 600, 0xFF3FB6A8.toInt(), 0xFF2D5BD8.toInt()))
+        Log.i("Echo", "photo : $vieille puis ${photo(vieille)}")
         val t0 = System.currentTimeMillis()
         val r = contentResolver
         // de quoi faire défiler : 60 personnes et leurs conversations, dans le bas de la liste

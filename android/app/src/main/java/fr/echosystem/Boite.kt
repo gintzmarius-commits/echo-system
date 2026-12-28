@@ -76,7 +76,7 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
     /** Affiche d'abord la liste d'hier, puis lit la vraie. Sans effet de bord si c'est déjà fait. */
     fun ouvrir() {
         fond.post {
-            if (fils.value == null) runCatching { fils.value = JSONArray(memoire.readText()).objets().map(Fil::lire) }
+            if (fils.value == null) runCatching { JSONArray(memoire.readText()).objets().map(Fil::lire) }.onSuccess { Medias.visages(ctx, it); fils.value = it }
             if (smsPermis) { repertoire.assurer(); surveiller(); relire.run() }
         }
     }
@@ -116,6 +116,7 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
         if (!smsPermis) return@Runnable
         val l = lireFils()
         if (l != fils.value) runCatching { memoire.writeText(JSONArray(l.take(40).map(Fil::json)).toString()) }
+        Medias.visages(ctx, l)
         fils.value = l
         version.value++
         annoncer("change")
@@ -427,7 +428,7 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
                 val texte = p.getString("texte")
                 envoyer(p.optJSONArray("a")?.textes() ?: listOf(p.getString("a")), texte, p.optLong("fil"), if (pieces.isEmpty()) pieces else Medias.reduire(pieces, limiteMms() - texte.length * 3))
             }
-            "image" -> { val id = p.getString("id"); check(id.take(1) in listOf("c", "C", "p", "n") && id.drop(1).toLongOrNull() != null) { "Image inconnue." }
+            "image" -> { val id = p.getString("id"); check(Medias.interne(id)) { "Image inconnue." }
                 Medias.pourPC(ctx, id).let { (type, b) -> JSONObject().put("type", type).put("b", Base64.encodeToString(b, Base64.NO_WRAP)) } }
             "contacts" -> JSONArray((repertoire.liste.value ?: emptyList()).map { JSONObject().put("id", it.id).put("nom", it.nom).put("nums", JSONArray(it.nums)).put("photo", it.photo ?: "").put("favori", it.favori) })
             "fiche" -> (p.optLong("id").takeIf { it > 0 } ?: repertoire.qui(p.optString("num"))?.id)?.let(repertoire::fiche)?.json() ?: JSONObject().put("id", 0)

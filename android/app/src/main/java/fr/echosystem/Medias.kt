@@ -25,11 +25,13 @@ class Joint(val nom: String, val type: String, val octets: ByteArray)
 
 /**
  * Photos et pièces jointes. Un identifiant commence par sa provenance :
- * c = photo d'un contact, C = la même en grand, p = pièce d'un MMS, n = photo reçue en RCS, sinon l'adresse d'un fichier choisi sur le téléphone.
+ * c = photo d'un contact, C = la même en grand (suivies du numéro de la photo, qui change avec elle), p = pièce d'un MMS, n = photo reçue en RCS, sinon l'adresse d'un fichier choisi sur le téléphone.
  */
 object Medias {
     /** Côté auquel les photos des conversations sont lues. La visionneuse part de cette image. */
     const val COTE = 1000
+    /** Taille des photos dans la liste des conversations, en dp. */
+    const val VISAGE = 54
 
     private val images = object : LruCache<String, Bitmap>(64 shl 20) {
         override fun sizeOf(cle: String, b: Bitmap) = b.allocationByteCount
@@ -37,16 +39,24 @@ object Medias {
     private val absentes: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val tailles = ConcurrentHashMap<String, Pair<Int, Int>>()
 
-    fun oublier(vararg ids: String) {
-        for (id in ids) { absentes -= id; for (k in images.snapshot().keys) if (k.startsWith("$id@")) images.remove(k) }
+    private val INTERNE = Regex("[cCpn](\\d+)(\\.\\d+)?")
+    /** Vrai pour nos identifiants, faux pour l'adresse d'un fichier. */
+    fun interne(id: String) = INTERNE.matches(id)
+
+    private fun flux(ctx: Context, id: String): InputStream? {
+        val n = INTERNE.matchEntire(id)?.groupValues?.get(1)?.toLong() ?: return ctx.contentResolver.openInputStream(Uri.parse(id))
+        return when (id[0]) {
+            'c' -> Repertoire.flux(ctx, n, false)
+            'C' -> Repertoire.flux(ctx, n, true)
+            'n' -> note(ctx, n).inputStream()
+            else -> ctx.contentResolver.openInputStream(Uri.parse("content://mms/part/$n"))
+        }
     }
 
-    private fun flux(ctx: Context, id: String): InputStream? = when {
-        id.startsWith("c") && id.drop(1).toLongOrNull() != null -> Repertoire.flux(ctx, id.drop(1).toLong(), false)
-        id.startsWith("C") -> Repertoire.flux(ctx, id.drop(1).toLong(), true)
-        id.startsWith("n") -> note(ctx, id.drop(1).toLong()).inputStream()
-        id.startsWith("p") -> ctx.contentResolver.openInputStream(Uri.parse("content://mms/part/${id.drop(1).toLong()}"))
-        else -> ctx.contentResolver.openInputStream(Uri.parse(id))
+    /** Les photos des conversations du haut de la liste, lues d'avance : la première image affichée est complète. */
+    fun visages(ctx: Context, l: List<Fil>) {
+        val cote = Math.round(VISAGE * ctx.resources.displayMetrics.density)
+        for (f in l.take(12)) f.photo?.let { lire(ctx, it, cote) }
     }
 
     private fun note(ctx: Context, id: Long) = File(File(ctx.filesDir, "notes").apply { mkdirs() }, "$id")
@@ -55,7 +65,7 @@ object Medias {
     fun octets(ctx: Context, id: String): ByteArray = (flux(ctx, id) ?: error("Pièce jointe illisible.")).use { it.readBytes() }
 
     fun type(ctx: Context, id: String): String = when {
-        id.startsWith("p") -> ctx.contentResolver.query(Uri.parse("content://mms/part/${id.drop(1).toLong()}"), arrayOf("ct"), null, null, null)
+        interne(id) && id[0] == 'p' -> ctx.contentResolver.query(Uri.parse("content://mms/part/${id.drop(1).toLong()}"), arrayOf("ct"), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
         id.startsWith("content:") -> ctx.contentResolver.getType(Uri.parse(id))
         else -> "image/jpeg"
@@ -91,11 +101,12 @@ object Medias {
         }.getOrNull()?.takeIf { it.first > 0 }?.also { tailles[id] = it } ?: (0 to 0) // pas encore écrite : on réessaiera
     }
 
-    /** Une photo de contact : carrée, 720 points. */
+    /** Une photo de contact : carrée, 720 points au plus. */
     fun portrait(ctx: Context, uri: Uri): ByteArray {
         val b = decoder(octets(ctx, "$uri"), 1440, true)
         val c = minOf(b.width, b.height)
-        val carre = Bitmap.createScaledBitmap(Bitmap.createBitmap(b, (b.width - c) / 2, (b.height - c) / 2, c, c), minOf(c, 720), minOf(c, 720), true)
+        val cote = c.coerceIn(128, 720) // plus petite, Android ne la rangerait pas dans un fichier à part
+        val carre = Bitmap.createScaledBitmap(Bitmap.createBitmap(b, (b.width - c) / 2, (b.height - c) / 2, c, c), cote, cote, true)
         return ByteArrayOutputStream().also { carre.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
     }
 

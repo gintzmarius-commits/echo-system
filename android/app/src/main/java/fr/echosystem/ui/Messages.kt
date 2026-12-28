@@ -177,7 +177,7 @@ private fun autour(texte: String, q: String): String {
 @Composable
 private fun LigneFil(f: Fil, extrait: String, date: Long, modifier: Modifier, tenir: (() -> Unit)?, clic: () -> Unit) =
     Rangee(clic, modifier.padding(horizontal = 6.dp), tenir = tenir) {
-        Avatar(f.nom, f.photo, 54.dp, Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp), f.groupe)
+        Avatar(f.nom, f.photo, Medias.VISAGE.dp, Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp), f.groupe)
         Column(Modifier.padding(horizontal = 14.dp).weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Texte(f.nom, Modifier.weight(1f), Style.nom, graisse = if (f.nonlu) FontWeight.Bold else null, lignes = 1)

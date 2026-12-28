@@ -1,10 +1,11 @@
 """Essai complet : un vrai Android (émulateur) relié au noyau du PC, avec la version qui sera publiée."""
-import base64, io, os, pathlib, re, subprocess, sys, time
+import base64, io, os, pathlib, subprocess, sys, time
 
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
 from android import adb, capture, ouvrir, toucher, voir
+from operateur import PORT, ouvrir_operateur, recus
 from pc import URL, api, attendre, jeton
 from vues_android import appels, mesurer, parcourir, preparer
 
@@ -85,22 +86,28 @@ try:
     attendre("le nouveau contact est dans la liste", lambda: any(p["nom"] == "Neuf Contact" for p in api("tel/contacts", {})))
     assert "nom ou un numéro" in api("tel/enregistrer", {"id": 0, "prenom": ""})["erreur"]
 
-    # Une photo part en MMS. L'émulateur n'a pas de réseau MMS, mais Android relit et range le message : son format est bon.
+    # Une photo part en MMS, vers un faux opérateur. Android relit et range le message envoyé : son format est bon.
+    ouvrir_operateur()
     adb("root")
     adb("wait-for-device")
     time.sleep(3)
-    print("MMS permis par l'opérateur simulé :", adb("shell", "cmd", "phone", "cc", "set-value", "enabledMMS", "true").decode().strip())
-    time.sleep(5)
+    adb("shell", "cmd phone cc set-value enabledMMS true")  # coupé par l'opérateur simulé
+    reseau = adb("shell", "getprop gsm.sim.operator.numeric").decode().strip().split(",")[0]
+    adb("shell", f"content update --uri content://telephony/carriers --bind mmsc:s:http://10.0.2.2:{PORT}/ --where \"numeric='{reseau}'\"")
+    print("réseau simulé :", adb("shell", f"content query --uri content://telephony/carriers --projection name:type:mmsc:mmsproxy --where \"numeric='{reseau}'\"").decode().strip())
+    time.sleep(8)
     b = io.BytesIO()
     Image.effect_noise((1600, 1200), 80).convert("RGB").save(b, "PNG")
-    avant = base("content://mms", "--projection", "_id").count("Row")
     e = api("tel/envoyer", {"a": ["0639981204"], "texte": "Avec l'été ☀️", "fil": f["id"], "pieces": [{"nom": "vue du phare.png", "type": "image/png", "b": base64.b64encode(b.getvalue()).decode()}]})
-    print("MMS :", e, f"({len(b.getvalue()) // 1024} Ko au départ)")
-    attendre("Android a rangé le MMS", lambda: base("content://mms", "--projection", "_id").count("Row") == avant + 1, 90)
-    m = attendre("la photo est dans la conversation", lambda: next((m for m in messages(f) if m["texte"] == "Avec l'été ☀️"), None))
-    assert m["pieces"][0]["type"] == "image/jpeg" and m["pieces"][0]["l"] > 300, m
+    print("MMS :", e, f"({len(b.getvalue()) // 1024} Ko au départ, {[len(x) // 1024 for x in recus]} Ko chez l'opérateur)")
+    print(adb("logcat", "-b", "all", "-d", "-s", "MmsService:*").decode()[-3000:])
+    assert e is True and len(recus) == 1, e
+    m = attendre("la photo envoyée est dans la conversation", lambda: next((m for m in messages(f) if m["texte"] == "Avec l'été ☀️"), None))
+    assert m["sens"] == "envoye" and m["pieces"][0]["type"] == "image/jpeg" and m["pieces"][0]["l"] > 300, m
     assert len(base64.b64decode(api("tel/image", {"id": m["pieces"][0]["id"]})["b"])) < 300 * 1024
-    assert "0639981204" in base(f"content://mms/{re.search(r'_id=(\d+)', base('content://mms', '--projection', '_id', '--sort', '_id DESC'))[1]}/addr", "--projection", "address:type")
+    assert "0639981204" in base(f"content://mms/{m['cle'][1:]}/addr", "--projection", "address:type")
+    adb("unroot")
+    adb("wait-for-device")
 
     assert any(x["fil"] == f["id"] for x in api("tel/chercher", {"q": "va demain"}))
     print("ok : recherche dans les messages")
@@ -128,5 +135,5 @@ try:
     print("TOUT EST BON")
 finally:
     capture(SORTIE, "99-fin")
-    (SORTIE / "android.txt").write_bytes(adb("logcat", "-d", "-s", "Echo:*", "AndroidRuntime:E", "MmsService:*")[-60000:])
+    (SORTIE / "android.txt").write_bytes(adb("logcat", "-d", "-s", "Echo:*", "AndroidRuntime:E")[-60000:])
     noyau.kill()
