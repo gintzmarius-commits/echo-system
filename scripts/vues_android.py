@@ -245,7 +245,10 @@ def pay(d):
     for _ in range(16):
         adb("shell", "input", "keyevent", "67")
     ecrire("CINE-00731")
-    adb("shell", "input", "keyevent", "111")  # ferme le clavier
+    adb("shell", "input", "keyevent", "111")  # ferme le clavier, sauf sur certaines versions
+    time.sleep(1)
+    if not any(e[0] == "Couleur 3" for e in elements()):
+        retour()
     toucher("Couleur 3")
     c("67-nouvelle")
     toucher("Enregistrer")
@@ -256,9 +259,29 @@ def pay(d):
     voir("Echo-pay")
     assert not any(e[0] == "Cinema" for e in elements()), "la carte supprimée est encore là"
     toucher("Payer")
-    voir("Google Wallet n'est pas installé")
-    c("69-payer")
+    c("69-payer-ici")
+    for etat, titre in (("COUPE", "Allume le NFC"), ("INTROUVABLE", "Quelle appli paie ?"), ("PRET", "Approche ton téléphone")):
+        ouvrir("EssaiActivity", "--es", "paiement", etat)
+        ouvrir("PayActivity")
+        voir(titre)
+        c(f"69-payer-{etat.lower()}")
+    toucher("Changer le nom et la couleur")
+    toucher("Couleur 2")
+    c("72-payer-couleur")
     retour()
+    toucher("Ajouter ou changer de carte")
+    voir("Google Wallet n'est pas installé")
+    c("73-sans-wallet")
+    retour()
+    retour()
+    voir("Médiathèque")
+    lent(6)
+    with Film(d, "h2-payer"):
+        toucher("Payer")
+        time.sleep(5)
+        retour()
+        time.sleep(5)
+    lent(1)
     adb("shell", "cmd", "uimode", "night", "yes")
     time.sleep(1)
     c("70-nuit-pay")

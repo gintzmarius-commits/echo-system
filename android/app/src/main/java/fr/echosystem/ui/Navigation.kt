@@ -52,6 +52,7 @@ sealed interface Route {
     /** Un PDF ou un texte reçu. */
     data class Document(val piece: Piece) : Route
     data class Carte(val id: Long) : Route
+    data object Payer : Route
     /** Une carte neuve a son code, sauf si on le tape. */
     data class EditionCarte(val id: Long, val code: String = "", val forme: BarcodeFormat = BarcodeFormat.CODE_128) : Route
 }
@@ -110,6 +111,7 @@ abstract class Activite : ComponentActivity() {
                                     is Route.Edition -> PageEdition(r.id, r.num)
                                     is Route.Document -> PageDocument(r.piece)
                                     is Route.Carte -> PageCarte(r.id)
+                                    Route.Payer -> PagePayer()
                                     is Route.EditionCarte -> PageEditionCarte(r.id, r.code, r.forme)
                                 }
                             }

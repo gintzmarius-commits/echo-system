@@ -13,6 +13,6 @@ Chaque envoi sur `main` lance les essais. La version est ensuite signée hors de
 
 La liaison est chiffrée de bout en bout (AES-256-GCM) avec une clé qui ne circule que dans le QR code. Le PC ne garde aucun message sur son disque.
 
-Echo-pay range des codes de fidélité et de billets, dans le téléphone seulement. Il ne paie pas et refuse les numéros de carte bancaire : son bouton « Payer » ouvre Google Wallet.
+Echo-pay range des codes de fidélité et de billets, dans le téléphone seulement. Il refuse les numéros de carte bancaire : son écran « Payer » est une façade, et c'est l'appli de paiement par défaut du téléphone (Google Wallet…) qui répond au terminal.
 
 Android ne donne pas accès aux RCS de Google. Echo-system les lit dans leurs notifications et y répond avec leur bouton « Répondre » ; il ne voit donc ni ceux d'avant son installation, ni ceux envoyés depuis Google Messages.

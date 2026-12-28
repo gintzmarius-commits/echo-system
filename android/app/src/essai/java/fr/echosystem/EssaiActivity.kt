@@ -46,6 +46,7 @@ class EssaiActivity : Activity() {
         val e = application as Echo
         intent.getStringExtra("code")?.let { e.relier(Association.depuisQR(it)!!) }
         intent.getIntExtra("niveau", -1).let { if (it >= 0) Fluidite.niveau = it }
+        intent.getStringExtra("paiement")?.let { Paiement.simulee = Paiement.Situation(Paiement.Etat.valueOf(it)) }
         intent.getStringExtra("rcs")?.let { rcs(it, intent.getStringExtra("num")!!) }
         // On reste à l'écran pendant le travail : Android gèle les applis passées derrière.
         val pay = intent.hasExtra("cartes")
