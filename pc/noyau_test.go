@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -86,7 +87,7 @@ func preparer(t *testing.T) (*noyau, *httptest.Server) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(http.HandlerFunc(n.lien))
+	srv := httptest.NewServer(n.lien(wifi))
 	t.Cleanup(srv.Close)
 	return n, srv
 }
@@ -172,6 +173,81 @@ func TestAppels(t *testing.T) {
 	attendre("true Zoé")
 	tel.s.ws.CloseNow()
 	attendre("true ")
+}
+
+// Les deux liaisons vivent côte à côte : le Bluetooth porte les questions, le Wi-Fi les photos, et chacun remplace l'autre.
+func TestDeuxVoies(t *testing.T) {
+	n, srv := preparer(t)
+	fil := make(attente)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/lien", n.lien(bluetooth))
+	go http.Serve(fil, mux)
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { l.Close() })
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			fil <- brancher(c, "AABBCCDDEEFF")
+		}
+	}()
+	repondre := func(tel *fauxTel, nom string) {
+		for {
+			p, err := tel.s.lire(tel.ctx)
+			if err != nil {
+				return
+			}
+			tel.s.ecrire(paquet{ID: p.ID, R: json.RawMessage(`"` + nom + `"`)})
+		}
+	}
+	code, _ := n.associer()
+	parWifi, err := connecter(t, srv, code, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go repondre(parWifi, "wifi")
+	demander := func(m, voulu string) {
+		t.Helper()
+		if r, err := n.appeler(context.Background(), m, json.RawMessage(`{}`)); err != nil || string(r) != `"`+voulu+`"` {
+			t.Fatalf("%s : %s %v au lieu de %s", m, r, err, voulu)
+		}
+	}
+	demander("fils", "wifi")
+	parBT, err := connecter(t, &httptest.Server{URL: "http://" + l.Addr().String()}, code, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go repondre(parBT, "bt")
+	demander("fils", "bt")
+	demander("image", "wifi")
+	if e := n.etat(); e.Voie != "bt" || !e.BT || n.ordreMainsLibres() != "AABBCCDDEEFF -" {
+		t.Fatalf("état %+v, ordre %s", e, n.ordreMainsLibres())
+	}
+	attendre := func(quoi string, f func() bool) {
+		t.Helper()
+		for range 200 {
+			if f() {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatal(quoi)
+	}
+	parBT.s.ecrire(paquet{Ev: "appels", P: json.RawMessage(`{"pc":true,"liste":[{"etat":"appelle","nom":"Maman"}]}`)})
+	attendre("l'appel mené ici doit sortir ici", func() bool { return n.ordreMainsLibres() == "AABBCCDDEEFF pc" })
+	parWifi.s.ws.CloseNow()
+	attendre("Wi-Fi coupé", func() bool { n.mu.Lock(); defer n.mu.Unlock(); return n.voies[wifi] == nil })
+	if n.ordreMainsLibres() != "AABBCCDDEEFF pc" {
+		t.Fatal("perdre le Wi-Fi ne doit pas toucher à l'appel")
+	}
+	demander("image", "bt")
+	parBT.s.ws.CloseNow()
+	attendre("plus rien", func() bool { return !n.etat().Connecte && n.ordreMainsLibres() == "AABBCCDDEEFF -" })
 }
 
 func TestQRExpire(t *testing.T) {

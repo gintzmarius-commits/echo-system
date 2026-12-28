@@ -70,9 +70,18 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
     @Volatile var montrer: (Annonce) -> Unit = {}
     private val dites = HashMap<String, Long>()
 
-    /** L'allure choisie pour chaque conversation. Le PC reprend la même. */
+    /** L'allure choisie pour chaque conversation. Celles du PC sont à part : ce qu'on change sur un appareil ne change pas l'autre. */
     val apparences = MutableStateFlow(emptyMap<Long, Apparence>())
+    private val apparencesPC = MutableStateFlow(emptyMap<Long, Apparence>())
     private val allures = ctx.getSharedPreferences("apparences", Context.MODE_PRIVATE)
+
+    /** Jusqu'à quand chaque discussion a été supprimée, sur le téléphone (tel) et sur le PC (pc). Elle revient si un autre message arrive. */
+    private val effaces = ctx.getSharedPreferences("effaces", Context.MODE_PRIVATE)
+    private fun coupure(fil: Long, pc: Boolean) = effaces.getLong((if (pc) "pc" else "tel") + fil, 0)
+    /** Jusqu'à quand elle est supprimée partout. */
+    fun effaceJusque(fil: Long) = minOf(coupure(fil, true), coupure(fil, false))
+    /** Toutes les conversations, même supprimées ici : le PC en montre peut-être encore. */
+    @Volatile private var tous = emptyList<Fil>()
 
     fun ecouter(f: (String, Any?) -> Unit) { auditeurs += f }
     fun oublier(f: (String, Any?) -> Unit) { auditeurs -= f }
@@ -82,16 +91,33 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
 
     init {
         repertoire.quandChange = { actualiser() }
-        apparences.value = allures.all.entries.mapNotNull { (k, v) -> k.toLongOrNull()?.let { it to Apparence("$v".substringBefore('|').toIntOrNull() ?: 0, "$v".substringAfter('|')) } }.toMap()
+        if (!allures.contains("separees")) allures.edit().apply { allures.all.forEach { (k, v) -> putString("pc$k", "$v") }; putBoolean("separees", true) }.apply()
+        apparences.value = lireAllures("")
+        apparencesPC.value = lireAllures("pc")
     }
 
+    private fun lireAllures(devant: String) = allures.all.entries.mapNotNull { (k, v) ->
+        k.takeIf { it.startsWith(devant) }?.drop(devant.length)?.toLongOrNull()?.let { it to Apparence("$v".substringBefore('|').toIntOrNull() ?: 0, "$v".substringAfter('|')) }
+    }.toMap()
+
     /** Change l'allure d'une conversation. [image] : une photo à mettre en fond. */
-    fun habiller(fil: Long, a: Apparence, image: ByteArray? = null) {
+    fun habiller(fil: Long, a: Apparence, image: ByteArray? = null, pc: Boolean = false) {
         val b = if (image == null) a else a.copy(fond = "photo:" + Medias.rangerFond(ctx, image))
-        apparences.value[fil]?.photo?.takeIf { it != b.photo }?.let { Medias.oublierFond(ctx, it) }
-        allures.edit().putString("$fil", "${b.couleur}|${b.fond}").apply()
-        apparences.update { it + (fil to b) }
-        annoncer("change")
+        val ici = if (pc) apparencesPC else apparences
+        val vieille = ici.value[fil]?.photo
+        allures.edit().putString((if (pc) "pc" else "") + fil, "${b.couleur}|${b.fond}").apply()
+        ici.update { it + (fil to b) }
+        if (vieille != null && (apparences.value.values + apparencesPC.value.values).none { it.photo == vieille }) Medias.oublierFond(ctx, vieille)
+        if (pc) annoncer("change")
+    }
+
+    /** Supprime une discussion du téléphone, du PC, ou des deux. Android ne laisse que Google Messages effacer les SMS : ils y restent. */
+    fun supprimer(fil: Long, tel: Boolean, pc: Boolean) {
+        val t = maxOf(System.currentTimeMillis(), tous.firstOrNull { it.id == fil }?.date ?: 0)
+        if (tel) lu(fil)
+        effaces.edit().apply { if (tel) putLong("tel$fil", t); if (pc) putLong("pc$fil", t) }.apply()
+        conversationsDe(fil).forEach { notes.effacer(it.cle, effaceJusque(fil)) }
+        actualiser()
     }
 
     /** Affiche d'abord la liste d'hier, puis lit la vraie. Sans effet de bord si c'est déjà fait. */
@@ -156,7 +182,8 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
 
     private val relire = Runnable {
         if (!smsPermis) return@Runnable
-        val l = lireFils()
+        tous = lireFils()
+        val l = tous.filter { it.date > coupure(it.id, false) }
         if (l != fils.value) runCatching { memoire.writeText(JSONArray(l.take(40).map(Fil::json)).toString()) }
         Medias.visages(ctx, l)
         fils.value = l
@@ -263,11 +290,11 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
     fun enMemoire(fil: Long): Page? = pages[fil]
 
     /** 50 messages, du plus récent au plus ancien, à partir de la date demandée. */
-    fun page(fil: Long, avant: Long = 0): Page {
+    fun page(fil: Long, avant: Long = 0, pc: Boolean = false): Page {
         val l = ArrayList<Message>()
         val limite = if (avant > 0) avant else Long.MAX_VALUE
         if (fil > 0) {
-            val groupe = fils.value?.firstOrNull { it.id == fil }?.groupe ?: false
+            val groupe = tous.firstOrNull { it.id == fil }?.groupe ?: false
             lire(Sms.CONTENT_URI, arrayOf("_id", "date", "body", "type", "address"), "thread_id = ? AND date <= ? AND type != 3", arrayOf("$fil", "$limite"), "date DESC LIMIT $PAGE") {
                 val sens = sens(it.getInt(3))
                 l += Message("s${it.getLong(0)}", sens, it.getLong(1), it.getString(2) ?: "", de = if (groupe && sens == Sens.RECU) repertoire.nom(it.getString(4) ?: "") else "")
@@ -296,6 +323,8 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
         }
         for (c in conversationsDe(fil)) for (n in notes.messages(c, limite, PAGE))
             l += Message("r${n.id}", if (n.moi) Sens.ENVOYE else Sens.RECU, n.date, n.texte, n.piece?.let { t -> Medias.taille(ctx, "n${n.id}").let { (w, h) -> listOf(Piece("n${n.id}", t, "", w, h)) } } ?: emptyList(), if (c.groupe && !n.moi) n.de else "")
+        val efface = coupure(fil, pc)
+        l.removeAll { it.date <= efface }
         l.sortByDescending { it.date }
         val suite = l.size >= PAGE
         val coupe = if (l.size > PAGE) l.subList(0, PAGE) else l
@@ -308,7 +337,7 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
         }
         val rendus = coupe.map { m -> alias[m.cle]?.let { m.copy(cle = it) } ?: m }
         val reste = if (avant == 0L) attentes.filter { it.fil == fil }.map { it.message } else emptyList()
-        return Page((reste + rendus).distinctBy { it.cle }.sortedByDescending { it.date }, suite).also { if (avant == 0L) pages[fil] = it }
+        return Page((reste + rendus).distinctBy { it.cle }.sortedByDescending { it.date }, suite).also { if (avant == 0L && !pc) pages[fil] = it }
     }
 
     private fun sens(boite: Int) = when (boite) { 1 -> Sens.RECU; 2 -> Sens.ENVOYE; 5 -> Sens.ECHEC; else -> Sens.ENCOURS }
@@ -317,14 +346,14 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
         lire(Uri.parse("content://mms/$mms/addr"), arrayOf("address"), "type = 137", null, null) { it.getString(0) ?: "" }.firstOrNull() ?: ""
 
     /** Les messages qui contiennent ce texte, du plus récent au plus ancien. */
-    fun chercher(q: String): List<Pair<Fil, Message>> {
-        val connus = fils.value?.associateBy { it.id } ?: return emptyList()
+    fun chercher(q: String, pc: Boolean = false): List<Pair<Fil, Message>> {
+        val connus = tous.associateBy { it.id }
         val motif = "%" + q.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
         val sms = lire(Sms.CONTENT_URI, arrayOf("_id", "thread_id", "date", "body", "type"), "body LIKE ? ESCAPE '!' AND type != 3", arrayOf(motif), "date DESC LIMIT 60") {
             connus[it.getLong(1)]?.let { f -> f to Message("s${it.getLong(0)}", sens(it.getInt(4)), it.getLong(2), it.getString(3) ?: "") }
         }.filterNotNull()
         val rcs = notes.chercher(motif).mapNotNull { (c, n) -> connus[filDe(c)]?.let { it to Message("r${n.id}", if (n.moi) Sens.ENVOYE else Sens.RECU, n.date, n.texte) } }
-        return (sms + rcs).sortedByDescending { it.second.date }.take(60)
+        return (sms + rcs).filter { (f, m) -> m.date > coupure(f.id, pc) }.sortedByDescending { it.second.date }.take(60)
     }
 
     // ---- Envoi
@@ -457,27 +486,29 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
 
     // ---- Questions du PC
 
-    fun repondre(m: String, p: JSONObject): Any {
+    /** [lent] : la question vient par le Bluetooth, une photo y passe en taille d'écran. */
+    fun repondre(m: String, p: JSONObject, lent: Boolean = false): Any {
         if (!smsPermis) error("Ouvre Echo-system sur le téléphone et autorise les SMS.")
         repertoire.assurer()
         return when (m) {
-            "fils" -> JSONArray(lireFils().map { f -> (apparences.value[f.id] ?: Apparence()).let { f.json().put("couleur", it.couleur).put("fond", it.fond) } })
+            "fils" -> JSONArray(lireFils().filter { it.date > coupure(it.id, true) }.map { f -> (apparencesPC.value[f.id] ?: Apparence()).let { f.json().put("couleur", it.couleur).put("fond", it.fond) } })
             "apparence" -> {
                 val fil = p.getLong("fil")
                 val fond = p.getString("fond")
-                check(fond.length < 13 && fond.all { it in 'a'..'z' } || fond == apparences.value[fil]?.fond) { "Fond inconnu." }
-                habiller(fil, Apparence(p.getInt("couleur"), fond), p.optString("b").ifEmpty { null }?.let { Base64.decode(it, Base64.DEFAULT) })
+                check(fond.length < 13 && fond.all { it in 'a'..'z' } || fond == apparencesPC.value[fil]?.fond) { "Fond inconnu." }
+                habiller(fil, Apparence(p.getInt("couleur"), fond), p.optString("b").ifEmpty { null }?.let { Base64.decode(it, Base64.DEFAULT) }, true)
                 true
             }
-            "messages" -> page(p.getLong("fil"), p.optLong("avant")).let { JSONObject().put("liste", JSONArray(it.liste.map(Message::json))).put("suite", it.suite) }
+            "messages" -> page(p.getLong("fil"), p.optLong("avant"), true).let { JSONObject().put("liste", JSONArray(it.liste.map(Message::json))).put("suite", it.suite) }
             "lu" -> { lu(p.getLong("fil")); true }
-            "chercher" -> JSONArray(chercher(p.getString("q")).map { (f, m) -> m.json().put("fil", f.id) })
+            "effacer" -> { supprimer(p.getLong("fil"), p.optBoolean("partout"), true); true }
+            "chercher" -> JSONArray(chercher(p.getString("q"), true).map { (f, m) -> m.json().put("fil", f.id) })
             "envoyer" -> {
                 val pieces = p.optJSONArray("pieces")?.objets()?.map { Joint(it.getString("nom"), it.getString("type"), Base64.decode(it.getString("b"), Base64.DEFAULT)) } ?: emptyList()
                 val texte = p.getString("texte")
                 envoyer(p.optJSONArray("a")?.textes() ?: listOf(p.getString("a")), texte, p.optLong("fil"), if (pieces.isEmpty()) pieces else Medias.reduire(pieces, limiteMms() - texte.length * 3))
             }
-            "image" -> Medias.pourPC(ctx, piece(p)).let { (type, b) -> JSONObject().put("type", type).put("b", Base64.encodeToString(b, Base64.NO_WRAP)) }
+            "image" -> Medias.pourPC(ctx, piece(p), lent && !p.optBoolean("entier")).let { (type, b) -> JSONObject().put("type", type).put("b", Base64.encodeToString(b, Base64.NO_WRAP)) }
             "feuilles" -> JSONArray(Medias.feuilles(ctx, piece(p)).map { (l, h) -> JSONArray(listOf(l, h)) })
             "texte" -> Medias.texte(ctx, piece(p))
             "contacts" -> JSONArray((repertoire.liste.value ?: emptyList()).map { JSONObject().put("id", it.id).put("nom", it.nom).put("nums", JSONArray(it.nums)).put("photo", it.photo ?: "").put("favori", it.favori) })
@@ -493,10 +524,11 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
                 val q = repertoire.qui(a.num)
                 JSONObject().put("id", a.id).put("num", a.num).put("nom", q?.nom ?: "").put("photo", q?.photo ?: "").put("type", a.type).put("date", a.date).put("duree", a.duree).put("nombre", a.nombre)
             })
-            "appeler" -> { Journal.appeler(ctx, p.getString("num")); true }
+            "appeler" -> { Appels.depuisPC(p.getString("num")); Journal.appeler(ctx, p.getString("num")); true }
             "appels" -> Appels.json(ctx)
-            "repondre" -> { Appels.repondre(); Appels.service?.let { it.startActivity(AppelActivity.ouvrir(it)) }; true }
-            "raccrocher" -> { Appels.raccrocher(); true }
+            "repondre" -> { Appels.repondre(ctx, pc = true); true }
+            "raccrocher" -> { Appels.raccrocher(ctx); true }
+            "reprendre" -> { Appels.reprendre(); true }
             "micro" -> { Appels.micro(p.getBoolean("coupe")); true }
             "hautparleur" -> { Appels.hautParleur(p.getBoolean("oui")); true }
             "touche" -> { Appels.touche(p.getString("t").single { it in "0123456789*#" }); true }

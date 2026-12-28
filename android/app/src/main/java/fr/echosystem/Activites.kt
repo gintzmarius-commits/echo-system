@@ -1,11 +1,14 @@
 package fr.echosystem
 
+import android.annotation.SuppressLint
 import android.app.role.RoleManager
+import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.telecom.TelecomManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -28,6 +31,7 @@ import fr.echosystem.ui.AccueilTelephone
 import fr.echosystem.ui.Activite
 import fr.echosystem.ui.EcranAppel
 import fr.echosystem.ui.Route
+import fr.echosystem.ui.dire
 
 class MessagesActivity : Activite() {
     @Composable override fun Accueil() = AccueilMessages()
@@ -113,15 +117,37 @@ class TelephoneActivity : Activite() {
 }
 
 class EchoActivity : Activite() {
+    /** Ce qui manque pour relier le PC en Bluetooth. */
+    var bluetooth by mutableStateOf(Bluetooth.Etat.ABSENT)
+        private set
+    private val allumer = registerForActivityResult(StartActivityForResult()) { if (it.resultCode == RESULT_OK) relierBluetooth() }
+
     @Composable override fun Accueil() {
         var pc by remember { mutableStateOf(Reglages.pc(this)?.nom) }
         var connecte by remember { mutableStateOf(EchoService.connecte) }
+        var parBluetooth by remember { mutableStateOf(EchoService.parBluetooth) }
         DisposableEffect(Unit) {
-            val f = { ev: String, _: Any? -> if (ev == "telephone") runOnUiThread { pc = Reglages.pc(this@EchoActivity)?.nom; connecte = EchoService.connecte } }
+            val f = { ev: String, _: Any? -> if (ev == "telephone") runOnUiThread { pc = Reglages.pc(this@EchoActivity)?.nom; connecte = EchoService.connecte; parBluetooth = EchoService.parBluetooth; bluetooth = Bluetooth.etat(this@EchoActivity) } }
             app.boite.ecouter(f)
             onDispose { app.boite.oublier(f) }
         }
-        AccueilEcho(pc, connecte)
+        AccueilEcho(pc, connecte, parBluetooth)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        bluetooth = Bluetooth.etat(this)
+    }
+
+    /** L'autorisation, puis l'allumage, puis l'appairage : ce qui manque, dans l'ordre. Android montre lui-même le code à comparer. */
+    @SuppressLint("MissingPermission")
+    fun relierBluetooth() {
+        when (Bluetooth.etat(this)) {
+            Bluetooth.Etat.INTERDIT -> avec(*Bluetooth.PERMISSION) { relierBluetooth() }
+            Bluetooth.Etat.ETEINT -> allumer.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+            Bluetooth.Etat.A_APPAIRER -> if (Bluetooth.pc(this)?.createBond() == true) dire("Accepte le même code sur ton PC") else lancer(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+            else -> Unit
+        }
     }
 }
 
@@ -131,13 +157,13 @@ class AppelActivity : ComponentActivity() {
         super.onCreate(b)
         SystemBarStyle.dark(android.graphics.Color.TRANSPARENT).let { enableEdgeToEdge(it, it) }
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
-        if (intent.action == "repondre") Appels.repondre()
+        if (intent.action == "repondre") Appels.repondre(this)
         setContent { EcranAppel(this) }
     }
 
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
-        if (i.action == "repondre") Appels.repondre()
+        if (i.action == "repondre") Appels.repondre(this)
     }
 
     override fun onStart() { super.onStart(); Appels.devant(true) }

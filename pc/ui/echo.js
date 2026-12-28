@@ -1,5 +1,5 @@
 import { $, api, ecouter } from "./base.js";
-import { DOUX, REBOND, SORTIE, cadre, venir, partir } from "./mouvement.js";
+import { DOUX, REBOND, SORTIE, basculer, cadre, venir, partir } from "./mouvement.js";
 import { cacher, goutteDuPC, naitre, passerGoutte, rapprocher, rentrer } from "./gouttes.js";
 
 let codes = null;
@@ -78,7 +78,12 @@ async function afficher(e) {
   if (precedent !== e) return; // l'état a encore changé pendant l'animation
   document.body.classList.toggle("connecte", e.relie && e.connecte);
   rapprocher(e.relie && e.connecte);
-  const texte = !e.relie ? "" : e.connecte ? "Relié. Tes messages et tes appels arrivent ici en direct." : "Téléphone introuvable. Est-il sur le même Wi-Fi ?";
+  const sansBT = e.relie && e.connecte && e.radio && e.voie !== "bt";
+  if (!sansBT) aide = false;
+  basculer($("#bluetooth"), sansBT && !aide, { translate: "0 60vh" }, REBOND);
+  const texte = !e.relie ? "" : aide ? "Sur ton téléphone, ouvre Echo-system et touche « Relier le PC en Bluetooth ». Accepte le même code sur les deux écrans."
+    : e.connecte ? (e.voie === "bt" ? "Relié en Bluetooth. " : "Relié par le Wi-Fi. ") + (e.mains.relie ? "Quand tu appelles d'ici, le son sort de ce PC." : e.voie === "bt" ? `Le son des appels reste sur le téléphone (${e.mains.etat || "non installé"}).` : "Tes messages et tes appels arrivent ici en direct.")
+    : "Téléphone introuvable. " + (e.bt ? "Est-il à côté, avec le Bluetooth allumé ?" : "Est-il sur le même Wi-Fi ?");
   if ($("#etat").textContent === texte) return;
   $("#etat").textContent = texte;
   venir($("#etat"), { translate: "0 60vh" }, DOUX, { delay: avant?.relie ? 0 : 400 });
@@ -89,6 +94,13 @@ function passerMessage() {
   venir($("#applis img"), { translate: "0 -13px", rotate: "-9deg" }, REBOND, { delay: 560, fill: "none" });
 }
 
+// Windows ne se laisse trouver que quand sa page Bluetooth est ouverte.
+let aide = false;
+$("#bluetooth").onclick = async () => {
+  await api("bluetooth").catch(() => {});
+  aide = true;
+  afficher(precedent);
+};
 for (const b of document.querySelectorAll("[data-app]")) b.onclick = () => api("ouvrir", { app: b.dataset.app }).catch((e) => ($("#etat").textContent = e.message));
 // La fiche sort du bouton qu'on touche, et y retourne.
 const fiche = $("#fiche");
@@ -109,4 +121,4 @@ async function refermer(e) {
 fiche.oncancel = refermer;
 fiche.querySelector("form").onsubmit = refermer;
 
-ecouter("echo-system", { etat: afficher, recu: passerMessage });
+ecouter("echo-system", { etat: afficher, recu: passerMessage, mains: (mains) => precedent && afficher({ ...precedent, mains }) });

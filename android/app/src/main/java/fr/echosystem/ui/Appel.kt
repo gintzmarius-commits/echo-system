@@ -48,6 +48,7 @@ import fr.echosystem.ServiceAppels
 import fr.echosystem.TelephoneActivity
 import fr.echosystem.joliNumero
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 
 private fun etat(a: AppelEnCours, maintenant: Long): String = when (a.etat) {
     Call.STATE_RINGING -> "Appel entrant"
@@ -67,6 +68,7 @@ fun EcranAppel(a: AppelActivity) {
     if (c != null) dernier = c
     // Plus d'appel : l'écran le dit une seconde, puis s'en va.
     LaunchedEffect(c == null) { if (c == null) { delay(1100); a.finishAndRemoveTask() } }
+    LaunchedEffect(Unit) { Appels.surPC.drop(1).collect { if (it) a.finishAndRemoveTask() } } // on vient de répondre sur le PC
     val vu = c ?: dernier ?: return
     val autre = appels.firstOrNull { it.appel !== vu.appel }
     val nom = remember(vu) { ServiceAppels.nomAppel(a, vu) }
@@ -104,8 +106,8 @@ fun EcranAppel(a: AppelActivity) {
                     vu.sonne -> {
                         if (vu.num.isNotEmpty()) Row(Modifier.touche { reponses = true }.verre(d).padding(20.dp, 13.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Icone(Icones.Bulle, null, taille = 19.dp); Texte("Répondre par message", style = Style.petit) }
                         Row(Modifier.fillMaxWidth().padding(top = 34.dp), Arrangement.SpaceEvenly) {
-                            Gros(d, Icones.Raccrocher, "Refuser", couleurs.rouge) { Appels.raccrocher() }
-                            Gros(d, Icones.Appeler, "Répondre", couleurs.vert) { Appels.repondre() }
+                            Gros(d, Icones.Raccrocher, "Refuser", couleurs.rouge) { Appels.raccrocher(a) }
+                            Gros(d, Icones.Appeler, "Répondre", couleurs.vert) { Appels.repondre(a) }
                         }
                     }
                     else -> {
@@ -134,7 +136,7 @@ fun EcranAppel(a: AppelActivity) {
                         }
                         Row(Modifier.padding(top = 34.dp), Arrangement.spacedBy(26.dp), Alignment.CenterVertically) {
                             Spacer(Modifier.size(78.dp))
-                            Gros(d, Icones.Raccrocher, null, couleurs.rouge) { Appels.raccrocher() }
+                            Gros(d, Icones.Raccrocher, null, couleurs.rouge) { Appels.raccrocher(a) }
                             Box(Modifier.size(78.dp), Alignment.Center) { if (clavier) Texte("Masquer", Modifier.touche { clavier = false }.padding(10.dp), Style.petit) }
                         }
                     }
@@ -184,6 +186,6 @@ private fun Cartes(a: AppelActivity, c: AppelEnCours, d: Decor) {
     }
     Column(Modifier.padding(horizontal = 24.dp).fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
         for (h in l) Box(Modifier.touche { Appels.choisirCarte(c, h) }.fillMaxWidth().height(58.dp).verre(d), Alignment.Center) { Texte(tm.getPhoneAccount(h)?.label?.toString() ?: "Carte SIM", style = Style.nom) }
-        BoutonPlein("Annuler", Modifier.fillMaxWidth(), couleurs.rouge) { Appels.raccrocher() }
+        BoutonPlein("Annuler", Modifier.fillMaxWidth(), couleurs.rouge) { Appels.raccrocher(a) }
     }
 }

@@ -8,10 +8,22 @@ permissions:
 concurrency: fabrique
 
 jobs:
+  # Le petit programme qui fait du PC un kit mains libres. Il lui faut les outils de Windows.
+  mains-libres:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pwsh -NoProfile -File pc/mainslibres/fabriquer.ps1
+      - uses: actions/upload-artifact@v4
+        with: { name: mains-libres, path: out/mains-libres.* }
+
   pc:
+    needs: mains-libres
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: mains-libres, path: out }
       - uses: actions/setup-go@v5
         with: { go-version-file: pc/go.mod, cache-dependency-path: pc/go.sum }
       - run: cd pc && go vet . && GOOS=windows go vet . && go test -race ./...

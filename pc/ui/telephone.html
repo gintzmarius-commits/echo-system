@@ -29,7 +29,7 @@
     <output id="numero" aria-label="Numéro"></output>
     <div class="touches"></div>
     <div class="lancer"><span></span><button id="lancer" class="rond vert verre touche" data-ic="Appeler" title="Appeler (Entrée)" aria-label="Appeler"></button><button id="effacer" class="touche" data-ic="Effacer" title="Effacer" aria-label="Effacer le dernier chiffre"></button></div>
-    <p id="defaut" class="discret" hidden>Pour répondre et raccrocher d'ici, ouvre Téléphone sur ton smartphone et active « Répondre avec cette interface ».</p>
+    <p id="defaut" class="discret" hidden>Quand tu appelles d'ici, le téléphone ouvre encore sa propre appli. Pour qu'il reste discret, ouvre Téléphone sur ton smartphone et active « Répondre avec cette interface ».</p>
   </section>
   <section id="appel" aria-label="Appel en cours" aria-live="polite" hidden>
     <span class="pastille" aria-hidden="true"></span>
@@ -39,13 +39,14 @@
       <button class="touche" data-ordre="micro"><span class="rond verre" data-ic="Micro"></span>Micro</button>
       <button class="touche" data-ordre="touches"><span class="rond verre" data-ic="Clavier"></span>Clavier</button>
       <button class="touche" data-ordre="hautparleur"><span class="rond verre" data-ic="HautParleur"></span>Haut-parleur</button>
+      <button class="touche" data-ordre="reprendre" hidden><span class="rond verre" data-ic="Telephone"></span>Au téléphone</button>
     </div>
     <div class="touches"></div>
     <div class="decision">
       <button class="touche" id="raccrocher"><span class="rond verre rouge" data-ic="Raccrocher"></span><span>Raccrocher</span></button>
       <button class="touche" id="repondre"><span class="rond verre vert" data-ic="Appeler"></span>Répondre</button>
     </div>
-    <p class="discret">Tu parles et tu entends sur ton téléphone.</p>
+    <p id="ou" class="discret"></p>
   </section>
   <button id="retour" class="rond verre touche" data-ic="Retour" aria-label="Retour aux appels"></button>
   <p id="bandeau" class="verre" role="status" hidden></p>

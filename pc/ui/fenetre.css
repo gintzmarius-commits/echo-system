@@ -91,6 +91,15 @@ section#contact .carte { background: var(--verre); box-shadow: inset 0 0 0 1px v
 .donnee input, .donnee textarea { grid-column: 2; width: 100%; padding: 6px 0; resize: none; field-sizing: content; }
 .carte > .lien { display: flex; align-items: center; gap: 19px; width: 100%; min-height: 50px; padding: 0 14px; font-weight: 580; }
 
+/* Le menu d'un clic droit (menu.js) */
+#menu { --verre: color-mix(in srgb, var(--fond) 66%, transparent); --flou: 8; position: fixed; z-index: 20; width: max-content; min-width: 220px; max-width: min(320px, 100vw - 16px); border-radius: 26px; padding: 6px; overflow: hidden; }
+#menu button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 44px; padding: 0 16px 0 14px; border-radius: 20px; text-align: left; font-weight: 580; }
+#menu button:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--texte) 9%, transparent); outline: none; }
+#menu .danger { color: var(--rouge); }
+#menu p { padding: 10px 14px 8px; font-size: 14px; color: var(--doux); }
+#menu b { display: block; font-size: 16px; font-weight: 720; color: var(--texte); margin-bottom: 3px; }
+nav li .tenu:not([aria-current=true]) { background: var(--appui); }
+
 /* La photo en grand */
 #photo { position: fixed; inset: 0; z-index: 10; background: #000; overflow: hidden; cursor: zoom-out; }
 #photo :is(img, video) { position: absolute; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; }

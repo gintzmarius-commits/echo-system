@@ -39,11 +39,17 @@ import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.sin
 
-/** Relie sans caméra (code), publie une notification de RCS (rcs, num), ou remplit un téléphone vide (semer). */
+/** Relie sans caméra (code), remplace le canal Bluetooth par une prise réseau (bt), publie une notification de RCS (rcs, num), ou remplit un téléphone vide (semer). */
 class EssaiActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val e = application as Echo
+        intent.getStringExtra("bt")?.let { a -> Bluetooth.simulee = { java.net.Socket(a.substringBefore(':'), a.substringAfter(':').toInt()).let { s -> object : java.net.Socket() {
+            override fun connect(x: java.net.SocketAddress?, d: Int) = Unit
+            override fun getInputStream() = s.getInputStream()
+            override fun getOutputStream() = s.getOutputStream()
+            override fun close() = s.close()
+        } } } }
         intent.getStringExtra("code")?.let { e.relier(Association.depuisQR(it)!!) }
         intent.getIntExtra("niveau", -1).let { if (it >= 0) Fluidite.niveau = it }
         intent.getStringExtra("paiement")?.let { Paiement.simulee = Paiement.Situation(Paiement.Etat.valueOf(it)) }
