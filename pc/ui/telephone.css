@@ -40,7 +40,7 @@ nav li .vers .ic { width: 19px; height: 19px; }
 .decision { gap: 70px; }
 .decision .rond { width: 74px; height: 74px; color: #fff; }
 #appel .touches { margin-top: 22px; }
-#appel:not(.tapant) .touches, #appel.sonne .commandes, #appel.simple [data-ordre]:not([data-ordre=reprendre]), #appel:not(.sonne) #repondre, #appel.fini :is(.commandes, .decision, .touches) { display: none; }
+#appel:not(.tapant) .touches, #appel.sonne .commandes, #appel.simple [data-ordre]:not([data-ordre=reprendre]), #appel:not(.sonne) #repondre, #appel.fini :is(.commandes, .decision, .touches, #ou) { display: none; }
 #appel.tapant :is(.pastille, p:last-child) { display: none; } /* les touches ont besoin de la place */
 #appel > p:last-child { margin-top: 26px; font-size: 13.5px; }
 @media (max-height: 760px) {

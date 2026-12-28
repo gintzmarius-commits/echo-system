@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.util.Base64
 import android.util.Log
+import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -115,7 +116,7 @@ class Lien(private val ctx: Context, private val boite: Boite, private val bluet
             val pc = Reglages.pc(ctx) ?: return
             val reussi = if (bluetooth) Bluetooth.prises(ctx)?.let { p ->
                 // Le Bluetooth sait dire lui-même qu'il est coupé : pas de ping, qu'une photo en route ferait attendre.
-                essayer(pc, "bluetooth", http.newBuilder().socketFactory(p).dns { listOf(InetAddress.getLoopbackAddress()) }.proxy(Proxy.NO_PROXY).pingInterval(0, TimeUnit.SECONDS).build())
+                essayer(pc, "bluetooth", http.newBuilder().socketFactory(p).dns(object : Dns { override fun lookup(hostname: String) = listOf(InetAddress.getLoopbackAddress()) }).proxy(Proxy.NO_PROXY).pingInterval(0, TimeUnit.SECONDS).build())
             } == true
             else (listOfNotNull(Reglages.adresse(ctx)) + pc.adresses).distinct().any { essayer(pc, it) } ||
                 chercher(pc.id)?.let { essayer(pc, it) } == true

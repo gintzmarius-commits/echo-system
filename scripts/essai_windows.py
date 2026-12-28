@@ -23,6 +23,12 @@ attendre("le noyau démarre avec la fenêtre", lambda: api("etat")["pc"])
 time.sleep(12)
 capture("win-1-qr")
 
+# Le programme du son des appels : posé, lancé avec son identité, et plus rien de son certificat.
+attendre("le programme mains libres répond", lambda: api("etat")["mains"]["etat"] == "libre", 40)
+certificats = subprocess.run(["powershell", "-c", "Get-ChildItem Cert:\\LocalMachine\\TrustedPeople | Select -Expand Subject"], capture_output=True, text=True).stdout
+assert "Echo-system" not in certificats, certificats
+assert api("etat")["radio"] is False  # ce Windows n'a pas de Bluetooth
+
 pousse = pathlib.Path(tempfile.mkdtemp()) / "pousse"
 subprocess.Popen([sys.executable, "scripts/faux_tel.py", api("associer", {})["code"], str(pousse)])
 attendre("téléphone relié", lambda: api("etat")["connecte"])
@@ -79,5 +85,6 @@ print("ok : relancer Messages remet la fenêtre devant")
 
 subprocess.run(f'"{APPLI}\\desinstaller.exe" /S _?={APPLI}', timeout=60)  # _? sans guillemets, exigé par NSIS
 assert not (APPLI / "echo-system.exe").exists()
+assert not subprocess.run(["powershell", "-c", "Get-AppxPackage EchoSystem.MainsLibres"], capture_output=True, text=True).stdout.strip()
 print("ok : désinstallation propre")
 print("TOUT EST BON")

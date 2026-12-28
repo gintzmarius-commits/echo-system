@@ -31,6 +31,7 @@ import fr.echosystem.ui.AccueilTelephone
 import fr.echosystem.ui.Activite
 import fr.echosystem.ui.EcranAppel
 import fr.echosystem.ui.Route
+import fr.echosystem.ui.dire
 
 class MessagesActivity : Activite() {
     @Composable override fun Accueil() = AccueilMessages()
