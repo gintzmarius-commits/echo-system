@@ -1,6 +1,6 @@
 """Faux téléphone pour essayer l'interface du PC : noms et messages inventés.
 
-    python scripts/faux_tel.py <code du QR> <fichier>   quand <fichier> apparaît, un message arrive
+    python scripts/faux_tel.py <code du QR> <fichier>   chaque fois que <fichier> apparaît, un message arrive
 """
 import asyncio, base64, io, json, math, os, pathlib, struct, sys, time, wave
 
@@ -170,12 +170,14 @@ async def main():
             await envoyer({"ev": "change"})
 
         async def pousser():
-            while not os.path.exists(POUSSE):
-                await asyncio.sleep(.2)
-            MESSAGES[6].append(dict(m("s99", "recu", 0, "Tu passes prendre le pain ?"), date=maintenant()))
-            FILS[6]["nonlus"] = 1
-            await envoyer({"ev": "recu", "p": {"fil": 6, "nom": "Maman", "texte": "Tu passes prendre le pain ?"}})
-            await envoyer({"ev": "change"})
+            while True:
+                while not os.path.exists(POUSSE):
+                    await asyncio.sleep(.2)
+                os.remove(POUSSE)
+                MESSAGES[6].append(dict(m(f"s{time.time_ns()}", "recu", 0, "Tu passes prendre le pain ?"), date=maintenant()))
+                FILS[6]["nonlus"] = 1
+                await envoyer({"ev": "recu", "p": {"fil": 6, "nom": "Maman", "texte": "Tu passes prendre le pain ?"}})
+                await envoyer({"ev": "change"})
 
         await envoyer({"ev": "bonjour", "p": {"nom": "Xiaomi 14T"}})
         print("PC", await recevoir(), flush=True)
