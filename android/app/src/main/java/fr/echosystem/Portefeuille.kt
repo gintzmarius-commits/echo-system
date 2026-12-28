@@ -6,6 +6,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.EncodeHintType
+import com.google.zxing.LuminanceSource
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.MultiFormatWriter
 import com.google.zxing.RGBLuminanceSource
@@ -66,17 +67,24 @@ object Codes {
 
     /** Un billet de train contient des octets, pas du texte. En lisant et en écrivant en latin-1, chacun revient tel quel. */
     const val OCTETS = "ISO-8859-1"
-    private val LIRE = mapOf(DecodeHintType.POSSIBLE_FORMATS to FORMES, DecodeHintType.TRY_HARDER to true, DecodeHintType.CHARACTER_SET to OCTETS)
+    private val LIRE = mapOf<DecodeHintType, Any>(DecodeHintType.POSSIBLE_FORMATS to FORMES, DecodeHintType.TRY_HARDER to true, DecodeHintType.CHARACTER_SET to OCTETS)
+
+    private val CENTRES = LIRE + (DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.AZTEC, BarcodeFormat.DATA_MATRIX))
 
     /** Le code, un point par carré, sans marge. */
     fun dessiner(code: String, f: BarcodeFormat): BitMatrix =
         MultiFormatWriter().encode(code, f, 1, 1, buildMap { put(EncodeHintType.MARGIN, 0); if (code.any { it > 'ÿ' }) put(EncodeHintType.CHARACTER_SET, "UTF-8") })
 
-    /** Cherche un code dans une image, claire ou en négatif. */
-    fun lire(points: IntArray, l: Int, h: Int): com.google.zxing.Result? {
+    /**
+     * Cherche un code dans une image, claire ou en négatif. [partout] : les codes des billets de train ne se cherchent qu'autour
+     * du centre de l'image, alors qu'ils sont souvent dans un coin de la page ; on la parcourt par morceaux.
+     */
+    fun lire(points: IntArray, l: Int, h: Int, partout: Boolean = false): com.google.zxing.Result? {
         val image = RGBLuminanceSource(l, h, points)
-        for (x in listOf(image, image.invert())) for (b in listOf(HybridBinarizer(x), GlobalHistogramBinarizer(x)))
-            runCatching { MultiFormatReader().decode(BinaryBitmap(b), LIRE) }.onSuccess { return it }
+        fun essayer(x: LuminanceSource, indices: Map<DecodeHintType, Any>) = listOf(HybridBinarizer(x), GlobalHistogramBinarizer(x)).firstNotNullOfOrNull { runCatching { MultiFormatReader().decode(BinaryBitmap(it), indices) }.getOrNull() }
+        if (!partout) return essayer(image, LIRE) ?: essayer(image.invert(), LIRE)
+        for (t in listOf(maxOf(l, h) / 2, maxOf(l, h) / 4)) for (y in 0 until h step t / 2) for (x in 0 until l step t / 2)
+            essayer(image.crop(x, y, minOf(t, l - x), minOf(t, h - y)), CENTRES)?.let { return it }
         return null
     }
 
