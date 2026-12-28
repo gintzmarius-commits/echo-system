@@ -16,4 +16,4 @@ Les notifications deviennent du verre, tout s'ouvre dans l'appli, et chaque disc
 - Ouvrir une discussion se fait en un seul mouvement, et elle est déjà lue quand ton doigt se lève.
 - Les applis demandent la vitesse la plus haute de ton écran, 120 images par seconde s'il le permet. En bas d'Echo-system, une ligne te dit combien il en affiche.
 - Les applis Android prennent la police de ton téléphone. Celle du PC est un peu plus grasse.
-- Les logos sont refaits : blancs, avec un symbole violet en relief.
+- Les logos sont refaits : blancs, avec un symbole violet tout en dégradés.
