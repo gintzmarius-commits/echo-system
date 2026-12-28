@@ -128,13 +128,26 @@ object Medias {
         }
     }
 
+    /** Le code-barres d'une image, ou celui qu'on trouve en premier dans un PDF. Null s'il n'y en a pas. */
+    fun code(ctx: Context, id: String): com.google.zxing.Result? {
+        val b = if (type(ctx, id) == "application/pdf") null else octets(ctx, id)
+        try { for (n in 0 until if (b == null) minOf(feuilles(ctx, id).size, 10) else 1) for (cote in intArrayOf(1600, 800, 3000)) {
+            val i = if (b == null) feuille(ctx, "$id#$n", cote) else decoder(b, cote, true)
+            val points = IntArray(i.width * i.height).also { i.getPixels(it, 0, i.width, 0, 0, i.width, i.height) }
+            for (k in points.indices) if (points[k] ushr 24 < 128) points[k] = -1 // transparent : comme posé sur du papier
+            Codes.lire(points, i.width, i.height)?.let { return it }
+        } } finally { copie(ctx, id).delete() } // un billet n'a pas à traîner dans le cache
+        return null
+    }
+
     /** Largeur et hauteur de chaque page. */
     @Synchronized
     fun feuilles(ctx: Context, id: String): List<Pair<Int, Int>> = pdf(ctx, id) { d -> List(d.pageCount) { i -> d.openPage(i).use { it.width to it.height } } }
 
+    private fun copie(ctx: Context, id: String) = File(File(ctx.cacheDir, "pdf").apply { mkdirs() }, Integer.toHexString(id.hashCode()))
     /** PdfRenderer veut un vrai fichier, qu'il puisse lire dans tous les sens : on en garde une copie. */
     private fun <T> pdf(ctx: Context, id: String, f: (PdfRenderer) -> T): T {
-        val copie = File(File(ctx.cacheDir, "pdf").apply { mkdirs() }, Integer.toHexString(id.hashCode()))
+        val copie = copie(ctx, id)
         if (!copie.exists()) File(copie.path + ".tmp").let { it.writeBytes(octets(ctx, id)); it.renameTo(copie) }
         return ParcelFileDescriptor.open(copie, ParcelFileDescriptor.MODE_READ_ONLY).use { d -> PdfRenderer(d).use(f) }
     }

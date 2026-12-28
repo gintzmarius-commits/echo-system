@@ -23,6 +23,7 @@ import androidx.core.content.IntentCompat
 import fr.echosystem.ui.AccueilContacts
 import fr.echosystem.ui.AccueilEcho
 import fr.echosystem.ui.AccueilMessages
+import fr.echosystem.ui.AccueilPay
 import fr.echosystem.ui.AccueilTelephone
 import fr.echosystem.ui.Activite
 import fr.echosystem.ui.EcranAppel
@@ -64,6 +65,10 @@ class MessagesActivity : Activite() {
 class ContactsActivity : Activite() {
     @Composable override fun Accueil() = AccueilContacts()
     override fun pret() = app.repertoire.liste.value != null || !permis(*CONTACTS)
+}
+
+class PayActivity : Activite() {
+    @Composable override fun Accueil() = AccueilPay()
 }
 
 class TelephoneActivity : Activite() {

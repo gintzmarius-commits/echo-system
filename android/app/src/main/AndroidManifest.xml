@@ -24,6 +24,8 @@
 
     <queries>
         <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
+        <!-- Google Wallet, qu'ouvre le bouton « Payer » d'Echo-pay -->
+        <package android:name="com.google.android.apps.walletnfcrel" />
     </queries>
 
     <!-- cleartext : la liaison sur le Wi-Fi est chiffrée par Lien.kt, pas par TLS -->
@@ -98,6 +100,15 @@
 
         <activity android:name=".ContactsActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
             android:icon="@mipmap/ic_contacts" android:label="Contacts" android:taskAffinity="fr.echosystem.contacts"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|density|uiMode|fontScale">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity android:name=".PayActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+            android:icon="@mipmap/ic_pay" android:label="Echo-pay" android:taskAffinity="fr.echosystem.pay"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|density|uiMode|fontScale">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

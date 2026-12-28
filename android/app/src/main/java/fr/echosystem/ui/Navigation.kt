@@ -32,6 +32,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.core.view.WindowCompat
+import com.google.zxing.BarcodeFormat
 import fr.echosystem.Annonce
 import fr.echosystem.Echo
 import fr.echosystem.Fil
@@ -39,7 +40,7 @@ import fr.echosystem.Journal
 import fr.echosystem.Piece
 import fr.echosystem.permis
 
-/** Les pages que Messages, Téléphone et Contacts ont en commun. Accueil est propre à chaque appli. */
+/** Les pages de Messages, Téléphone, Contacts et Echo-pay. Accueil est propre à chaque appli. */
 sealed interface Route {
     data object Accueil : Route
     data class Conversation(val fil: Fil, val texte: String = "", val ids: List<String> = emptyList()) : Route
@@ -50,6 +51,9 @@ sealed interface Route {
     data class Edition(val id: Long, val num: String = "") : Route
     /** Un PDF ou un texte reçu. */
     data class Document(val piece: Piece) : Route
+    data class Carte(val id: Long) : Route
+    /** Une carte neuve a son code, sauf si on le tape. */
+    data class EditionCarte(val id: Long, val code: String = "", val forme: BarcodeFormat = BarcodeFormat.CODE_128) : Route
 }
 
 val LocalActivite = staticCompositionLocalOf<Activite> { error("hors d'une activité") }
@@ -105,6 +109,8 @@ abstract class Activite : ComponentActivity() {
                                     is Route.Contact -> PageContact(r.id, r.num)
                                     is Route.Edition -> PageEdition(r.id, r.num)
                                     is Route.Document -> PageDocument(r.piece)
+                                    is Route.Carte -> PageCarte(r.id)
+                                    is Route.EditionCarte -> PageEditionCarte(r.id, r.code, r.forme)
                                 }
                             }
                         }

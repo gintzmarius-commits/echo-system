@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 from android import adb, capture, ecrire, ouvrir, toucher, voir
 from operateur import PORT, ouvrir_operateur, recus
 from pc import URL, api, attendre, jeton
-from vues_android import appels, mesurer, parcourir, preparer
+from vues_android import appels, mesurer, parcourir, pay, preparer
 
 SORTIE = pathlib.Path("captures")
 SORTIE.mkdir(exist_ok=True)
@@ -110,6 +110,7 @@ try:
     attendre("la liaison revient toute seule", lambda: api("etat")["connecte"], 90)
 
     parcourir(SORTIE)
+    pay(SORTIE)
     appels(SORTIE)
     mesurer()
 
@@ -128,6 +129,8 @@ try:
     attendre("raccroché depuis le PC", lambda: not en_cours())
     attendre("l'appel est dans le journal du PC", lambda: api("tel/journal", {})[0]["nom"] == "Maman")
     adb("shell", "cmd", "role", "remove-role-holder", "android.app.role.DIALER", "fr.echosystem")
+    time.sleep(5)  # Android arrête l'appli qui perd ce rôle
+    attendre("la liaison revient d'elle-même", lambda: api("etat")["connecte"], 90)
 
     # Une photo part en MMS, vers un faux opérateur. Android relit et range le message envoyé : son format est bon.
     galerie = re.findall(r"_id=(\d+)", base("content://media/external/images/media", "--projection", "_id"))[-1]  # la photo que parcourir() a enregistrée
