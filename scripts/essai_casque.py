@@ -67,7 +67,11 @@ done""")
     ouvrir("EssaiActivity", "--es", "code", api("associer", {})["code"], "--es", "bt", "10.0.2.2:47810")
     attendre("relié en Bluetooth", lambda: api("etat")["voie"] == "bt")
 
+    adb("shell", "am", "start", "-W", "-a", "android.settings.BLUETOOTH_SETTINGS")  # sinon la demande d'appairage n'est qu'une notification
     ouvrir("EssaiActivity", "--es", "casque", adresse)
+    time.sleep(3)
+    print([e[0] for e in elements()])
+    capture(SORTIE, "0-appairage")
 
     def ou(voulu):
         for e in elements():  # Android demande son accord pour l'appairage
