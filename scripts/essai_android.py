@@ -1,10 +1,10 @@
 """Essai complet : un vrai Android (émulateur) relié au noyau du PC, avec la version qui sera publiée."""
-import base64, io, os, pathlib, subprocess, sys, time
+import base64, io, os, pathlib, re, subprocess, sys, time
 
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-from android import adb, capture, ouvrir, toucher, voir
+from android import adb, capture, ecrire, ouvrir, toucher, voir
 from operateur import PORT, ouvrir_operateur, recus
 from pc import URL, api, attendre, jeton
 from vues_android import appels, mesurer, parcourir, preparer
@@ -86,29 +86,6 @@ try:
     attendre("le nouveau contact est dans la liste", lambda: any(p["nom"] == "Neuf Contact" for p in api("tel/contacts", {})))
     assert "nom ou un numéro" in api("tel/enregistrer", {"id": 0, "prenom": ""})["erreur"]
 
-    # Une photo part en MMS, vers un faux opérateur. Android relit et range le message envoyé : son format est bon.
-    ouvrir_operateur()
-    adb("root")
-    adb("wait-for-device")
-    time.sleep(3)
-    adb("shell", "cmd phone cc set-value enabledMMS true")  # coupé par l'opérateur simulé
-    reseau = adb("shell", "getprop gsm.sim.operator.numeric").decode().strip().split(",")[0]
-    adb("shell", f"content update --uri content://telephony/carriers --bind mmsc:s:http://10.0.2.2:{PORT}/ --where \"numeric='{reseau}'\"")
-    print("réseau simulé :", adb("shell", f"content query --uri content://telephony/carriers --projection name:type:mmsc:mmsproxy --where \"numeric='{reseau}'\"").decode().strip())
-    time.sleep(8)
-    b = io.BytesIO()
-    Image.effect_noise((1600, 1200), 80).convert("RGB").save(b, "PNG")
-    e = api("tel/envoyer", {"a": ["0639981204"], "texte": "Avec l'été ☀️", "fil": f["id"], "pieces": [{"nom": "vue du phare.png", "type": "image/png", "b": base64.b64encode(b.getvalue()).decode()}]})
-    print("MMS :", e, f"({len(b.getvalue()) // 1024} Ko au départ, {[len(x) // 1024 for x in recus]} Ko chez l'opérateur)")
-    print(adb("logcat", "-b", "all", "-d", "-s", "MmsService:*").decode()[-3000:])
-    assert e is True and len(recus) == 1, e
-    m = attendre("la photo envoyée est dans la conversation", lambda: next((m for m in messages(f) if m["texte"] == "Avec l'été ☀️"), None))
-    assert m["sens"] == "envoye" and m["pieces"][0]["type"] == "image/jpeg" and m["pieces"][0]["l"] > 300, m
-    assert len(base64.b64decode(api("tel/image", {"id": m["pieces"][0]["id"]})["b"])) < 300 * 1024
-    assert "0639981204" in base(f"content://mms/{m['cle'][1:]}/addr", "--projection", "address:type")
-    adb("unroot")
-    adb("wait-for-device")
-
     assert any(x["fil"] == f["id"] for x in api("tel/chercher", {"q": "va demain"}))
     print("ok : recherche dans les messages")
 
@@ -132,6 +109,38 @@ try:
     parcourir(SORTIE)
     appels(SORTIE)
     mesurer()
+
+    # Une photo part en MMS, vers un faux opérateur. Android relit et range le message envoyé : son format est bon.
+    galerie = re.findall(r"_id=(\d+)", base("content://media/external/images/media", "--projection", "_id"))[-1]  # la photo que parcourir() a enregistrée
+    ouvrir_operateur()
+    adb("root")
+    adb("wait-for-device")
+    time.sleep(3)
+    adb("shell", "cmd phone cc set-value enabledMMS true")  # coupé par l'opérateur simulé
+    adb("shell", f"sqlite3 /data/user_de/0/com.android.providers.telephony/databases/telephony.db \"update or replace carriers set mmsc='http://10.0.2.2:{PORT}/' where mmsc!=''\"")
+    time.sleep(8)
+    b = io.BytesIO()
+    Image.effect_noise((1600, 1200), 80).convert("RGB").save(b, "PNG")
+    e = api("tel/envoyer", {"a": ["0639981204"], "texte": "Avec l'été ☀️", "fil": f["id"], "pieces": [{"nom": "vue du phare.png", "type": "image/png", "b": base64.b64encode(b.getvalue()).decode()}]})
+    print("MMS :", e, f"({len(b.getvalue()) // 1024} Ko au départ, {[len(x) // 1024 for x in recus]} Ko chez l'opérateur)")
+    assert e is True and len(recus) == 1, e
+    m = attendre("la photo envoyée est dans la conversation", lambda: next((m for m in messages(f) if m["texte"] == "Avec l'été ☀️"), None))
+    assert m["sens"] == "envoye" and m["pieces"][0]["type"] == "image/jpeg" and m["pieces"][0]["l"] > 300, m
+    assert len(base64.b64decode(api("tel/image", {"id": m["pieces"][0]["id"]})["b"])) > 50_000 and len(recus[0]) < 1 << 20, len(recus[0])
+    assert "0639981204" in base(f"content://mms/{m['cle'][1:]}/addr", "--projection", "address:type")
+
+    # Pareil au doigt : une photo de la galerie, envoyée depuis le téléphone.
+    ouvrir("MessagesActivity", "-a", "android.intent.action.SEND", "-t", "image/jpeg", "--eu", "android.intent.extra.STREAM", f"content://media/external/images/media/{galerie}")
+    voir("À")
+    ecrire("lu")
+    toucher("Lucas Bernard")
+    voir("Pièce jointe")
+    capture(SORTIE, "41-piece-jointe")
+    toucher("Envoyer")
+    attendre("la photo envoyée du téléphone est chez l'opérateur", lambda: len(recus) == 2)
+    capture(SORTIE, "42-photo-envoyee")
+    m = messages(next(x for x in api("tel/fils", {}) if x["nom"] == "Lucas Bernard"))[0]
+    assert m["sens"] == "envoye" and m["pieces"][0]["type"] == "image/jpeg", m
     print("TOUT EST BON")
 finally:
     capture(SORTIE, "99-fin")

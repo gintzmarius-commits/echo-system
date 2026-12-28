@@ -63,7 +63,7 @@ def parcourir(d):
         toucher(t)
     c("12-clavier")
     ouvrir("EchoActivity")
-    voir("Scanner le code")
+    voir("Echo-system")
     c("13-echo-system")
 
     adb("shell", "cmd", "uimode", "night", "yes")

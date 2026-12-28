@@ -115,9 +115,9 @@ private fun options() = ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CO
 private fun etapes(a: EchoActivity): List<Etape> = buildList {
     val sms = a.permis(*Activite.SMS)
     if (!sms) add(Etape(Icones.Bulle, "Lire et envoyer tes SMS", "Pour Messages et pour ton PC.") { a.avec(*Activite.SMS, *Activite.CONTACTS, *Activite.NOTIFICATIONS) {} })
-    if (!sms && Build.VERSION.SDK_INT >= 33) add(Etape(Icones.Bouclier, "Débloquer les autorisations", "Si Android refuse : dans cette fiche, les trois points en haut, puis « Autoriser les paramètres restreints ».") { a.ouvrirFiche() })
-    if (!NotificationManagerCompat.getEnabledListenerPackages(a).contains(a.packageName))
-        add(Etape(Icones.Cloche, "Recevoir aussi les RCS", "Dans la liste, active « Echo-system : messages RCS ». Google ne les donne que par les notifications.") { a.lancer(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) })
+    val rcs = a.packageName in NotificationManagerCompat.getEnabledListenerPackages(a)
+    if (!rcs) add(Etape(Icones.Cloche, "Recevoir aussi les RCS", "Dans la liste, active « Echo-system : messages RCS ». Google ne les donne que par les notifications.") { a.lancer(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) })
+    if ((!sms || !rcs) && Build.VERSION.SDK_INT >= 33) add(Etape(Icones.Bouclier, "Débloquer les autorisations", "Si Android refuse : dans cette fiche, les trois points en haut, puis « Autoriser les paramètres restreints ».") { a.ouvrirFiche() })
     if (!a.permis(*Activite.CONTACTS)) add(Etape(Icones.Gens, "Voir et modifier tes contacts", "Pour les noms, les photos et l'appli Contacts.") { a.avec(*Activite.CONTACTS) {} })
     if (!a.permis(*Activite.APPELS)) add(Etape(Icones.Appeler, "Passer des appels", "Pour Téléphone, et pour appeler depuis ton PC.") { a.avec(*Activite.APPELS) {} })
     else if (!Appels.parDefaut(a)) add(Etape(Icones.Appeler, "Répondre avec Téléphone", "Facultatif : sinon, l'écran d'appel reste celui de Google.") { a.startActivity(Intent(a, TelephoneActivity::class.java)) })
