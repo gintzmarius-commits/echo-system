@@ -1,0 +1,14 @@
+ok : le casque simulé est allumé
+2026/12/28 21:46:47 mains libres : libre 0 - 
+ok : le noyau répond
+2026/12/28 21:46:59 téléphone connecté : Bluetooth
+2026/12/28 21:46:59 mains libres : libre 0 - 
+2026/12/28 21:46:59 téléphone connecté : Wi-Fi
+2026/12/28 21:46:59 mains libres : libre 0 - 
+ok : relié en Bluetooth
+capture 9-fin
+ADRESSE 02:00:00:00:00:00
+CONNECTÉ
+COUPÉ
+ 
+ÉCHEC : le casque appairé est sur le téléphone (dernier état : False)

@@ -1,0 +1,25 @@
+--------- beginning of main
+12-28 21:46:39.920  1033  1179 D BluetoothBondStateMachine: make
+12-28 21:46:39.941  1033  1263 I BluetoothBondStateMachine: StableState(): Entering Off State
+12-28 21:46:40.004  1033  1033 I A2dpService: create()
+12-28 21:46:40.005  1033  1033 I A2dpService: start()
+12-28 21:46:40.005  1033  1033 I A2dpService: Max connected audio devices set to 5
+12-28 21:46:40.050  1033  1033 D A2dpService: A2DP offload flag set to false
+12-28 21:46:40.050  1033  1033 D A2dpService: setA2dpService(): set to: com.android.bluetooth.a2dp.A2dpService@fd56bb3
+12-28 21:46:40.281  1033  1033 I BluetoothPhonePolicy: autoConnect: Initiate auto connection on BT on...
+12-28 21:46:40.281  1033  1033 E BluetoothPhonePolicy: autoConnect: most recently active a2dp device is null
+12-28 21:46:44.101  1033  1033 D A2dpService: Unlocked userId 0
+12-28 21:47:00.084  3194  3194 I Echo    : appairage : true
+12-28 21:47:00.402  1033  1263 I BluetoothBondStateMachine: Bond address is:XX:XX:XX:XX:00:00
+12-28 21:47:00.564  1033  1250 I BluetoothBondStateMachine: bondStateChangeCallback: Status: 0 Address: XX:XX:XX:XX:00:00 newState: 1 hciReason: 0
+12-28 21:47:00.720  1033  1263 I BluetoothBondStateMachine: Entering PendingCommandState State
+12-28 21:47:01.635  1033  1263 I BluetoothBondStateMachine: Bond State Change Intent:XX:XX:XX:XX:00:00 BOND_NONE => BOND_BONDING
+12-28 21:47:02.947  1033  1250 I BluetoothBondStateMachine: sspRequestCallback: [2, 0, 0, 0, 0, 0] name: [71, 97, 108, 97, 120, 121, 32, 66, 117, 100, 115, 51, 32, 80, 114, 111, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] cod: 7936 pairingVariant 2 passkey: 27
+12-28 21:47:03.136  1058  1058 D BluetoothPairingRequest: Receive ACTION_PAIRING_REQUEST pairingVariant=3 canBondWithoutDialog=false isOngoingPairByCsip=false isLateBonding=false
+12-28 21:47:03.970  1033  1033 D A2dpService: Bond state changed for device: XX:XX:XX:XX:00:00 state: 11
+12-28 21:47:03.982  1033  1033 I BluetoothPhonePolicy: processDeviceConnected, device=XX:XX:XX:XX:00:00
+12-28 21:47:37.532  1033  1250 I BluetoothBondStateMachine: bondStateChangeCallback: Status: 9 Address: XX:XX:XX:XX:00:00 newState: 0 hciReason: 5
+12-28 21:47:37.563  1033  1033 D A2dpService: Bond state changed for device: XX:XX:XX:XX:00:00 state: 10
+12-28 21:47:37.583  1033  1263 I BluetoothBondStateMachine: Bond State Change Intent:XX:XX:XX:XX:00:00 BOND_BONDING => BOND_NONE
+12-28 21:47:37.584  1033  1263 D A2dpService: Saved connectionPolicy XX:XX:XX:XX:00:00 = -1
+12-28 21:47:37.584  1033  1263 I BluetoothBondStateMachine: StableState(): Entering Off State
