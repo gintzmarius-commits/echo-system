@@ -245,7 +245,10 @@ def pay(d):
     for _ in range(16):
         adb("shell", "input", "keyevent", "67")
     ecrire("CINE-00731")
-    adb("shell", "input", "keyevent", "111")  # ferme le clavier
+    adb("shell", "input", "keyevent", "111")  # ferme le clavier, sauf sur certaines versions
+    time.sleep(1)
+    if not any(e[0] == "Couleur 3" for e in elements()):
+        retour()
     toucher("Couleur 3")
     c("67-nouvelle")
     toucher("Enregistrer")
@@ -263,7 +266,7 @@ def pay(d):
         voir(titre)
         c(f"69-payer-{etat.lower()}")
     toucher("Changer le nom et la couleur")
-    toucher("Couleur 8")
+    toucher("Couleur 2")
     c("72-payer-couleur")
     retour()
     toucher("Ajouter ou changer de carte")
