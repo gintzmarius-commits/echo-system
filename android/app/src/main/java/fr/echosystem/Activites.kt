@@ -42,9 +42,10 @@ class MessagesActivity : Activite() {
         recevoir(i)
     }
 
-    /** Écrire à ce numéro, ou envoyer ce qu'une autre appli partage. */
+    /** Écrire à ce numéro, ouvrir une conversation, ou envoyer ce qu'une autre appli partage. */
     private fun recevoir(i: Intent) {
         when (i.action) {
+            Echo.CONVERSATION -> app.boite.fils.value?.firstOrNull { it.id == i.getLongExtra("fil", 0) }?.let { f -> if ((pile.page as? Route.Conversation)?.fil?.id != f.id) pile.depuisLeDebut(Route.Conversation(f)) }
             Intent.ACTION_SENDTO -> {
                 val num = i.data?.schemeSpecificPart?.substringBefore('?') ?: ""
                 val texte = i.getStringExtra("sms_body") ?: ""
@@ -99,12 +100,6 @@ class TelephoneActivity : Activite() {
         val i = if (Build.VERSION.SDK_INT >= 29) getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_DIALER)
         else Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER).putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, packageName)
         role.launch(i)
-    }
-
-    /** Xiaomi bloque l'écran d'appel par-dessus l'écran verrouillé tant qu'on ne l'a pas autorisé là. */
-    fun reglagesXiaomi() {
-        val i = Intent("miui.intent.action.APP_PERM_EDITOR").setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity").putExtra("extra_pkgname", packageName)
-        runCatching { startActivity(i) }.onFailure { ouvrirFiche() }
     }
 
     companion object {

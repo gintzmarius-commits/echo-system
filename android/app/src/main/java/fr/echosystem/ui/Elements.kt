@@ -40,6 +40,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -63,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -103,6 +107,7 @@ import kotlin.math.tanh
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -110,13 +115,18 @@ import kotlinx.coroutines.withContext
 // Tout bouge avec des ressorts, rien n'apparaît en fondu. Mêmes réglages que sur le PC (mouvement.js).
 /** Ce qui traverse l'écran : dépasse de 4 %, puis se pose. */
 val DOUX = spring<Float>(.715f, 330f, .0005f)
+/** Une page qui s'ouvre ou se ferme : tout glisse d'un bloc et s'arrête sans rebond. */
+val NET = spring<Float>(1f, 300f, .0005f)
 /** Ce qui surgit. */
 val REBOND = spring<Float>(.575f, 400f, .001f)
 /** Sous le doigt. */
 val VIF = spring<Float>(.5f, 900f, .001f)
 /** Une goutte qu'on vient de lâcher : elle tremble avant de s'arrêter. */
 val GELEE = spring<Float>(.36f, 460f, .002f)
-private val GELEE_2D = spring(.36f, 460f, Offset(.4f, .4f))
+internal val GELEE_2D = spring(.36f, 460f, Offset(.4f, .4f))
+
+/** Une attente entre deux mouvements. Elle suit la vitesse d'animation réglée dans Android. */
+suspend fun attendre(ms: Long) = delay((ms * (currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f)).toLong())
 
 private val lecteurs = Dispatchers.IO.limitedParallelism(4)
 
@@ -265,10 +275,9 @@ fun Champ(
     decorationBox = { champ -> Box(contentAlignment = Alignment.CenterStart) { if (valeur.isEmpty()) Texte(indice, style = style, couleur = couleurs.doux, lignes = 1); champ() } },
 )
 
-/** Rend le haut de l'écran lisible quand la liste passe sous l'heure, la batterie et les boutons : le fond revient par-dessus, de plus en plus fort. */
+/** Rend le haut de l'écran lisible quand la liste passe sous l'heure, la batterie et les boutons : le [fond] revient par-dessus, de plus en plus fort. */
 @Composable
-fun BoxScope.Voile(hauteur: Dp = 18.dp) {
-    val fond = LocalFond.current
+fun BoxScope.Voile(hauteur: Dp = 18.dp, fond: Decor? = LocalFond.current) {
     val c = couleurs.fond
     val heure = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     var ici: LayoutCoordinates? by remember { mutableStateOf(null, neverEqualPolicy()) }
@@ -289,6 +298,11 @@ fun BoxScope.Voile(hauteur: Dp = 18.dp) {
             },
     )
 }
+
+/** Une liste qui prépare d'avance ce qui va apparaître et garde un moment ce qui vient de sortir : presque rien à fabriquer pendant qu'elle défile. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun rememberListe(): LazyListState = rememberLazyListState(LazyLayoutCacheWindow(700.dp, 350.dp))
 
 /** L'espace à laisser autour d'une liste : les barres du téléphone, le clavier s'il est ouvert, et ce qui flotte. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -317,7 +331,7 @@ fun Ecran(dessus: @Composable BoxScope.(Decor) -> Unit, ambiance: Color? = null,
 @Composable
 fun Modifier.arrivee(x: Dp = 0.dp, y: Dp = 0.dp, echelle: Float = 1f, retard: Long = 0): Modifier {
     val a = remember { Animatable(1f) }
-    LaunchedEffect(Unit) { delay(retard); a.animateTo(0f, REBOND) }
+    LaunchedEffect(Unit) { attendre(retard); a.animateTo(0f, REBOND) }
     return graphicsLayer {
         translationX = x.toPx() * a.value
         translationY = y.toPx() * a.value
@@ -374,7 +388,7 @@ fun Choix(icone: ImageVector, texte: String, detail: String = "", couleur: Color
 fun BoxScope.Invitation(icone: ImageVector, titre: String, texte: String, bouton: String? = null, clic: () -> Unit = {}) =
     Column(Modifier.align(Alignment.Center).padding(horizontal = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         val g = rememberGoutte()
-        Box(Modifier.arrivee(echelle = .4f).elastique(g).size(96.dp).verre(LocalFond.current, flou = 0.dp, goutte = g), Alignment.Center) { Icone(icone, null, couleur = couleurs.lien, taille = 38.dp) }
+        Box(Modifier.arrivee(y = (-420).dp).elastique(g).size(96.dp).verre(LocalFond.current, flou = 0.dp, goutte = g), Alignment.Center) { Icone(icone, null, couleur = couleurs.lien, taille = 38.dp) }
         Texte(titre, Modifier.padding(top = 20.dp), Style.page, align = TextAlign.Center)
         Texte(texte, Modifier.padding(top = 8.dp), couleur = couleurs.doux, align = TextAlign.Center)
         if (bouton != null) BoutonPlein(bouton, Modifier.padding(top = 22.dp), clic = clic)
@@ -448,7 +462,7 @@ fun Modifier.envolable(vol: Any): Modifier {
 private val COURBES = arrayOf(Triple(-.1f, -.066f, .8f), Triple(1.046f, .61f, .73f), Triple(.146f, 1.07f, .8f))
 
 /** Trois grandes courbes, pâles mais nettes : le fond reste calme, et le verre a des lignes à courber. */
-private fun DrawScope.courbes(teinte: Color, c: Couleurs, k: Float) {
+internal fun DrawScope.courbes(teinte: Color, c: Couleurs, k: Float) {
     if (k <= 0f) return
     val tsl = FloatArray(3).also { android.graphics.Color.colorToHSV(teinte.toArgb(), it) }
     val l = maxOf(size.width, size.height * .45f)
@@ -488,8 +502,8 @@ fun <T : Any> Pages(pile: Pile<T>, contenu: @Composable (T) -> Unit) {
                     e.sous = pile.entrees.getOrNull(i - 1)
                     val cachee by remember(dessus) { derivedStateOf { dessus != null && !dessus.part && dessus.place == 0f } }
                     LaunchedEffect(e.part) {
-                        if (e.part) { e.x.animateTo(1f, DOUX); pile.entrees.remove(e) }
-                        else { e.x.animateTo(0f, DOUX); if (!e.remplacee) pile.entrees.removeAll { it.remplacee } }
+                        if (e.part) { e.x.animateTo(1f, NET); pile.entrees.remove(e) }
+                        else { e.x.animateTo(0f, NET); if (!e.remplacee) pile.entrees.removeAll { it.remplacee } }
                     }
                     Box(
                         Modifier.fillMaxSize()

@@ -35,12 +35,15 @@ class Notes(ctx: Context) : SQLiteOpenHelper(ctx, "notes.db", null, 2) {
     fun existe(c: Conversation, date: Long, moi: Boolean): Boolean =
         readableDatabase.rawQuery("SELECT 1 FROM notes WHERE cle = ? AND date = ? AND moi = ?", arrayOf(c.cle, "$date", if (moi) "1" else "0")).use { it.moveToFirst() }
 
+    /** Le type de la pièce rangée avec cette note. */
+    fun type(id: Long): String? = readableDatabase.rawQuery("SELECT piece FROM notes WHERE id = ?", arrayOf("$id")).use { if (it.moveToFirst()) it.getString(0) else null }
+
     fun lu(cle: String) = writableDatabase.execSQL("UPDATE notes SET lu = 1 WHERE cle = ?", arrayOf(cle))
 
     // Avec MAX(date), SQLite prend les autres colonnes sur la ligne la plus récente.
     fun conversations(): List<Conversation> =
-        readableDatabase.rawQuery("SELECT cle, app, nom, num, groupe, MAX(date), texte, lu FROM notes GROUP BY cle", null).use { c ->
-            generateSequence { if (c.moveToNext()) Conversation(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getInt(4) == 1, c.getLong(5), c.getString(6), c.getInt(7) == 0) else null }.toList()
+        readableDatabase.rawQuery("SELECT cle, app, nom, num, groupe, MAX(date), texte, lu, piece FROM notes GROUP BY cle", null).use { c ->
+            generateSequence { if (c.moveToNext()) Conversation(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getInt(4) == 1, c.getLong(5), c.getString(6).ifEmpty { Piece("", c.getString(8) ?: "image/").nature }, c.getInt(7) == 0) else null }.toList()
         }
 
     fun messages(conv: Conversation, avant: Long, max: Int): List<Note> =

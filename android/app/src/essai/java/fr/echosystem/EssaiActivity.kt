@@ -16,6 +16,8 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import android.media.MediaCodec
+import android.media.MediaFormat
 import android.net.Uri
 import android.os.Bundle
 import android.provider.CallLog.Calls
@@ -29,8 +31,12 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
+import fr.echosystem.ui.Fluidite
 import java.io.ByteArrayOutputStream
+import java.nio.ByteOrder
 import kotlin.concurrent.thread
+import kotlin.math.abs
+import kotlin.math.sin
 
 /** Relie sans caméra (code), publie une notification de RCS (rcs, num), ou remplit un téléphone vide (semer). */
 class EssaiActivity : Activity() {
@@ -38,12 +44,13 @@ class EssaiActivity : Activity() {
         super.onCreate(b)
         val e = application as Echo
         intent.getStringExtra("code")?.let { e.relier(Association.depuisQR(it)!!) }
+        intent.getIntExtra("niveau", -1).let { if (it >= 0) Fluidite.niveau = it }
         intent.getStringExtra("rcs")?.let { rcs(it, intent.getStringExtra("num")!!) }
         // On reste à l'écran pendant le travail : Android gèle les applis passées derrière.
-        if (intent.hasExtra("semer")) thread {
+        if (b == null && intent.hasExtra("semer")) thread { // une seule fois, même si Android recrée la page
             runCatching { semer(e) }.onSuccess { Log.i("Echo", "semis fini") }.onFailure { Log.e("Echo", "semis raté", it) }
             runOnUiThread(::finish)
-        } else finish()
+        } else if (b == null) finish()
     }
 
     private fun rcs(texte: String, num: String) {
@@ -122,12 +129,45 @@ class EssaiActivity : Activity() {
         sms("Chronopost", "Votre colis arrive demain entre 9 h et 12 h.", true, 5900)
         sms("0639981208", "Ok ça marche", false, 9000)
         sms("0639981210", "Bien arrivée !", true, 20000)
-        mms("0639981201", "Regarde la vue", image(1200, 900, 0xFF2D7BD8.toInt(), 0xFFFFC79A.toInt()), t0 - 20 * 60_000)
+        mms("0639981201", "Regarde la vue", image(1200, 900, 0xFF2D7BD8.toInt(), 0xFFFFC79A.toInt()), "image/jpeg", "vue.jpg", t0 - 20 * 60_000)
+        // de quoi essayer le lecteur
+        fun joint(nom: String) = assets.open(nom).use { it.readBytes() }
+        mms("0639981212", "", vocal(9), "audio/amr", "vocal.amr", t0 - 55 * 60_000)
+        mms("0639981212", "", joint("programme.pdf"), "application/pdf", "programme.pdf", t0 - 53 * 60_000)
+        mms("0639981212", "La liste", joint("liste.txt"), "text/x-log", "liste.txt", t0 - 52 * 60_000)
+        mms("0639981212", "", joint("vue.mp4"), "video/mp4", "vue.mp4", t0 - 50 * 60_000)
         for ((i, a) in listOf(Triple("0639981203", Calls.MISSED_TYPE, 0), Triple("0639981203", Calls.MISSED_TYPE, 0), Triple("0639981201", Calls.OUTGOING_TYPE, 312), Triple("0467000000", Calls.INCOMING_TYPE, 45), Triple("0639981202", Calls.INCOMING_TYPE, 1260), Triple("0639981205", Calls.OUTGOING_TYPE, 0)).withIndex())
             r.insert(Calls.CONTENT_URI, ContentValues().apply { put(Calls.NUMBER, a.first); put(Calls.TYPE, a.second); put(Calls.DURATION, a.third); put(Calls.DATE, t0 - (i + 1) * 5_400_000L); put(Calls.NUMBER_PRESENTATION, Calls.PRESENTATION_ALLOWED) })
     }
 
-    private fun mms(num: String, texte: String, photo: ByteArray, date: Long) {
+    /** Un message vocal en AMR, comme ceux des vieux téléphones : le PC ne sait pas lire ce format. */
+    private fun vocal(secondes: Int): ByteArray {
+        val c = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AMR_NB)
+        c.configure(MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AMR_NB, 8000, 1).apply { setInteger(MediaFormat.KEY_BIT_RATE, 12200) }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        c.start()
+        val o = ByteArrayOutputStream().apply { write("#!AMR\n".toByteArray()) }
+        val info = MediaCodec.BufferInfo()
+        var n = 0
+        while (true) {
+            if (n < secondes * 8000) c.dequeueInputBuffer(10_000).let { i ->
+                if (i < 0) return@let
+                val b = c.getInputBuffer(i)!!.order(ByteOrder.nativeOrder())
+                val k = minOf(b.remaining() / 2, secondes * 8000 - n)
+                for (j in n until n + k) { val t = j / 8000.0; b.putShort((15000 * sin(1200 * t) * abs(sin(5.1 * t)) * (.25 + .75 * abs(sin(.9 * t)))).toInt().toShort()) }
+                c.queueInputBuffer(i, 0, 2 * k, n * 125L, if (n + k == secondes * 8000) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
+                n += k
+            }
+            val j = c.dequeueOutputBuffer(info, 10_000)
+            if (j < 0) continue
+            o.write(ByteArray(info.size).also { b -> c.getOutputBuffer(j)!!.run { position(info.offset); get(b) } })
+            c.releaseOutputBuffer(j, false)
+            if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+        }
+        c.release()
+        return o.toByteArray()
+    }
+
+    private fun mms(num: String, texte: String, piece: ByteArray, type: String, nom: String, date: Long) {
         val r = contentResolver
         val fil = Telephony.Threads.getOrCreateThreadId(this, num)
         val id = ContentUris.parseId(r.insert(Telephony.Mms.Inbox.CONTENT_URI, ContentValues().apply {
@@ -135,9 +175,9 @@ class EssaiActivity : Activity() {
         })!!)
         r.insert(Uri.parse("content://mms/$id/addr"), ContentValues().apply { put("address", num); put("type", 137); put("charset", 106) })
         val parts = Uri.parse("content://mms/$id/part")
-        val p = r.insert(parts, ContentValues().apply { put("mid", id); put("ct", "image/jpeg"); put("name", "vue.jpg"); put("cl", "vue.jpg") })!!
-        r.openOutputStream(p)!!.use { it.write(photo) }
-        r.insert(parts, ContentValues().apply { put("mid", id); put("ct", "text/plain"); put("text", texte) })
+        val p = r.insert(parts, ContentValues().apply { put("mid", id); put("ct", type); put("name", nom); put("cl", nom) })!!
+        r.openOutputStream(p)!!.use { it.write(piece) }
+        if (texte.isNotEmpty()) r.insert(parts, ContentValues().apply { put("mid", id); put("ct", "text/plain"); put("text", texte) })
     }
 }
 

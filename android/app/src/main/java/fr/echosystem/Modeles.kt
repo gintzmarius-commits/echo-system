@@ -4,9 +4,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.core.content.ContextCompat
+import java.text.Normalizer
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.Normalizer
 
 /** Quelqu'un du répertoire, en version courte pour les listes. photo : identifiant lu par Medias. */
 data class Personne(val id: Long, val cle: String, val nom: String, val photo: String?, val favori: Boolean, val nums: List<String>) {
@@ -39,15 +39,36 @@ enum class Sens { RECU, ENVOYE, ENCOURS, ECHEC }
 /** Une pièce jointe. l et h valent 0 si ce n'est pas une image. */
 data class Piece(val id: String, val type: String, val nom: String = "", val l: Int = 0, val h: Int = 0) {
     val image get() = type.startsWith("image/")
+    val video get() = type.startsWith("video/")
+    val son get() = type.startsWith("audio/") || type == "application/ogg"
+    val pdf get() = "pdf" in type
+    /** Un texte qu'on sait montrer tel quel. */
+    val texte get() = type.startsWith("text/") && "vcard" !in type && "calendar" !in type || type.endsWith("json") || type.endsWith("xml") || TEXTES.any { nom.endsWith(it, true) }
     val nature get() = when {
         image -> "Photo"
-        type.startsWith("video/") -> "Vidéo"
-        type.startsWith("audio/") -> "Message vocal"
+        video -> "Vidéo"
+        son -> "Message vocal"
         "vcard" in type -> "Contact"
-        "pdf" in type -> "Document PDF"
+        pdf -> "Document PDF"
+        texte -> "Texte"
         else -> "Fichier"
     }
     fun json(): JSONObject = JSONObject().put("id", id).put("type", type).put("nom", nom).put("l", l).put("h", h)
+
+    private companion object { val TEXTES = listOf(".txt", ".csv", ".log", ".md", ".json", ".xml", ".ini") }
+}
+
+/** Un message qui vient d'arriver, à montrer dans une goutte de verre (ui/Annonce.kt). */
+data class Annonce(val fil: Long, val nom: String, val texte: String, val photo: String?, val groupe: Boolean = false, val app: String = "")
+
+/**
+ * L'allure d'une conversation. couleur : son rang dans COULEURS (ui/Allure.kt), 0 pour celle de l'appli.
+ * fond : vide, le nom d'un des dessins proposés, ou « photo: » suivi d'un identifiant lu par Medias.
+ */
+data class Apparence(val couleur: Int = 0, val fond: String = "") {
+    val photo get() = if (fond.startsWith("photo:")) fond.substring(6) else null
+    /** Une photo impose ses couleurs : sur une photo sombre, la conversation passe en mode nuit. Null si ce n'est pas une photo. */
+    val sombre get() = photo?.endsWith(".1")
 }
 
 data class Message(

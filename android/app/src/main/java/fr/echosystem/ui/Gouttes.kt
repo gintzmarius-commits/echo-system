@@ -88,10 +88,10 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, modifier: Modifier = 
     val fond = LocalFond.current
     val c = couleurs
     val ecart = remember { Animatable(if (relie) 0f else 1f) }
-    val taille = remember { Animatable(0f) }
+    val vient = remember { Animatable(1f) } // elles entrent par les deux bords de l'écran
     val passe = remember { Animatable(1f) }
     val tire = remember { Array(2) { Animatable(Offset.Zero, Offset.VectorConverter) } }
-    LaunchedEffect(Unit) { taille.animateTo(1f, REBOND) }
+    LaunchedEffect(Unit) { vient.animateTo(0f, spring(.72f, 90f, .001f)) }
     LaunchedEffect(relie) { ecart.animateTo(if (relie) 0f else 1f, EAU) }
     LaunchedEffect(messages) { if (messages > 0 && relie) { passe.snapTo(0f); passe.animateTo(1f, spring(1f, 60f, .002f)) } }
 
@@ -100,13 +100,13 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, modifier: Modifier = 
         val d = tire[i].value
         // reliées, tirer l'une entraîne un peu l'autre
         val suit = if (relie) tire[1 - i].value * .3f else Offset.Zero
-        val loin = 72 + 32 * ecart.value
-        val r = (if (i == 0) 58f else if (connu) 70f else 58f) * taille.value.coerceAtLeast(0f)
-        return Triple(t.width / 2 + (if (i == 0) -loin - 4 else loin - 4) * dp + d.x + suit.x, t.height / 2 + d.y + suit.y, r * dp)
+        val loin = (72 + 32 * ecart.value) * dp + vient.value * t.width * .6f
+        val r = if (i == 1 && connu) 70f else 58f
+        return Triple(t.width / 2 - 4 * dp + (if (i == 0) -loin else loin) + d.x + suit.x, t.height / 2 + d.y + suit.y, r * dp)
     }
 
     val calque = rememberGraphicsLayer()
-    val shader = remember<Any?> { if (LENTILLE) RuntimeShader(FUSION) else null } // sans type : avant Android 13, le nommer ici ferait planter
+    val shader = remember<Any?> { if (LENTILLE) lentille(FUSION, 2) else null } // sans type : avant Android 13, le nommer ici ferait planter
     var ici: LayoutCoordinates? by remember { mutableStateOf(null, neverEqualPolicy()) }
     Box(
         modifier.fillMaxWidth().height(208.dp).onGloballyPositioned { ici = it }
@@ -169,5 +169,5 @@ private fun fusion(shader: Any, a: Triple<Float, Float, Float>, b: Triple<Float,
     s.setFloatUniform("message", m.first, m.second, m.third)
     s.setFloatUniform("lien", lien)
     s.eclairer(teinte, 0f, c.fond, c.nuit, Offset.Zero, 0f, dp)
-    return RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(s, "content"), flouter(.7f * dp)).asComposeRenderEffect()
+    return RenderEffect.createRuntimeShaderEffect(s, "content").asComposeRenderEffect()
 }

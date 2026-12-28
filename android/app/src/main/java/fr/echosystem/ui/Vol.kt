@@ -17,9 +17,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.math.abs
 
 /**
  * Ce qui s'envole d'une page à l'autre : la photo d'une ligne s'ouvre en en-tête de conversation, le bouton du crayon en champ « À ».
@@ -46,9 +44,8 @@ class Vol(private val e: Entree<*>?, private val pile: Pile<*>, private val ancr
                 val n = ancre(this, size)
                 transformOrigin = TransformOrigin(n.center.x / size.width, n.center.y / size.height)
                 val z = 1f + (de.width / n.width - 1f) * v
-                val s = (abs(e.x.velocity) * .012f).coerceAtMost(.11f) // elle s'allonge dans le sens du vol
-                scaleX = z * (1f - s * .6f)
-                scaleY = z * (1f + s)
+                scaleX = z
+                scaleY = z
                 translationX = (de.center.x - r.left - n.center.x - e.largeur) * v
                 translationY = (de.center.y - r.top - n.center.y) * v
             }
@@ -68,10 +65,4 @@ fun rememberVol(ancre: Density.(Size) -> Rect): Vol {
     val e = LocalEntree.current
     val pile = LocalActivite.current.pile
     return remember(e) { Vol(e, pile, ancre) }
-}
-
-/** Une pièce qui n'accompagne pas la page : elle entre et sort par le bord le plus proche, à [x] et [y] de sa place. */
-fun Modifier.duBord(e: Entree<*>?, x: Dp = 0.dp, y: Dp = 0.dp): Modifier = if (e == null) this else graphicsLayer {
-    translationX = e.place * (x.toPx() - e.largeur)
-    translationY = e.place * y.toPx()
 }

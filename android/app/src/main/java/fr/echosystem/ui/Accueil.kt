@@ -1,5 +1,6 @@
 package fr.echosystem.ui
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -39,11 +40,13 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import fr.echosystem.Appels
 import fr.echosystem.Association
+import fr.echosystem.BuildConfig
 import fr.echosystem.ContactsActivity
 import fr.echosystem.EchoActivity
 import fr.echosystem.MessagesActivity
 import fr.echosystem.TelephoneActivity
 import fr.echosystem.permis
+import kotlin.math.roundToInt
 
 private class Etape(val icone: ImageVector, val titre: String, val texte: String, val action: () -> Unit)
 
@@ -57,7 +60,9 @@ fun AccueilEcho(pc: String?, connecte: Boolean) {
     // L'utilisateur confirme toujours : un QR piégé donnerait accès à tous ses SMS.
     val scanner = rememberLauncherForActivityResult(ScanContract()) { r -> r.contents?.let { t -> propose = Association.depuisQR(t); mauvais = propose == null } }
     val sms = remember(a.autorisations) { a.permis(*Activite.SMS) }
-    val etapes = remember(a.autorisations, sms) { etapes(a) }
+    // L'écran sait faire mieux que ce que le téléphone accorde à l'appli : Xiaomi bloque parfois les applis qu'il ne connaît pas à 60.
+    val bride = Fluidite.rythme > 0 && Fluidite.rythme < Fluidite.maximum * .8f
+    val etapes = remember(a.autorisations, sms, bride) { etapes(a, bride) }
 
     Ecran({ d ->
         Voile()
@@ -98,23 +103,38 @@ fun AccueilEcho(pc: String?, connecte: Boolean) {
                     }
                 }
             }
+            if (Fluidite.rythme > 0) Texte(
+                "Version ${BuildConfig.VERSION_NAME}. ${Fluidite.rythme} images par seconde, ${(100 * Fluidite.retard).roundToInt()} % en retard. Verre ${if (Fluidite.niveau == 2) "complet" else "allégé"}.",
+                Modifier.padding(horizontal = 28.dp, vertical = 20.dp), Style.mini, couleurs.doux, align = TextAlign.Center,
+            )
         }
     }
 }
 
 private fun options() = ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Vise le code affiché par Echo-system sur le PC").setBeepEnabled(false).setOrientationLocked(true)
 
-private fun etapes(a: EchoActivity): List<Etape> = buildList {
+private fun etapes(a: EchoActivity, bride: Boolean): List<Etape> = buildList {
     val sms = a.permis(*Activite.SMS)
     if (!sms) add(Etape(Icones.Bulle, "Lire et envoyer tes SMS", "Pour Messages et pour ton PC.") { a.avec(*Activite.SMS, *Activite.CONTACTS, *Activite.NOTIFICATIONS) {} })
     val rcs = a.packageName in NotificationManagerCompat.getEnabledListenerPackages(a)
     if (!rcs) add(Etape(Icones.Cloche, "Recevoir aussi les RCS", "Dans la liste, active « Echo-system : messages RCS ». Google ne les donne que par les notifications.") { a.lancer(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) })
-    if ((!sms || !rcs) && Build.VERSION.SDK_INT >= 33) add(Etape(Icones.Bouclier, "Débloquer les autorisations", "Si Android refuse : dans cette fiche, les trois points en haut, puis « Autoriser les paramètres restreints ».") { a.ouvrirFiche() })
+    val survol = Settings.canDrawOverlays(a)
+    val xiaomi = Build.MANUFACTURER.equals("xiaomi", true)
+    if (!survol) add(Etape(Icones.Goutte, "Les messages en goutte de verre", "Pour qu'ils tombent aussi par-dessus tes autres applis. " + if (xiaomi) "Autorise les fenêtres pop-up, et celles « en arrière-plan »." else "Choisis Echo-system dans la liste.") {
+        if (xiaomi) a.reglagesXiaomi() else a.lancer(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", a.packageName, null)))
+    })
+    val reglages = a.getSharedPreferences("echo", Context.MODE_PRIVATE)
+    if (survol && rcs && !reglages.getBoolean("doublon", false)) add(Etape(Icones.Cloche, "Une seule bulle par message", "Celle de Google Messages s'affiche encore. Dans ses notifications, coupe " + if (xiaomi) "« Notifications flottantes »." else "« Afficher à l'écran ».") {
+        reglages.edit().putBoolean("doublon", true).apply()
+        a.lancer(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, "com.google.android.apps.messaging"))
+    })
+    if ((!sms || !rcs || !survol && Build.VERSION.SDK_INT >= 35) && Build.VERSION.SDK_INT >= 33) add(Etape(Icones.Bouclier, "Débloquer les autorisations", "Si Android refuse : dans cette fiche, les trois points en haut, puis « Autoriser les paramètres restreints ».") { a.ouvrirFiche() })
     if (!a.permis(*Activite.CONTACTS)) add(Etape(Icones.Gens, "Voir et modifier tes contacts", "Pour les noms, les photos et l'appli Contacts.") { a.avec(*Activite.CONTACTS) {} })
     if (!a.permis(*Activite.APPELS)) add(Etape(Icones.Appeler, "Passer des appels", "Pour Téléphone, et pour appeler depuis ton PC.") { a.avec(*Activite.APPELS) {} })
     else if (!Appels.parDefaut(a)) add(Etape(Icones.Appeler, "Répondre avec Téléphone", "Facultatif : sinon, l'écran d'appel reste celui de Google.") { a.startActivity(Intent(a, TelephoneActivity::class.java)) })
+    if (bride) add(Etape(Icones.Eclair, "Passer à ${Fluidite.maximum} images par seconde", "Ton écran peut le faire, mais le téléphone limite l'appli à ${Fluidite.rythme}. Dans Affichage, choisis le taux de rafraîchissement le plus élevé.") { a.lancer(Intent(Settings.ACTION_DISPLAY_SETTINGS)) })
     if (!a.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(a.packageName))
-        add(Etape(Icones.Batterie, "Rester relié en arrière-plan", "Sinon Android coupe la liaison quand l'écran s'éteint." + if (Build.MANUFACTURER.equals("xiaomi", true)) " Sur Xiaomi, active aussi « Démarrage automatique » dans la fiche de l'appli." else "") {
+        add(Etape(Icones.Batterie, "Rester relié en arrière-plan", "Sinon Android coupe la liaison quand l'écran s'éteint." + if (xiaomi) " Sur Xiaomi, active aussi « Démarrage automatique » dans la fiche de l'appli." else "") {
             a.lancer(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", a.packageName, null)))
         })
 }

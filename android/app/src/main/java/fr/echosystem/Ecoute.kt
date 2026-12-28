@@ -43,9 +43,14 @@ class Ecoute : NotificationListenerService() {
         val c = Conversation("${s.packageName}|${s.notification.shortcutId ?: nom}", app, nom, if (style.isGroupConversation) "" else num, style.isGroupConversation)
         s.notification.actions?.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true }?.let { boutons[c.cle] = it }
         cles[s.key] = c
-        // Une photo est prêtée le temps de la notification : on la copie tout de suite.
+        // La goutte de verre n'attend pas le tri ci-dessous : elle tombe dès que le message est là.
+        autres.last().takeIf { System.currentTimeMillis() - it.timestamp < 10_000 }?.let { m ->
+            val dit = m.text?.toString()?.trim().orEmpty().ifEmpty { Piece("", m.dataMimeType ?: "image/").nature }
+            fond.post { boite.voir(annonce(c, m.person?.name?.toString() ?: "", dit)) }
+        }
+        // Une photo, une vidéo ou un son est prêté le temps de la notification : on le copie tout de suite.
         for (m in style.messages) {
-            val uri = m.dataUri?.takeIf { m.dataMimeType?.startsWith("image/") == true } ?: continue
+            val uri = m.dataUri?.takeIf { m.dataMimeType?.substringBefore('/') in setOf("image", "video", "audio") } ?: continue
             fond.post { runCatching { contentResolver.openInputStream(uri)!!.use { it.readBytes() } }.onSuccess { photos[uri] = it } }
         }
         // Un SMS a aussi sa notification : on laisse à la base d'Android le temps de le ranger, puis on trie.
@@ -63,11 +68,18 @@ class Ecoute : NotificationListenerService() {
                 if (!moi) {
                     neuf = true
                     if (System.currentTimeMillis() - m.timestamp < 120_000)
-                        boite.arrive(boite.filDe(c), if (c.groupe) "${m.person?.name} (${c.nom})" else c.nom, texte.ifEmpty { "Photo" })
+                        boite.arrive(annonce(c, m.person?.name?.toString() ?: "", texte.ifEmpty { Piece("", m.dataMimeType ?: "image/").nature }))
                 }
             }
             if (neuf) boite.actualiser()
         }, 2500)
+    }
+
+    private fun annonce(c: Conversation, de: String, texte: String): Annonce {
+        val fil = boite.filDe(c)
+        // Google Messages ne donne pas toujours le numéro : la photo vient alors de la conversation
+        val photo = if (c.num.isEmpty()) boite.fils.value?.firstOrNull { it.id == fil }?.photo else boite.repertoire.qui(c.num)?.photo
+        return Annonce(fil, if (c.groupe) "$de (${c.nom})" else c.nom, texte, photo, c.groupe, c.app)
     }
 
     /** Ce message est-il un SMS ou un MMS déjà rangé par Android ? */
@@ -102,6 +114,9 @@ class Ecoute : NotificationListenerService() {
         private val boutons = ConcurrentHashMap<String, Notification.Action>()
         private val cles = ConcurrentHashMap<String, Conversation>()
         @Volatile private var ici: Ecoute? = null
+
+        /** Vrai si les SMS passent aussi par ici : Google Messages les reçoit, et nous lisons ses notifications. */
+        fun suitLesSms(ctx: Context) = ici != null && Sms.getDefaultSmsPackage(ctx) in APPS
 
         fun peutRepondre(c: Conversation) = boutons.containsKey(c.cle)
 

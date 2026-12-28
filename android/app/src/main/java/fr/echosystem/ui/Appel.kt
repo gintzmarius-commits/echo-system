@@ -93,7 +93,7 @@ fun EcranAppel(a: AppelActivity) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(bottom = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (autre != null) Row(Modifier.padding(top = 14.dp).touche { autre.appel.unhold() }.verre(d).padding(18.dp, 11.dp)) { Texte("${ServiceAppels.nomAppel(a, autre)} : en attente", style = Style.petit, lignes = 1) }
                 Spacer(Modifier.height(if (autre == null) 54.dp else 18.dp))
-                if (!clavier) Avatar(nom, photo, 138.dp, Modifier.arrivee(echelle = .6f), vu.conference, nuit = false)
+                if (!clavier) Avatar(nom, photo, 138.dp, Modifier.arrivee(y = (-260).dp), vu.conference, nuit = false)
                 Texte(nom, Modifier.padding(start = 24.dp, top = 20.dp, end = 24.dp), Style.titre, lignes = 2, align = TextAlign.Center)
                 if (vu.num.isNotEmpty() && nom != joliNumero(vu.num)) Texte(joliNumero(vu.num), Modifier.padding(top = 2.dp), couleur = Color(0xC8FFFFFF))
                 Texte(if (c == null) "Appel terminé" else etat(vu, maintenant), Modifier.padding(top = 6.dp), Style.nom, Color(0xC8FFFFFF))
@@ -170,7 +170,7 @@ private fun Gros(d: Decor, icone: ImageVector, nom: String?, couleur: Color, cli
 
 @Composable
 private fun Commande(d: Decor, icone: ImageVector, nom: String, allume: Boolean, actif: Boolean = true, clic: () -> Unit) = Column(Modifier.width(78.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-    BoutonVerre(d, icone, nom, Modifier.arrivee(echelle = .5f), 72.dp, if (allume) Color(0xFF12151B) else if (actif) Color.White else Color(0x59FFFFFF), if (allume) Color.White.copy(alpha = .9f) else Color(0x1FFFFFFF), actif, clic = clic)
+    BoutonVerre(d, icone, nom, Modifier.arrivee(y = 240.dp), 72.dp, if (allume) Color(0xFF12151B) else if (actif) Color.White else Color(0x59FFFFFF), if (allume) Color.White.copy(alpha = .9f) else Color(0x1FFFFFFF), actif, clic = clic)
     Texte(nom, Modifier.padding(top = 8.dp), Style.mini, if (actif) couleurs.texte else couleurs.doux, 1, TextAlign.Center)
 }
 
