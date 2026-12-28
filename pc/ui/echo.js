@@ -1,5 +1,5 @@
 import { $, api, ecouter } from "./base.js";
-import { DOUX, REBOND, venir, partir } from "./mouvement.js";
+import { DOUX, REBOND, SORTIE, cadre, venir, partir } from "./mouvement.js";
 import { cacher, goutteDuPC, naitre, passerGoutte, rapprocher, rentrer } from "./gouttes.js";
 
 let codes = null;
@@ -59,7 +59,7 @@ async function separer() {
     $("#relie").classList.add("absent");
   }
   carte.hidden = false;
-  venir(carte, relie ? enGoutte() : { scale: "0" }, relie ? DOUX : REBOND);
+  venir(carte, relie ? enGoutte() : { translate: "0 100vh" }, DOUX);
 }
 async function afficher(e) {
   const avant = precedent;
@@ -78,24 +78,35 @@ async function afficher(e) {
   if (precedent !== e) return; // l'état a encore changé pendant l'animation
   document.body.classList.toggle("connecte", e.relie && e.connecte);
   rapprocher(e.relie && e.connecte);
-  const texte = !e.relie ? "" : e.connecte ? "Relié. Tes messages arrivent ici en direct." : "Téléphone introuvable. Est-il sur le même Wi-Fi ?";
+  const texte = !e.relie ? "" : e.connecte ? "Relié. Tes messages et tes appels arrivent ici en direct." : "Téléphone introuvable. Est-il sur le même Wi-Fi ?";
   if ($("#etat").textContent === texte) return;
   $("#etat").textContent = texte;
-  venir($("#etat"), { scale: "0" }, REBOND, { delay: avant?.relie ? 0 : 400 });
+  venir($("#etat"), { translate: "0 60vh" }, DOUX, { delay: avant?.relie ? 0 : 400 });
 }
 // Un message arrive : une goutte passe du téléphone au PC, puis l'icône sursaute.
 function passerMessage() {
   passerGoutte();
-  venir($("#ouvrir-messages img"), { translate: "0 -13px", rotate: "-9deg" }, REBOND, { delay: 560, fill: "none" });
+  venir($("#applis img"), { translate: "0 -13px", rotate: "-9deg" }, REBOND, { delay: 560, fill: "none" });
 }
 
-$("#ouvrir-messages").onclick = () => api("ouvrir").catch((e) => ($("#etat").textContent = e.message));
+for (const b of document.querySelectorAll("[data-app]")) b.onclick = () => api("ouvrir", { app: b.dataset.app }).catch((e) => ($("#etat").textContent = e.message));
+// La fiche sort du bouton qu'on touche, et y retourne.
+const fiche = $("#fiche");
+function enBouton() {
+  const b = cadre($("#retirer")), f = cadre(fiche);
+  return { translate: `${b.x + b.width / 2 - f.x - f.width / 2}px ${b.y + b.height / 2 - f.y - f.height / 2}px`, scale: `${b.width / f.width} ${b.height / f.height}` };
+}
 $("#retirer").onclick = () => {
-  const d = $("#fiche");
-  d.returnValue = "non";
-  d.showModal();
-  venir(d, { scale: "0" }, REBOND);
-  d.onclose = () => d.returnValue === "oui" && api("oublier");
+  fiche.showModal();
+  venir(fiche, enBouton(), REBOND);
 };
+async function refermer(e) {
+  e.preventDefault();
+  await partir(fiche, enBouton(), SORTIE);
+  fiche.close();
+  if (e.submitter?.value === "oui") api("oublier");
+}
+fiche.oncancel = refermer;
+fiche.querySelector("form").onsubmit = refermer;
 
 ecouter("echo-system", { etat: afficher, recu: passerMessage });

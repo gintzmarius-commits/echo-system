@@ -36,6 +36,16 @@ type config struct {
 	Tel *telephone `json:"tel,omitempty"`
 }
 
+// avis : un message qui vient d'arriver sur le téléphone, ou un appel. Photo est l'identifiant de celle du contact, image son contenu.
+type avis struct {
+	Fil   int64  `json:"fil"`
+	Nom   string `json:"nom"`
+	Texte string `json:"texte"`
+	Photo string `json:"photo"`
+	image []byte
+	appel bool // le téléphone sonne ; sans nom : il ne sonne plus
+}
+
 type noyau struct {
 	mu        sync.Mutex
 	cfg       config
@@ -44,7 +54,9 @@ type noyau struct {
 	ses       *session
 	abonnes   map[chan []byte]bool
 	lecture   bool // la fenêtre Messages est au premier plan
-	notifier  func(titre, texte string, fil int64)
+	sonne     bool // un appel attend une réponse
+	sonnerie  sync.Mutex
+	notifier  func(avis)
 }
 
 func dossier() string {
@@ -89,7 +101,7 @@ func alea(n int) []byte {
 }
 
 func nouveauNoyau() (*noyau, error) {
-	n := &noyau{abonnes: map[chan []byte]bool{}, notifier: func(string, string, int64) {}}
+	n := &noyau{abonnes: map[chan []byte]bool{}, notifier: func(avis) {}}
 	c, err := lireConfig()
 	if err != nil && !os.IsNotExist(err) {
 		log.Printf("config illisible, on repart de zéro : %v", err)
@@ -270,6 +282,7 @@ func (n *noyau) lien(w http.ResponseWriter, r *http.Request) {
 			n.ses = nil
 		}
 		n.mu.Unlock()
+		n.suivreAppels(nil)
 		n.diffuser("etat", n.etat())
 		log.Print("téléphone déconnecté")
 	}()
@@ -304,11 +317,7 @@ func (n *noyau) lien(w http.ResponseWriter, r *http.Request) {
 		}
 		switch {
 		case p.Ev == "recu":
-			var m struct {
-				Fil   int64  `json:"fil"`
-				Nom   string `json:"nom"`
-				Texte string `json:"texte"`
-			}
+			var m avis
 			if json.Unmarshal(p.P, &m) != nil {
 				continue
 			}
@@ -316,14 +325,51 @@ func (n *noyau) lien(w http.ResponseWriter, r *http.Request) {
 			lecture, notifier := n.lecture, n.notifier
 			n.mu.Unlock()
 			if !lecture {
-				notifier(m.Nom, m.Texte, m.Fil)
+				go func() { // la réponse du téléphone passe par cette boucle
+					m.image = n.photo(m.Photo)
+					notifier(m)
+				}()
 			}
 			n.diffuser("recu", p.P)
+		case p.Ev == "appels":
+			n.suivreAppels(p.P)
+			n.diffuser("appels", p.P)
 		case p.Ev != "":
 			n.diffuser(p.Ev, p.P)
 		default:
 			s.repondre(p)
 		}
+	}
+}
+
+// suivreAppels prévient quand le téléphone se met à sonner, puis quand il s'arrête.
+func (n *noyau) suivreAppels(b json.RawMessage) {
+	var p struct {
+		Liste []struct{ Etat, Nom, Photo string } `json:"liste"`
+	}
+	json.Unmarshal(b, &p)
+	a := avis{appel: true}
+	for _, x := range p.Liste {
+		if x.Etat == "sonne" {
+			a.Nom, a.Photo, a.Texte = x.Nom, x.Photo, "Appel entrant"
+		}
+	}
+	n.mu.Lock()
+	change, notifier := n.sonne != (a.Nom != ""), n.notifier
+	n.sonne = a.Nom != ""
+	n.mu.Unlock()
+	if change {
+		go func() { // la réponse du téléphone passe par la boucle qui nous appelle
+			a.image = n.photo(a.Photo)
+			n.sonnerie.Lock()
+			defer n.sonnerie.Unlock()
+			n.mu.Lock()
+			vrai := n.sonne == (a.Nom != "") // il a pu s'arrêter de sonner le temps d'avoir la photo
+			n.mu.Unlock()
+			if vrai {
+				notifier(a)
+			}
+		}()
 	}
 }
 
@@ -358,4 +404,22 @@ func (n *noyau) demarrer() bool {
 		log.Printf("recherche automatique indisponible : %v", err)
 	}
 	return true
+}
+
+// photo demande au téléphone la photo du contact. Sans réponse rapide, la notification montre sa lettre.
+func (n *noyau) photo(id string) []byte {
+	if id == "" {
+		return nil
+	}
+	ctx, stop := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	defer stop()
+	q, _ := json.Marshal(map[string]string{"id": id})
+	r, err := n.appeler(ctx, "image", q)
+	var x struct {
+		B []byte `json:"b"`
+	}
+	if err != nil || json.Unmarshal(r, &x) != nil {
+		return nil
+	}
+	return x.B
 }

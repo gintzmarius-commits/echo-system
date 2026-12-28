@@ -13,13 +13,14 @@ function ressort(raideur, amorti) {
 export const VIF = ressort(640, 36); // petits éléments
 export const DOUX = ressort(330, 26); // grands déplacements : dépasse de 4 %, puis se pose
 export const REBOND = ressort(400, 23); // ce qui surgit
+export const NET = ressort(300, 35); // changer de conversation : tout glisse d'un bloc et s'arrête sans rebond
 const GELEE = ressort(460, 15); // une goutte qu'on lâche : elle tremble avant de s'arrêter
 export const SORTIE = { duration: 220, easing: "cubic-bezier(.5,0,.9,.5)" };
 
 document.documentElement.style.setProperty("--ressort", REBOND.easing);
 document.documentElement.style.setProperty("--ressort-duree", REBOND.duration + "ms");
-document.documentElement.style.setProperty("--glisse", DOUX.easing);
-document.documentElement.style.setProperty("--glisse-duree", DOUX.duration + "ms");
+document.documentElement.style.setProperty("--glisse", NET.easing);
+document.documentElement.style.setProperty("--glisse-duree", NET.duration + "ms");
 
 // Anime un élément depuis un état vers sa place normale.
 export function venir(e, depuis, r = DOUX, options = {}) {

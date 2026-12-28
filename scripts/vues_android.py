@@ -1,5 +1,5 @@
 """Parcourt les applis Android sur un émulateur rempli, comme le ferait un doigt, et photographie chaque page."""
-import pathlib, sys, time
+import pathlib, subprocess, sys, time
 
 from android import Film, adb, capture, ecrire, elements, fluidite, ouvrir, retour, toucher, voir
 from pc import attendre
@@ -202,6 +202,9 @@ def mesurer():
     glisser = lambda: [adb("shell", "input", "swipe", "540", "1700", "540", "700", "250") or time.sleep(.3) or adb("shell", "input", "swipe", "540", "700", "540", "1700", "250") for _ in range(4)]
     glisser()  # une fois à vide : Android compile ce qu'il découvre
     print("défilement de la liste :", fluidite(glisser))
+    for _ in range(4):  # un geste raté laisse la liste plus bas
+        adb("shell", "input", "swipe", "540", "700", "540", "1700", "250")
+    time.sleep(1)
     print("ouvrir une conversation :", fluidite(lambda: toucher("Inès Martin") or time.sleep(1)))
     print("défilement de la conversation :", fluidite(glisser))
     retour()
@@ -320,9 +323,9 @@ def appels(d):
     for t in "0639981205":
         toucher(t)
     toucher("Appeler")
-    voir("Appel…")
+    voir("Raccrocher")
     capture(d, "35-appel-sortant")
-    adb("emu", "gsm", "accept", "0639981205")
+    subprocess.run(["adb", "emu", "gsm", "accept", "0639981205"], capture_output=True, timeout=30)  # le faux réseau a parfois déjà décroché
     voir("0:0*")
     adb("emu", "gsm", "call", "0639981203")
     voir("Répondre")

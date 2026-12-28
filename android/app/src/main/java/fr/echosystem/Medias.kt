@@ -70,6 +70,7 @@ object Medias {
 
     private fun note(ctx: Context, id: Long) = File(File(ctx.filesDir, "notes").apply { mkdirs() }, "$id")
     fun ranger(ctx: Context, note: Long, b: ByteArray) = note(ctx, note).writeBytes(b)
+    fun oublier(ctx: Context, note: Long) { note(ctx, note).delete() }
 
     private fun papier(ctx: Context, n: Long) = File(File(ctx.filesDir, "fonds").apply { mkdirs() }, "$n")
     /** Garde cette photo comme fond d'écran, réduite à la taille d'un écran. Renvoie son identifiant, qui finit par .1 si elle est sombre et .0 sinon. */

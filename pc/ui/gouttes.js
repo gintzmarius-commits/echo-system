@@ -42,9 +42,9 @@ vec3 verre(vec2 c, float d, vec2 n) {
   v = mix(clamp(gris + (v - gris) * 1.35, 0.0, 1.0), teinte.rgb, teinte.a);
   float x = d / dp, s = dot(n, vec2(-0.45, -0.89)), face = max(s, 0.0), dos = max(-s, 0.0), lum;
   if (nuit < 0.5) {
-    float a = (x - 2.6) / 2.4, b = (x - 5.5) / 4.0, h = (x - 5.0) / 3.5;
-    v = mix(v, vec3(0.17, 0.26, 0.38), exp(-a * a) * (0.05 + 0.07 * face + 0.03 * dos));
-    lum = clamp(1.6 - x, 0.0, 1.0) * (0.55 + 0.45 * max(face, dos * dos)) + exp(-b * b) * dos * sqrt(dos) * 0.35 + exp(-h * h) * face * face * 0.25;
+    float a = (x - 0.5) / 0.7, b = (x - 5.5) / 4.0, h = (x - 5.0) / 3.5;
+    v = mix(v, vec3(0.17, 0.26, 0.38), exp(-a * a) * 0.09);
+    lum = clamp(1.6 - x, 0.0, 1.0) * (0.55 + 0.45 * max(face, dos * dos)) * 0.5 + exp(-b * b) * dos * sqrt(dos) * 0.35 + exp(-h * h) * face * face * 0.25;
   } else {
     float b = (x - 2.0) / 4.0;
     lum = clamp(1.3 - x, 0.0, 1.0) * (0.13 + 0.55 * face * sqrt(face) + 0.34 * dos * dos) + exp(-b * b) * (face * face * 0.1 + dos * dos * 0.06);
@@ -121,6 +121,7 @@ function avancer(t) {
     const fin = r === pc.x || r === pc.y || r === tel.x || r === tel.y ? 0.2 : 0.0008;
     if (Math.abs(r.but - r.x) < fin && Math.abs(r.v) < fin * 8) { r.x = r.but; r.v = 0; } else bouge = true;
   }
+  for (const g of [pc, tel]) if (Math.abs(g.x.x) < 3 && Math.abs(g.x.v) < 40) g.x.amorti = 11;
   dessiner();
   if (bouge) return requestAnimationFrame(avancer);
   reveille = false;
@@ -170,12 +171,22 @@ reveiller();
 
 /* ---- Ce qu'Echo-system leur demande */
 
-/** Le PC apparaît, puis le téléphone s'en détache. [carte] : la goutte du PC vient de se former à partir de la carte du code. */
+/**
+ * carte : la goutte du PC vient de se former à partir de la carte du code, et le téléphone s'en détache.
+ * Sinon les deux gouttes arrivent chacune par son bord de la fenêtre et se rejoignent au milieu.
+ */
 export function naitre(carte) {
-  if (carte) { pc.t.x = 1; pc.t.v = 2.6; }
-  pc.t.but = tel.t.but = 1;
-  tel.t.x = 1;
-  setTimeout(() => { sorti.but = 1; reveiller(); }, carte ? 160 : 260);
+  pc.t.x = pc.t.but = tel.t.x = tel.t.but = 1;
+  if (carte) {
+    pc.t.v = 2.6;
+    setTimeout(() => { sorti.but = 1; reveiller(); }, 160);
+  } else {
+    sorti.x = sorti.but = 1;
+    if (!reduit.matches) for (const [g, sens] of [[pc, -1], [tel, 1]]) {
+      g.x.x = sens * innerWidth * 0.75;
+      g.x.amorti = 24; // jusqu'à ce qu'elles soient en place, pour ne pas se traverser
+    }
+  }
   reveiller();
 }
 /** Le téléphone est réabsorbé. */

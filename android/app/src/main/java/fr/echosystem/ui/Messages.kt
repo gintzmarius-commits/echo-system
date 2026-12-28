@@ -103,6 +103,7 @@ import fr.echosystem.Fil
 import fr.echosystem.Medias
 import fr.echosystem.Message
 import fr.echosystem.Piece
+import fr.echosystem.Reglages
 import fr.echosystem.Sens
 import fr.echosystem.estNumero
 import fr.echosystem.joliNumero
@@ -136,6 +137,8 @@ fun AccueilMessages() {
         value = if (q.trim().length < 2) emptyList() else { delay(120); withContext(Dispatchers.IO) { boite.chercher(q.trim()) } }
     }
     var menu by remember { mutableStateOf<Fil?>(null) }
+    var adieu by remember { mutableStateOf<Fil?>(null) } // la discussion qu'on demande à supprimer
+    val portee = rememberCoroutineScope()
     LaunchedEffect(q) { etat.scrollToItem(0) }
     // une conversation qui remonte en tête reste visible si on était déjà en haut
     val tete = l.firstOrNull()?.id
@@ -158,7 +161,19 @@ fun AccueilMessages() {
                     Choix(Icones.Personne, "Voir le contact") { menu = null; a.fiche(f.nums[0]) }
                 }
                 if (f.nonlu) Choix(Icones.Valider, "Marquer comme lu") { menu = null; boite.lu(f.id) }
-                Choix(Icones.Croix, "Fermer") { menu = null }
+                Choix(Icones.Poubelle, "Supprimer", couleur = couleurs.rouge) { menu = null; adieu = f }
+            }
+        }
+        adieu?.let { garde = it }
+        Feuille(d, adieu != null, { adieu = null }) {
+            garde?.let { f ->
+                val pc = Reglages.pc(a)?.nom
+                fun supprimer(partout: Boolean) { adieu = null; portee.launch(Dispatchers.IO) { boite.supprimer(f.id, true, partout || pc == null) } }
+                Texte("Supprimer cette discussion ?", Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp), Style.page)
+                Texte("${f.nom}. Elle revient si un nouveau message arrive." + if (f.app.isEmpty()) " Les messages restent aussi dans Google Messages." else "", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), couleur = couleurs.doux)
+                Choix(Icones.Poubelle, if (pc == null) "Supprimer" else "Supprimer de ce téléphone", couleur = couleurs.rouge) { supprimer(false) }
+                if (pc != null) Choix(Icones.Ordinateur, "Supprimer aussi sur $pc", couleur = couleurs.rouge) { supprimer(true) }
+                Choix(Icones.Croix, "Garder") { adieu = null }
             }
         }
     }) {

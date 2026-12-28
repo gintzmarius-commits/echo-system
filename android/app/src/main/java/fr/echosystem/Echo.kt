@@ -9,6 +9,7 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
@@ -18,6 +19,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
+import android.telephony.TelephonyManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -98,6 +100,9 @@ class EchoService : Service() {
     private val reseau = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(n: Network) = lien.reveiller()
     }
+    private val ligne = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) = Appels.annonce(c, i)
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -105,12 +110,13 @@ class EchoService : Service() {
             connecte = lien.connecte
             getSystemService(NotificationManager::class.java).notify(1, notification())
             app.boite.annoncer("telephone")
-            if (connecte && Appels.liste.value.isNotEmpty()) lien.envoyer("appels", Appels.json(this)) // l'appel a pu arriver avant la liaison
+            if (connecte && (Appels.liste.value.isNotEmpty() || Appels.lointain.value != null)) lien.envoyer("appels", Appels.json(this)) // l'appel a pu arriver avant la liaison
         }
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel("lien", "Liaison avec le PC", NotificationManager.IMPORTANCE_LOW))
         app.boite.ecouter(envoi)
-        portee.launch { combine(Appels.liste, Appels.son) { _, _ -> Appels.json(this@EchoService) }.collect { lien.envoyer("appels", it) } }
+        portee.launch { combine(Appels.liste, Appels.son, Appels.lointain, Appels.surPC) { _, _, _, _ -> Appels.json(this@EchoService) }.collect { lien.envoyer("appels", it) } }
+        ContextCompat.registerReceiver(this, ligne, IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
         portee.launch { app.journal.liste.filterNotNull().drop(1).collect { lien.envoyer("journal", null) } }
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(reseau)
     }
@@ -133,6 +139,8 @@ class EchoService : Service() {
         lien.arreter()
         connecte = false
         app.boite.oublier(envoi)
+        unregisterReceiver(ligne)
+        Appels.lointain.value = null
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(reseau)
         super.onDestroy()
     }

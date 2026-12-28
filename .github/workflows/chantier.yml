@@ -28,26 +28,30 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 35, vers: vues, faire: "pay" }
-          - { api: 36, vers: vues-36, faire: "pay" }
+          - { api: 35, vers: vues }
+          - { api: 33, vers: vues-34 }
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: pc/go.mod, cache-dependency-path: pc/go.sum }
       - uses: actions/download-artifact@v4
         with: { name: essai }
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
+      - run: cd pc && go build -o echo-system . && pip install -q playwright pillow
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        env: { ECHO_DIR: /tmp/echo }
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_7
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: false
-          script: mkdir -p vues; python3 -u scripts/vues_android.py app-essai.apk ${{ matrix.faire }} 2>&1 | tee vues/vues.txt
+          script: python3 -u scripts/essai_android.py app-essai.apk 2>&1 | tee vues.txt
       - if: always()
         run: |
-          cd vues && git init -q -b ${{ matrix.vers }} && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}"
+          mkdir -p captures; mv vues.txt captures/; cd captures && git init -q -b ${{ matrix.vers }} && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ${{ matrix.vers }}

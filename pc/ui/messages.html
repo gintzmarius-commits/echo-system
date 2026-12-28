@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Messages for Windows</title>
 <link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="fenetre.css">
 <link rel="stylesheet" href="messages.css">
 <body>
 <nav aria-label="Conversations">
@@ -21,6 +22,7 @@
   </div>
 </nav>
 <main>
+  <div id="fond"></div>
   <div id="conversation" tabindex="-1"><div id="fil" class="fil"></div></div>
   <p id="vide" class="discret">Choisis une conversation.</p>
   <button id="retour" class="rond verre touche" data-ic="Retour" aria-label="Retour aux conversations"></button>
@@ -41,6 +43,6 @@
   <p id="lecture-seule" class="discret" hidden></p>
   <aside id="contact" class="verre" aria-label="Contact" hidden><div></div></aside>
 </main>
-<div id="photo" role="dialog" aria-label="Photo" hidden><img alt=""><button class="rond verre touche" data-ic="Croix" aria-label="Fermer"></button><a class="rond verre touche" data-ic="Enregistrer" title="Enregistrer" aria-label="Enregistrer"></a></div>
+<div id="document" role="dialog" aria-label="Document" hidden><div></div><button class="rond verre touche" data-ic="Croix" aria-label="Fermer"></button><p class="verre"></p><a class="rond verre touche" data-ic="Enregistrer" title="Enregistrer" aria-label="Enregistrer"></a></div>
 <script type="module" src="verre.js"></script>
 <script type="module" src="messages.js"></script>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Téléphone for Windows</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="fenetre.css">
+<link rel="stylesheet" href="telephone.css">
+<body>
+<nav aria-label="Appels">
+  <div id="liste">
+    <h1>Téléphone</h1>
+    <div id="filtre" role="group" aria-label="Montrer"><i class="verre"></i><button aria-pressed="true">Tous</button><button aria-pressed="false">Manqués</button></div>
+    <span id="choisi" hidden></span>
+    <ul id="journal"></ul>
+    <h2 id="dans" class="discret" hidden>Contacts</h2>
+    <ul id="trouves"></ul>
+    <p id="rien" class="discret" hidden></p>
+  </div>
+  <div class="bas">
+    <label class="recherche verre" data-ic="Chercher"><input id="chercher" type="search" placeholder="Qui appeler ?" aria-label="Chercher un nom ou un numéro"></label>
+    <button id="composer" class="rond vert verre touche" data-ic="Clavier" title="Clavier" aria-label="Clavier"></button>
+  </div>
+</nav>
+<main>
+  <div id="fond"></div>
+  <section id="clavier" aria-label="Clavier">
+    <button id="qui" class="touche" hidden><span class="pastille" aria-hidden="true"></span><span><b class="nom"></b><span class="discret"></span></span></button>
+    <output id="numero" aria-label="Numéro"></output>
+    <div class="touches"></div>
+    <div class="lancer"><span></span><button id="lancer" class="rond vert verre touche" data-ic="Appeler" title="Appeler (Entrée)" aria-label="Appeler"></button><button id="effacer" class="touche" data-ic="Effacer" title="Effacer" aria-label="Effacer le dernier chiffre"></button></div>
+    <p id="defaut" class="discret" hidden>Quand tu appelles d'ici, le téléphone ouvre encore sa propre appli. Pour qu'il reste discret, ouvre Téléphone sur ton smartphone et active « Répondre avec cette interface ».</p>
+  </section>
+  <section id="appel" aria-label="Appel en cours" aria-live="polite" hidden>
+    <span class="pastille" aria-hidden="true"></span>
+    <h2></h2>
+    <p id="etat" class="discret"></p>
+    <div class="commandes">
+      <button class="touche" data-ordre="micro"><span class="rond verre" data-ic="Micro"></span>Micro</button>
+      <button class="touche" data-ordre="touches"><span class="rond verre" data-ic="Clavier"></span>Clavier</button>
+      <button class="touche" data-ordre="hautparleur"><span class="rond verre" data-ic="HautParleur"></span>Haut-parleur</button>
+    </div>
+    <div class="touches"></div>
+    <div class="decision">
+      <button class="touche" id="raccrocher"><span class="rond verre rouge" data-ic="Raccrocher"></span><span>Raccrocher</span></button>
+      <button class="touche" id="repondre"><span class="rond verre vert" data-ic="Appeler"></span>Répondre</button>
+    </div>
+    <p class="discret">Tu parles et tu entends sur ton téléphone.</p>
+  </section>
+  <button id="retour" class="rond verre touche" data-ic="Retour" aria-label="Retour aux appels"></button>
+  <p id="bandeau" class="verre" role="status" hidden></p>
+  <aside id="contact" class="verre" aria-label="Contact" hidden><div></div></aside>
+</main>
+<script type="module" src="verre.js"></script>
+<script type="module" src="telephone.js"></script>

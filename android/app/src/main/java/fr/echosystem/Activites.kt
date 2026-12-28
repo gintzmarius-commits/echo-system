@@ -131,13 +131,13 @@ class AppelActivity : ComponentActivity() {
         super.onCreate(b)
         SystemBarStyle.dark(android.graphics.Color.TRANSPARENT).let { enableEdgeToEdge(it, it) }
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
-        if (intent.action == "repondre") Appels.repondre()
+        if (intent.action == "repondre") Appels.repondre(this)
         setContent { EcranAppel(this) }
     }
 
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
-        if (i.action == "repondre") Appels.repondre()
+        if (i.action == "repondre") Appels.repondre(this)
     }
 
     override fun onStart() { super.onStart(); Appels.devant(true) }

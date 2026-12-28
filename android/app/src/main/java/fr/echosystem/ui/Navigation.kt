@@ -82,6 +82,9 @@ abstract class Activite : ComponentActivity() {
         }
     }
 
+    // Android les accorde sans rien demander à qui a déjà le droit d'appeler : suivre et raccrocher un appel depuis le PC.
+    private val ligne = registerForActivityResult(RequestMultiplePermissions()) { }
+
     @Composable protected abstract fun Accueil()
     /** Vrai quand le premier écran a de quoi s'afficher. */
     protected open fun pret() = true
@@ -122,6 +125,7 @@ abstract class Activite : ComponentActivity() {
             }
         }
         // L'écran de démarrage reste jusqu'à ce que la liste soit lue (300 ms au plus) : jamais de page vide.
+        if (b == null && permis(Manifest.permission.CALL_PHONE) && !permis(*LIGNE)) ligne.launch(LIGNE)
         val limite = System.currentTimeMillis() + 300
         window.decorView.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
@@ -195,6 +199,7 @@ abstract class Activite : ComponentActivity() {
         val SMS = arrayOf(Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS)
         val CONTACTS = arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)
         val APPELS = arrayOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_CALL_LOG)
+        private val LIGNE = arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.ANSWER_PHONE_CALLS)
         val NOTIFICATIONS = if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else emptyArray()
     }
 }

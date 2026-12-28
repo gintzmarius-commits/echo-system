@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -93,7 +94,7 @@ func preparer(t *testing.T) (*noyau, *httptest.Server) {
 func TestAssociationEtQuestions(t *testing.T) {
 	n, srv := preparer(t)
 	notif := make(chan string, 1)
-	n.notifier = func(nom, texte string, fil int64) { notif <- nom + "|" + texte }
+	n.notifier = func(m avis) { notif <- m.Nom + "|" + m.Texte }
 	code, _ := n.associer()
 
 	if _, err := connecter(t, srv, code, true); err == nil {
@@ -138,6 +139,41 @@ func TestAssociationEtQuestions(t *testing.T) {
 	}
 }
 
+// Une sonnerie s'arrête toujours : quand on décroche, et même si la liaison se coupe.
+func TestAppels(t *testing.T) {
+	n, srv := preparer(t)
+	notif := make(chan string, 4)
+	n.notifier = func(m avis) { notif <- fmt.Sprint(m.appel, " ", m.Nom) }
+	code, _ := n.associer()
+	tel, err := connecter(t, srv, code, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dire := func(liste string) {
+		tel.s.ecrire(paquet{Ev: "appels", P: json.RawMessage(`{"liste":[` + liste + `]}`)})
+	}
+	attendre := func(voulu string) {
+		t.Helper()
+		select {
+		case s := <-notif:
+			if s != voulu {
+				t.Fatalf("reçu %q au lieu de %q", s, voulu)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%q n'est pas arrivé", voulu)
+		}
+	}
+	dire(`{"etat":"sonne","nom":"Maman"}`)
+	attendre("true Maman")
+	dire(`{"etat":"actif","nom":"Maman"}`)
+	attendre("true ")
+	dire(``)
+	dire(`{"etat":"sonne","nom":"Zoé"}`)
+	attendre("true Zoé")
+	tel.s.ws.CloseNow()
+	attendre("true ")
+}
+
 func TestQRExpire(t *testing.T) {
 	n, srv := preparer(t)
 	code, _ := n.associer()
@@ -161,7 +197,58 @@ func TestPortLocalProtege(t *testing.T) {
 		return w.Code
 	}
 	bon := "127.0.0.1:" + portLocal
+	ouvrir := func(corps string) int {
+		r := httptest.NewRequest("POST", "/api/ouvrir", strings.NewReader(corps))
+		r.Host = "127.0.0.1:" + portLocal
+		r.AddCookie(&http.Cookie{Name: "echo", Value: n.cfg.Jeton})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	for _, corps := range []string{`{"app":"calc"}`, `{"app":"../x"}`, `{"app":"messages","num":"\" & calc"}`, `"messages"`} {
+		if c := ouvrir(corps); c != 400 {
+			t.Errorf("%s accepté : %d", corps, c)
+		}
+	}
 	if essai(bon, n.cfg.Jeton) != 200 || essai(bon, "") != 403 || essai(bon, "x") != 403 || essai("site.example", n.cfg.Jeton) != 403 {
 		t.Fatal("protection du port local incorrecte")
+	}
+}
+
+// Le lecteur demande un son ou une vidéo par morceaux ; le téléphone n'est sollicité qu'une fois, et rien d'autre ne passe par là.
+func TestMediaParMorceaux(t *testing.T) {
+	n, srv := preparer(t)
+	code, _ := n.associer()
+	tel, err := connecter(t, srv, code, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		for _, r := range []string{`{"type":"video/mp4","b":"MDEyMzQ1Njc4OQ=="}`, `{"type":"text/html","b":"PGI+"}`} {
+			p, err := tel.s.lire(tel.ctx)
+			if err != nil {
+				return
+			}
+			tel.s.ecrire(paquet{ID: p.ID, R: json.RawMessage(r)})
+		}
+	}()
+	h := n.web()
+	demander := func(id, morceau string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "/api/media/"+id, nil)
+		r.Host = "127.0.0.1:" + portLocal
+		r.Header.Set("Range", morceau)
+		r.AddCookie(&http.Cookie{Name: "echo", Value: n.cfg.Jeton})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	if w := demander("p1", "bytes=2-4"); w.Code != 206 || w.Body.String() != "234" || w.Header().Get("Content-Type") != "video/mp4" {
+		t.Fatalf("%d %q %s", w.Code, w.Body, w.Header())
+	}
+	if w := demander("p1", "bytes=8-"); w.Code != 206 || w.Body.String() != "89" {
+		t.Fatalf("deuxième morceau : %d %q", w.Code, w.Body)
+	}
+	if w := demander("p2", "bytes=0-"); w.Code != 415 {
+		t.Fatalf("une page web ne doit pas passer par là : %d", w.Code)
 	}
 }

@@ -56,7 +56,9 @@ class Ecoute : NotificationListenerService() {
         // Un SMS a aussi sa notification : on laisse à la base d'Android le temps de le ranger, puis on trie.
         fond.postDelayed({
             var neuf = false
+            val efface = boite.effaceJusque(boite.filDe(c))
             for (m in style.messages) {
+                if (m.timestamp <= efface) continue // la notification redonne aussi les messages d'une discussion supprimée
                 val photo = m.dataUri?.let { photos.remove(it) }
                 val dit = m.text?.toString()?.trim().orEmpty()
                 // « Photo » tout seul ne dit rien de plus que la photo elle-même
@@ -99,10 +101,9 @@ class Ecoute : NotificationListenerService() {
     }
 
     companion object {
-        /** Vide = Google Messages : ses conversations se mélangent aux SMS. */
+        /** Vide = Google Messages : ses conversations se mélangent aux SMS. WhatsApp reste dans WhatsApp. */
         val APPS = mapOf(
             "com.google.android.apps.messaging" to "",
-            "com.whatsapp" to "WhatsApp",
             "com.instagram.android" to "Instagram",
             "com.facebook.orca" to "Messenger",
             "com.snapchat.android" to "Snapchat",

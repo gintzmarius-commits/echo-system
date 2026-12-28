@@ -24,12 +24,16 @@
     <button class="lien touche" id="retourner"></button>
   </section>
 </main>
-<button id="ouvrir-messages" class="verre touche"><img src="messages.png" alt="">Messages</button>
+<div id="applis" class="verre">
+  <button class="touche" data-app="messages"><img src="messages.png" alt="">Messages</button>
+  <button class="touche" data-app="telephone"><img src="telephone.png" alt="">Téléphone</button>
+  <button class="touche" data-app="contacts"><img src="contacts.png" alt="">Contacts</button>
+</div>
 <dialog id="fiche" class="verre">
   <form method="dialog">
     <h2 id="fiche-nom"></h2>
     <p>Ce PC n'aura plus accès à ses messages. Pour le relier à nouveau, il faudra scanner un code.</p>
-    <div class="choix"><button class="bouton verre touche" value="non" autofocus>Annuler</button><button class="bouton danger verre touche" value="oui">Retirer</button></div>
+    <div class="choix"><button class="bouton verre touche" value="non" autofocus>Annuler</button><button class="bouton rouge verre touche" value="oui">Retirer</button></div>
   </form>
 </dialog>
 <script type="module" src="verre.js"></script>

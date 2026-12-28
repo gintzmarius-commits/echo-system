@@ -17,8 +17,7 @@
   --verre-carte: light-dark(#ffffff57, #262b3666);
   --reflet: light-dark(#fff, #ffffff8c);
   --reflet-2: light-dark(#ffffffd9, #ffffff59);
-  --arete: light-dark(#1b2a441f, #ffffff1f);
-  --creux: light-dark(#1b2a4426, #0000004d);
+  --arete: light-dark(#1b2a4417, #ffffff1f);
   --lueur: light-dark(#ffffff99, #ffffff29);
   --ombre: light-dark(#1b2a4430, #00000099);
   /* remplacés au démarrage par de vraies courbes de ressort (mouvement.js) */
@@ -29,8 +28,8 @@
 }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; }
-body { color: var(--texte); background: var(--fond); font: 15px/1.42 Figtree, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
-h1, h2 { font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+body { color: var(--texte); background: var(--fond); font: 480 15px/1.42 Figtree, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+h1, h2 { font-weight: 790; letter-spacing: -.02em; line-height: 1.2; }
 button, input, textarea { font: inherit; color: inherit; }
 button { border: 0; background: none; cursor: pointer; padding: 0; }
 input, textarea { border: 0; background: none; outline: none; min-width: 0; }
@@ -42,17 +41,22 @@ input::placeholder, textarea::placeholder { color: var(--doux); opacity: 1; }
 ::-webkit-scrollbar-thumb { background: light-dark(#1b2a4433, #ffffff33) content-box; border: 4px solid transparent; border-radius: 6px; }
 ::-webkit-scrollbar-thumb:hover { background-color: light-dark(#1b2a4466, #ffffff66); }
 .discret { color: var(--doux); }
-.lien { color: var(--lien); font-weight: 600; }
+.lien { color: var(--lien); font-weight: 680; }
 .ic { width: 21px; height: 21px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .ic.plein { fill: currentColor; }
-.bouton { background: var(--accent); color: #fff; font-weight: 600; border-radius: 27px; min-height: 48px; padding: 0 26px; }
+.signe { fill: currentColor; stroke-width: 2.2; }
+.signe path { transition: d var(--ressort-duree) var(--ressort); d: path("M7 4.6L13.2 8.3L13.2 15.7L7 19.4Z"); }
+.signe path + path { d: path("M13.2 8.3L19.6 12L19.6 12L13.2 15.7Z"); }
+.joue .signe path { d: path("M6.6 5.2L9.6 5.2L9.6 18.8L6.6 18.8Z"); }
+.joue .signe path + path { d: path("M14.4 5.2L17.4 5.2L17.4 18.8L14.4 18.8Z"); }
+.bouton { background: var(--accent); color: #fff; font-weight: 680; border-radius: 27px; min-height: 48px; padding: 0 26px; }
 
 /* Le verre liquide : verre.js courbe ce qu'il y a derrière ; ici, la lumière qui joue dessus. */
 .verre {
   position: relative; isolation: isolate;
   background: var(--verre);
   backdrop-filter: blur(3px) saturate(1.35);
-  box-shadow: inset 0 0 7px var(--creux), inset 0 0 0 1px var(--arete), 0 12px 26px -10px var(--ombre), 0 1px 5px -2px var(--ombre);
+  box-shadow: inset 0 0 0 1px var(--arete), 0 12px 26px -10px var(--ombre), 0 1px 5px -2px var(--ombre);
 }
 /* l'arête brille en haut à gauche et en bas à droite */
 .verre::before {
@@ -66,10 +70,12 @@ input::placeholder, textarea::placeholder { color: var(--doux); opacity: 1; }
   background: radial-gradient(circle 70px at var(--mx, 50%) var(--my, 0), var(--lueur), transparent);
 }
 @media (hover: hover) { .verre:hover::after { display: block; } }
-/* l'ordinateur peine à suivre : même forme, sans rien voir au travers */
-.leger .verre { backdrop-filter: none !important; background: light-dark(#fffffff2, #1c2028f5); }
+/* l'ordinateur peine à suivre : le verre courbe toujours, mais n'adoucit plus ; plus de teinte, pour lire quand même */
+.leger { --verre: light-dark(#ffffff94, #232832a6); --verre-champ: light-dark(#ffffffb8, #232832c4); }
 .rond { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; flex: none; }
-.bleu, .leger .bleu { --verre: color-mix(in srgb, var(--accent) 84%, transparent); --reflet: #ffffffb3; --reflet-2: #ffffff66; --lueur: #ffffff40; background: var(--verre); color: #fff; }
+.bleu, .vert, .rouge { --verre: color-mix(in srgb, var(--accent) 84%, transparent); --reflet: #ffffffb3; --reflet-2: #ffffff66; --lueur: #ffffff40; --arete: transparent; background: var(--verre); color: #fff; }
+.vert { --verre: color-mix(in srgb, var(--vert) 84%, transparent); }
+.rouge { --verre: light-dark(#d32c27db, #d63b35db); }
 /* tout ce qui se touche s'enfonce, puis revient avec un ressort. Le verre, lui, se déforme (mouvement.js). */
 .touche:not(.verre) { transition: scale var(--ressort-duree) var(--ressort); }
 .touche:not(.verre):active { scale: .94; transition: scale .08s ease-out; }
@@ -78,9 +84,10 @@ input::placeholder, textarea::placeholder { color: var(--doux); opacity: 1; }
 /* Le disque pâle et la lettre vive de chaque prénom. */
 .pastille {
   width: var(--t, 48px); height: var(--t, 48px); border-radius: 50%; display: grid; place-items: center; flex: none; overflow: hidden;
-  font-weight: 600; font-size: calc(var(--t, 48px) * .43); line-height: 1;
+  font-weight: 680; font-size: calc(var(--t, 48px) * .43); line-height: 1;
   background: light-dark(var(--pale), color-mix(in oklab, var(--vif) 58%, #0b0d11)); color: light-dark(var(--vif), var(--pale));
 }
-.pastille img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pastille { position: relative; }
+.pastille img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pastille .ic { width: 50%; height: 50%; }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }

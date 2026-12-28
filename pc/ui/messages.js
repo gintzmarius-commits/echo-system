@@ -1,6 +1,10 @@
 import { $, el, api, ecouter, icone, image, pastille, synchroniser } from "./base.js";
-import { VIF, DOUX, REBOND, SORTIE, venir, partir, glisser, cadre, cascade, basculer, etirer } from "./mouvement.js";
-import { ouvrirContact, fermerContact } from "./contact.js";
+import { VIF, DOUX, NET, REBOND, SORTIE, venir, partir, glisser, cadre, cascade, basculer, etirer } from "./mouvement.js";
+import { DE_GAUCHE, SUR_PLACE, appeler, bandeau, chiffres, correspond, dateCourte, deplacerChoix, direEtat, estNumero, etroit, heure, joliNumero, memeNumero, minuit, moment, sansAccent, tel } from "./commun.js";
+import { fermerContact, hote, ouvrirContact, ouvrirGroupe } from "./contact.js";
+import { choixAllure, habiller } from "./allure.js";
+import { film, ouvrirDocument, silence, son } from "./lecteur.js";
+import { menu } from "./menu.js";
 import { ouvrirPhoto } from "./photo.js";
 
 let fils = [];
@@ -11,39 +15,12 @@ let locaux = []; // envois en cours ou ratés
 let suite = false;
 let charge = false;
 let connecte = false;
+const vus = new Map(); // les messages des conversations déjà lues, pour les rouvrir aussitôt
 const brouillons = new Map(); // texte et pièces jointes pas encore envoyés, par conversation
 
-export const tel = (m, p) => api("tel/" + m, p);
-const heure = new Intl.DateTimeFormat("fr", { hour: "2-digit", minute: "2-digit" });
-const jourSemaine = new Intl.DateTimeFormat("fr", { weekday: "long" });
-const jourMois = new Intl.DateTimeFormat("fr", { day: "numeric", month: "short" });
-const jourAn = new Intl.DateTimeFormat("fr", { day: "numeric", month: "short", year: "numeric" });
-const etroit = matchMedia("(max-width: 720px)");
-const minuit = (d) => new Date(d).setHours(0, 0, 0, 0);
-const sansAccent = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-const chiffres = (s) => s.replace(/\D/g, "");
-const SUR_PLACE = { preventScroll: true }; // ce qui arrive en glissant est encore hors de l'écran : ne pas faire défiler la page vers lui
-const estNumero = (s) => /^\+?[\d\s().-]{3,}$/.test(s);
-export const joliNumero = (n) => {
-  const d = n.replace(/[^\d+]/g, "").replace(/^\+33/, "0");
-  return /^0\d{9}$/.test(d) ? d.match(/../g).join(" ") : n;
-};
-// +33 6 12… et 06 12… sont le même numéro
-const memeNumero = (a, b) => {
-  const [x, y] = [chiffres(a), chiffres(b)];
-  return x === y ? x !== "" || a === b : x.length >= 9 && y.length >= 9 && x.slice(-9) === y.slice(-9);
-};
-const nature = (t) => (t.startsWith("image/") ? "Photo" : t.startsWith("video/") ? "Vidéo" : t.startsWith("audio/") ? "Message vocal" : t.includes("vcard") ? "Contact" : t.includes("pdf") ? "Document PDF" : "Fichier");
-
-function jour(d) {
-  const n = Math.round((minuit(Date.now()) - minuit(d)) / 864e5);
-  if (n <= 0) return "";
-  if (n === 1) return "Hier";
-  if (n < 7) return jourSemaine.format(d);
-  return (new Date(d).getFullYear() === new Date().getFullYear() ? jourMois : jourAn).format(d);
-}
-const dateCourte = (d) => { const j = jour(d); return !j ? heure.format(d) : /^\p{L}+$/u.test(j) && j !== "Hier" ? j.slice(0, 3) + "." : j; };
-const moment = (d) => { const j = jour(d) || "Aujourd'hui"; return `${j[0].toUpperCase()}${j.slice(1)} ${heure.format(d)}`; };
+// Mêmes natures que sur Android (Modeles.kt).
+const nature = ({ type: t, nom = "" }) => (t.startsWith("image/") ? "Photo" : t.startsWith("video/") ? "Vidéo" : t.startsWith("audio/") || t === "application/ogg" ? "Message vocal" : t.includes("vcard") ? "Contact" : t.includes("pdf") ? "Document PDF"
+  : (t.startsWith("text/") && !t.includes("calendar")) || /(json|xml)$/.test(t) || /\.(txt|csv|log|md|json|xml|ini)$/i.test(nom) ? "Texte" : "Fichier");
 
 /* ---- La liste */
 
@@ -53,21 +30,23 @@ function ligne() {
     el("span", { className: "corps" }, el("span", { className: "nom" }), el("span", { className: "extrait" })),
     el("time"), el("i")));
 }
+let survol = 0;
 function remplir(li, f, extrait, date, nonlu, clic) {
   const b = li.firstChild;
   b.className = "touche" + (nonlu ? " nonlu" : "");
   b.onclick = clic;
+  b.oncontextmenu = (e) => options(f, e);
+  b.onpointerenter = () => (survol = setTimeout(precharger, 50, f));
+  b.onpointerleave = () => clearTimeout(survol);
   pastille(b.querySelector(".pastille"), f.nom, f.photo, f.nums.length > 1);
   b.querySelector(".nom").textContent = f.nom;
   b.querySelector(".extrait").textContent = f.app ? `${f.app} : ${extrait}` : extrait;
   b.querySelector("time").textContent = dateCourte(date);
   b.querySelector("i").ariaLabel = nonlu ? "non lu" : "";
 }
-const DE_GAUCHE = { translate: "-115% 0" };
 function dessinerFils() {
-  const q = sansAccent($("#chercher").value.trim());
-  const c = chiffres(q).replace(/^0+/, "");
-  const liste = fils.filter((f) => !q || (" " + sansAccent(f.nom)).includes(" " + q) || (c.length > 2 && f.nums.some((n) => chiffres(n).includes(c))));
+  const q = $("#chercher").value.trim(), voulu = correspond(q);
+  const liste = fils.filter(voulu);
   const ul = $("#fils");
   const premiere = !ul.children.length;
   const avant = premiere ? [] : [...ul.children].slice(0, 30).map((e) => [e, cadre(e)]);
@@ -84,21 +63,36 @@ function dessinerFils() {
   $("#rien").hidden = !q || liste.length > 0 || $("#trouves").children.length > 0;
   deplacerChoix();
 }
-// Une seule pastille glisse d'une conversation à l'autre et s'étire en route.
-function deplacerChoix() {
-  const c = $("#choisi");
-  const li = $("#fils [aria-current=true]")?.parentElement;
-  if (!li) { c.hidden = true; return; }
-  const nouvelle = c.hidden;
-  c.hidden = false;
-  const avant = cadre(c);
-  c.style.height = li.offsetHeight + "px";
-  c.style.transform = `translateY(${$("#fils").offsetTop + li.offsetTop}px)`;
-  if (nouvelle || Math.abs(avant.y - cadre(c).y) < 1) return;
-  glisser(c, avant, DOUX);
-  c.animate([{ scale: "1 1" }, { scale: ".97 1.14", offset: 0.22 }, { scale: "1 1" }], { duration: DOUX.duration * 0.7, easing: "ease-out" });
+/** Le clic droit sur une discussion. */
+function options(f, e) {
+  const seul = f.nums.length === 1 && !f.app && estNumero(f.nums[0]);
+  menu(e, f.nom, [
+    ["Bulle", "Ouvrir", () => void ouvrir(f)],
+    seul && ["Appeler", "Appeler", () => void appeler(f.nums[0])],
+    ["Personne", seul ? "Voir le contact" : "Voir les détails", () => { if (f.id !== actif?.id) ouvrir(f); voirContact(f); }],
+    f.nonlus > 0 && ["Valider", "Marquer comme lu", () => { f.nonlus = 0; tel("lu", { fil: f.id }).catch(() => {}); dessinerFils(); }],
+    ["Poubelle", "Supprimer", () => ({
+      titre: "Supprimer cette discussion ?",
+      texte: `${f.nom}. Elle revient si un nouveau message arrive.${f.app ? "" : " Les messages restent dans Google Messages."}`,
+      lignes: [["Ordinateur", "Supprimer de ce PC", () => void supprimer(f, false), true], ["Telephone", "Supprimer aussi du téléphone", () => void supprimer(f, true), true], ["Croix", "Garder", () => {}]],
+    }), true],
+  ]);
 }
-
+async function supprimer(f, partout) {
+  const li = $("#fils").connus?.get(f.id);
+  const depart = partir(li, DE_GAUCHE, SORTIE, { fill: "forwards" });
+  try {
+    await Promise.all([depart, tel("effacer", { fil: f.id, partout })]);
+  } catch (e) {
+    li?.getAnimations().forEach((a) => a.cancel());
+    return bandeau(e.message, 6000);
+  }
+  fils = fils.filter((x) => x.id !== f.id);
+  vus.delete(f.id);
+  brouillons.delete(f.id);
+  if (actif?.id === f.id) { changer(null); brouillons.delete(f.id); }
+  dessinerFils();
+}
 // Le téléphone cherche aussi dans le texte des messages.
 let recherche = 0;
 function trouver(l, q) {
@@ -131,7 +125,7 @@ async function chargerFils() {
     if (f) actif = { ...f };
   }
   const f = fils.find((f) => f.id === actif?.id);
-  if (f && f.nom !== actif.nom) { actif = { ...f }; montrerPanneau(); }
+  if (f && (f.nom !== actif.nom || f.couleur !== actif.couleur || f.fond !== actif.fond)) { Object.assign(actif, f); montrerPanneau(); }
   marquerVu();
   dessinerFils();
 }
@@ -145,98 +139,105 @@ function marquerVu() {
 
 /* ---- La conversation */
 
-const EN_BAS = { translate: "0 130px" };
-function montrerPanneau() {
-  const nouveau = actif?.id === null && !actif.nums.length;
+const EN_BAS = { translate: "0 130px" }, EN_HAUT = { translate: "0 -90px" };
+// sens : 1 si la conversation qu'on ouvre est plus bas dans la liste, -1 si elle est plus haut, 0 dans une fenêtre étroite, où la page arrive toute prête.
+function montrerPanneau(sens) {
+  const nouveau = actif?.id === null && !actif.nums.length, nomme = !!actif && !nouveau;
+  const prete = etroit.matches && !document.body.classList.contains("ouvert");
+  const montrer = (e, la, ...reste) => (prete ? Object.assign(e, { hidden: !la, voulu: la }) : basculer(e, la, ...reste));
   document.body.classList.toggle("ouvert", !!actif);
-  $("#destinataire").hidden = !nouveau;
+  montrer($("#destinataire"), nouveau, EN_HAUT, REBOND);
   if (!nouveau) synchroniser($("#propositions"), []);
-  $("#entete").hidden = !actif || nouveau;
-  const direct = !!actif && !nouveau && actif.nums.length === 1 && !actif.app && estNumero(actif.nums[0]);
-  const seul = $("#appeler").hidden;
-  $("#appeler").hidden = !direct;
-  if (seul && direct) venir($("#appeler"), { translate: "80px 0" }, REBOND, { delay: 120 });
+  if (nomme) nommer(sens);
+  montrer($("#entete"), nomme, EN_HAUT, REBOND);
+  montrer($("#appeler"), nomme && actif.nums.length === 1 && !actif.app && estNumero(actif.nums[0]), { translate: "80px 0" }, REBOND);
   $("#joindre").hidden = !!actif?.app;
-  if (!actif) return void [$("#ecrire"), $("#lecture-seule")].forEach((e) => basculer(e, false, EN_BAS));
+  habiller(actif, sens);
+  if (!actif) return void [$("#ecrire"), $("#lecture-seule")].forEach((e) => montrer(e, false, EN_BAS));
   const muet = !nouveau && !actif.rep && !actif.nums.some(estNumero);
-  basculer($("#ecrire"), !muet, EN_BAS);
+  montrer($("#ecrire"), !muet, EN_BAS);
   if (muet) $("#lecture-seule").textContent = "Cet expéditeur n'accepte pas de réponse.";
-  basculer($("#lecture-seule"), muet, EN_BAS);
-  $("#titre").textContent = actif.nom;
+  montrer($("#lecture-seule"), muet, EN_BAS);
   $("#texte").placeholder = actif.app ? `Répondre sur ${actif.app}` : actif.nums.length > 1 ? "Message au groupe" : "Message";
-  pastille($("#entete-pastille"), actif.nom, actif.photo, actif.nums.length > 1);
 }
-
-// Les bulles partent et arrivent chacune par son bord.
-const versBord = (e) => ({ translate: `${e.matches(".moi, .etat") ? "" : "-"}104vw 0` });
-const visibles = (fil) => { const m = cadre($("main")); return [...fil.children].filter((e) => { const r = cadre(e); return r.bottom > m.y && r.y < m.bottom; }); };
+// Le verre du haut reste en place : son contenu roule vers le nouveau nom, et il s'ajuste à sa longueur.
+function nommer(sens) {
+  const h = $("#entete"), place = [$("#entete-pastille"), $("#titre")], roule = sens && !h.hidden, avant = h.offsetWidth;
+  const ancien = roule && el("span", { className: "partant" }, ...place.map((e) => e.cloneNode(true)));
+  h.querySelector(".partant")?.remove();
+  $("#titre").textContent = actif.nom;
+  pastille($("#entete-pastille"), actif.nom, actif.photo, actif.nums.length > 1);
+  if (!roule) return;
+  h.append(ancien);
+  partir(ancien, { translate: `0 ${-48 * sens}px` }, NET, { fill: "forwards" }).then(() => ancien.remove());
+  for (const e of place) venir(e, { translate: `0 ${48 * sens}px` }, NET);
+  venir(h, { width: avant + "px" }, NET);
+}
+// Changer de conversation : la sélection, le nom et les messages glissent ensemble, d'un seul mouvement, dans l'ordre de la liste.
+let arrivee = 1;
+const rang = (c) => fils.findIndex((f) => f.id === c?.id);
 function changer(cible) {
   garderBrouillon();
   fermerContact();
+  silence();
+  arrivee = etroit.matches ? 0 : rang(cible) < rang(actif) ? -1 : 1;
   actif = cible;
-  msgs = new Map();
+  const connue = vus.get(cible?.id);
+  msgs = new Map(connue?.msgs);
   locaux = [];
-  suite = false;
+  suite = connue?.suite ?? false;
   vueDe.clear();
-  const vieux = $("#fil"), m = cadre($("main")), b = cadre(vieux);
+  const zone = $("main"), vieux = $("#fil"), m = cadre(zone), b = cadre(vieux);
   const neuf = el("div", { id: "fil", className: "fil" });
   vieux.replaceWith(neuf);
   if (vieux.children.length && !etroit.matches) {
     vieux.id = "";
     vieux.style.cssText = `left:${b.x - m.x}px;top:${b.y - m.y}px;width:${b.width}px`;
-    const sortie = el("div", { className: "sortie" }, vieux);
-    $("main").prepend(sortie);
-    Promise.all(visibles(vieux).map((e) => partir(e, versBord(e), SORTIE, { fill: "forwards" }))).then(() => sortie.remove());
+    // elle s'en va avec ses propres couleurs
+    const st = getComputedStyle(zone), sortie = el("div", { className: "sortie " + zone.className }, vieux);
+    for (const v of ["--accent", "--lien", "--carte"]) sortie.style.setProperty(v, st.getPropertyValue(v));
+    sortie.style.colorScheme = st.colorScheme;
+    $("#conversation").before(sortie);
+    partir(vieux, { translate: `0 ${-arrivee * m.height}px` }, NET, { fill: "forwards" }).then(() => sortie.remove());
   }
   const d = brouillons.get(cible?.id ?? "nouveau");
   $("#texte").value = d?.texte ?? "";
   joints = d?.joints ?? [];
   dessinerJoints();
-  montrerPanneau();
+  montrerPanneau(arrivee);
   ajusterTexte(); // après l'affichage, sinon sa hauteur vaut zéro
+  if (msgs.size) dessiner(true);
 }
 function garderBrouillon() {
   if (actif) brouillons.set(actif.id ?? "nouveau", { texte: $("#texte").value, joints });
 }
 async function ouvrir(f) {
   if (f.id === actif?.id) return $("#texte").focus(SUR_PLACE);
-  const photo = $("#fils").connus?.get(f.id)?.querySelector(".pastille");
-  const depart = photo && cadre(photo);
   changer({ ...f });
-  envol(photo, depart, 1);
   marquerVu();
   dessinerFils();
   $("#texte").focus(SUR_PLACE);
   await charger(true);
 }
-// La photo quitte sa ligne et s'ouvre en pastille de verre dans l'en-tête (sens 1), ou l'inverse (sens -1).
-async function envol(ligne, place, sens) {
-  const h = $("#entete"), e = cadre(h), p = cadre($("#entete-pastille"));
-  if (!place?.width) return void venir(h, { translate: "0 -90px" }, REBOND);
-  const zoom = place.width / p.width;
-  const axe = (o, t) => place[o] + place[t] / 2 - (e[o] + e[t] / 2) - (p[o] + p[t] / 2 - e[o] - e[t] / 2) * zoom;
-  const photo = {
-    transform: `translate(${axe("x", "width")}px, ${axe("y", "height")}px) scale(${zoom})`,
-    clipPath: `inset(${p.y - e.y}px ${e.right - p.right}px ${e.bottom - p.bottom}px ${p.x - e.x}px round 60px)`,
-  };
-  ligne.style.visibility = "hidden"; // une seule photo à l'écran
-  if (sens > 0) {
-    etirer(h, ".94 1.1");
-    await venir(h, photo)?.finished.catch(() => {});
-  } else await partir(h, photo, DOUX);
-  ligne.style.visibility = "";
+// La conversation se lit dès que la souris s'arrête sur sa ligne : elle est prête au clic.
+async function precharger(f) {
+  if (vus.has(f.id) || !connecte) return;
+  const r = await tel("messages", { fil: f.id, avant: 0 }).catch(() => null);
+  if (r && !vus.has(f.id)) retenir(f.id, new Map(r.liste.map((m) => [m.cle, m])), r.suite);
 }
-$("#retour").onclick = async () => {
-  const photo = $("#fils").connus.get(actif.id)?.querySelector(".pastille"), h = $("#entete");
+function retenir(id, msgs, suite) {
+  vus.delete(id);
+  vus.set(id, { msgs, suite });
+  if (vus.size > 20) vus.delete(vus.keys().next().value);
+}
+$("#retour").onclick = () => {
   garderBrouillon();
   fermerContact();
+  silence();
   actif = null;
-  montrerPanneau();
+  document.body.classList.remove("ouvert"); // la page s'en va telle quelle, puis se vide
   dessinerFils();
-  if (!photo) return;
-  h.hidden = false;
-  await envol(photo, cadre(photo), -1);
-  h.hidden = !actif;
+  setTimeout(() => actif || montrerPanneau(), NET.duration);
 };
 
 // Recharge les derniers messages, ou la page d'avant si plusAncien.
@@ -266,6 +267,7 @@ async function charger(auBout, plusAncien = false) {
       }
       return !m;
     });
+    if (!plusAncien) retenir(cible.id, new Map(msgs), suite);
     dessiner(auBout);
   } catch (e) {
     if (cible.id === actif?.id && !msgs.size) $("#fil").replaceChildren(el("p", { className: "heure", textContent: e.message }));
@@ -276,7 +278,7 @@ const vueDe = new Map();
 let enBas = true;
 // Fenêtre redimensionnée, zone de texte qui grandit : le dernier message reste visible.
 new ResizeObserver(() => enBas && ($("#conversation").scrollTop = $("#conversation").scrollHeight)).observe($("#conversation"));
-new ResizeObserver(() => { $("#conversation").style.paddingBottom = $("#ecrire").offsetHeight + 28 + "px"; if (enBas) $("#conversation").scrollTop = $("#conversation").scrollHeight; }).observe($("#ecrire"));
+new ResizeObserver(() => { $("#conversation").style.paddingBottom = Math.max(50, $("#ecrire").offsetHeight) + 28 + "px"; if (enBas) $("#conversation").scrollTop = $("#conversation").scrollHeight; }).observe($("#ecrire"));
 
 function dessiner(auBout) {
   const c = $("#conversation");
@@ -314,12 +316,7 @@ function dessiner(auBout) {
   c.scrollTop = colle ? c.scrollHeight : c.scrollHeight - distance;
   enBas = colle;
 
-  if (premiere) {
-    // la plus récente d'abord, puis chacune un peu après sa voisine
-    const vues = etroit.matches ? [] : visibles(fil).reverse();
-    vues.forEach((e, i) => venir(e, e.matches(".heure") ? { scale: "0" } : versBord(e), DOUX, { delay: i * 22 }));
-    return;
-  }
+  if (premiere) return void (arrivee && venir(fil, { translate: `0 ${arrivee * c.clientHeight}px` }, NET));
   if (!colle || !ancre) return;
   // Le fil monte d'un bloc, la nouvelle bulle le rejoint avec son propre élan.
   const monte = avant - cadre(ancre).y;
@@ -352,25 +349,30 @@ function avecLiens(t) {
 }
 function message(m) {
   const e = el("div", { title: heure.format(m.date) });
-  for (const p of m.pieces) e.append(p.type.startsWith("image/") ? photo(p) : fichier(p));
+  for (const p of m.pieces) {
+    const n = nature(p);
+    e.append(n === "Photo" ? photo(p) : n === "Vidéo" ? film(p, taille(p), () => fichier(p)) : n === "Message vocal" ? son(p, () => fichier(p)) : fichier(p));
+  }
   if (m.texte) e.append(el("div", { className: "bulle" }, ...avecLiens(m.texte)));
   return e;
 }
+// La place d'une photo ou d'une vidéo est réservée d'avance : rien ne saute quand elle arrive.
+function taille(p) {
+  const [l, h] = p.l && p.h ? [p.l, p.h] : [240, 240], k = Math.min(300 / l, 360 / h);
+  return `width:${Math.max(120, l * k)}px;height:${Math.max(90, h * k)}px`;
+}
 function photo(p) {
-  // la place est réservée d'avance : rien ne saute quand la photo arrive
-  const [l, h] = p.l && p.h ? [p.l, p.h] : [240, 240];
-  const k = Math.min(300 / l, 360 / h);
-  const src = p.url ?? image(p.id);
-  const img = el("img", { src, alt: "Photo", loading: "lazy", draggable: false });
-  const b = el("button", { className: "image touche", style: `width:${Math.max(120, l * k)}px;height:${Math.max(90, h * k)}px`, onclick: () => img.naturalWidth && ouvrirPhoto(img, p.nom || "photo.jpg") }, img);
+  const img = el("img", { src: p.url ?? image(p.id), alt: "Photo", loading: "lazy", draggable: false });
+  const b = el("button", { className: "image touche", style: taille(p), onclick: () => img.naturalWidth && ouvrirPhoto(img, p.nom || "photo.jpg") }, img);
   img.onerror = () => b.replaceWith(fichier(p));
   return b;
 }
 function fichier(p) {
-  const ic = p.type.startsWith("video/") ? "Reprendre" : p.type.startsWith("audio/") ? "Micro" : p.type.includes("vcard") ? "Personne" : "Fichier";
-  const nom = p.nom || nature(p.type);
-  return el("a", { className: "fichier touche", href: p.url ?? `/api/piece/${encodeURIComponent(p.id)}?nom=${encodeURIComponent(nom)}`, download: nom, title: "Enregistrer" },
-    icone(ic), el("span", {}, el("strong", { textContent: nature(p.type) }), p.nom && el("span", { className: "discret", textContent: p.nom })));
+  const n = nature(p), nom = p.nom || n, lisible = !p.url && (n === "Document PDF" || n === "Texte");
+  const e = el("a", { className: "fichier touche", href: p.url ?? `/api/piece/${encodeURIComponent(p.id)}?nom=${encodeURIComponent(nom)}`, download: nom, title: lisible ? "Ouvrir" : "Enregistrer" },
+    icone({ Vidéo: "Reprendre", "Message vocal": "Micro", Contact: "Personne", Texte: "Texte" }[n] ?? "Fichier"), el("span", {}, el("strong", { textContent: n }), p.nom && el("span", { className: "discret", textContent: p.nom })));
+  if (lisible) e.onclick = (ev) => { ev.preventDefault(); ouvrirDocument(p, e, e); };
+  return e;
 }
 
 /* ---- Écrire */
@@ -380,7 +382,7 @@ function dessinerJoints() {
   const neufs = synchroniser($("#joints"), joints.map((j) => ({ k: j.no, j })), ({ j }) =>
     el("li", {}, j.type.startsWith("image/") ? el("img", { src: j.url, alt: j.nom }) : icone("Fichier"), el("span", { textContent: j.nom }),
       el("button", { type: "button", ariaLabel: "Retirer " + j.nom, onclick: () => { joints = joints.filter((x) => x !== j); dessinerJoints(); } }, icone("Croix"))), () => {});
-  for (const e of neufs) venir(e, { scale: "0" }, REBOND);
+  for (const e of neufs) venir(e, { translate: "0 110%" }, REBOND); // elles montent de derrière le champ
   ajusterTexte();
 }
 const LIMITE = 20e6;
@@ -460,24 +462,18 @@ $("#texte").onkeydown = (e) => {
 
 /* ---- Contact et appel */
 
-export async function appeler(num) {
-  bandeau("Appel en cours de lancement…");
-  await tel("appeler", { num }).then(() => bandeau(`Le téléphone appelle ${joliNumero(num)}`, 5000), (e) => bandeau(e.message, 6000));
-}
 $("#appeler").onclick = () => appeler(actif.nums[0]);
-$("#entete").onclick = () => actif.nums.length === 1 && !actif.app && ouvrirContact(actif.nums[0], actif.nom, actif.photo);
+const voirContact = (f) => void (f.nums.length === 1 && !f.app ? ouvrirContact({ num: f.nums[0], nom: f.nom, photo: f.photo }) : ouvrirGroupe(f));
+$("#entete").onclick = () => voirContact(actif);
+hote.ecrire = (num, nom) => { fermerContact(); ecrireA(num, nom); };
+hote.allure = () => actif?.id && choixAllure(actif);
 
 /* ---- Nouveau message */
 
 async function nouveau() {
   if (actif?.id === null && !actif.nums.length) return $("#a").focus(SUR_PLACE);
-  const crayon = cadre($("#nouveau"));
   changer({ id: null, nums: [], nom: "" });
   dessinerFils();
-  // le bouton s'ouvre et devient le champ « À »
-  const d = $("#destinataire"), b = cadre(d);
-  venir(d, { translate: `${crayon.x - b.x}px ${crayon.y - b.y}px`, clipPath: `inset(0 ${b.width - crayon.width}px 0 0 round 25px)` });
-  venir($("#nouveau"), { scale: "0" }, REBOND, { delay: 260 });
   $("#a").value = "";
   choix = 0;
   proposer();
@@ -487,13 +483,15 @@ async function nouveau() {
 }
 $("#nouveau").onclick = nouveau;
 /** Écrire à ce numéro : la conversation existante, ou une nouvelle. */
-export function ecrireA(num, nom) { choisir({ nom, num }); }
+function ecrireA(num, nom) {
+  const p = contacts?.find((p) => p.nums.some((n) => memeNumero(n, num)));
+  choisir({ nom: nom ?? p?.nom ?? joliNumero(num), photo: p?.photo, num });
+}
 
 let choix = 0;
 function propositions() {
-  const v = $("#a").value.trim(), q = sansAccent(v), c = chiffres(v).replace(/^0+/, "");
-  const l = (contacts ?? []).flatMap((p) => p.nums.map((num) => ({ nom: p.nom, photo: p.photo, num })))
-    .filter((p) => !v || (" " + sansAccent(p.nom)).includes(" " + q) || (c.length > 2 && chiffres(p.num).includes(c))).slice(0, 40);
+  const v = $("#a").value.trim();
+  const l = (contacts ?? []).flatMap((p) => p.nums.map((num) => ({ nom: p.nom, photo: p.photo, num, nums: [num] }))).filter(correspond(v)).slice(0, 40);
   if (estNumero(v) && !l.some((p) => memeNumero(p.num, v))) l.unshift({ nom: joliNumero(v), num: v });
   return l;
 }
@@ -515,7 +513,7 @@ function choisir(c) {
   const f = fils.find((f) => f.nums.length === 1 && !f.app && memeNumero(f.nums[0], c.num));
   if (deja) { $("#texte").value = ""; joints = []; }
   if (f) ouvrir(f);
-  else { changer({ id: null, nums: [c.num], nom: c.nom, photo: c.photo }); envol(); }
+  else { changer({ id: null, nums: [c.num], nom: c.nom, photo: c.photo }); dessinerFils(); }
   if (deja && (texte || pieces.length)) { $("#texte").value = texte; joints = pieces; dessinerJoints(); }
   $("#texte").focus(SUR_PLACE);
 }
@@ -560,10 +558,16 @@ addEventListener("blur", lecture);
 
 /* ---- Arrivée des événements */
 
-let aOuvrir = Number(new URLSearchParams(location.search).get("fil")) || null;
-function ouvrirDemande() {
+const demande = new URLSearchParams(location.search);
+let aOuvrir = Number(demande.get("fil")) || null, aEcrire = demande.get("num");
+async function ouvrirDemande() {
   const f = fils.find((f) => f.id === aOuvrir);
   if (f) { aOuvrir = null; ouvrir(f); }
+  if (!aEcrire || !connecte) return;
+  const num = aEcrire;
+  aEcrire = null;
+  contacts ??= await tel("contacts").catch(() => null);
+  ecrireA(num);
 }
 async function toutCharger() {
   try {
@@ -575,25 +579,16 @@ async function toutCharger() {
     bandeau(e.message, 6000);
   }
 }
-let minuterie = 0;
-/** Une phrase au-dessus du champ de texte. duree : en ms, sinon elle reste. */
-export function bandeau(t, duree = 0) {
-  clearTimeout(minuterie);
-  if (t) $("#bandeau").textContent = t;
-  basculer($("#bandeau"), !!t, { translate: "0 180px" });
-  if (t && duree) minuterie = setTimeout(() => bandeau(horsLigne), duree);
-}
-let horsLigne = "";
 ecouter("messages", {
   etat(e) {
     connecte = e.connecte;
     $("#envoyer").disabled = !connecte;
-    horsLigne = connecte ? "" : e.relie ? `${e.nom} n'est pas joignable. Même Wi-Fi que le PC ?` : "Relie un téléphone dans Echo-system.";
-    bandeau(horsLigne);
-    if (!e.relie) { fils = []; contacts = null; changer(null); dessinerFils(); }
+    direEtat(e);
+    if (!e.relie) { fils = []; contacts = null; vus.clear(); changer(null); dessinerFils(); }
     if (connecte) { contacts = null; toutCharger(); }
     lecture();
   },
   change: toutCharger,
   ouvrir(id) { aOuvrir = id; ouvrirDemande(); },
+  ecrire(num) { aEcrire = num; ouvrirDemande(); },
 });
