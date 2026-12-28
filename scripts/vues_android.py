@@ -184,6 +184,7 @@ def nouveautes(d):
     adb("shell", "cmd", "uimode", "night", "yes")
     c("53-nuit-vagues")
     adb("shell", "cmd", "uimode", "night", "no")
+    adb("shell", "settings", "put", "global", "heads_up_notifications_enabled", "1")
 
 
 def mesurer():

@@ -128,6 +128,8 @@ try:
     attendre("raccroché depuis le PC", lambda: not en_cours())
     attendre("l'appel est dans le journal du PC", lambda: api("tel/journal", {})[0]["nom"] == "Maman")
     adb("shell", "cmd", "role", "remove-role-holder", "android.app.role.DIALER", "fr.echosystem")
+    time.sleep(5)  # Android arrête l'appli qui perd ce rôle
+    attendre("la liaison revient d'elle-même", lambda: api("etat")["connecte"], 90)
 
     # Une photo part en MMS, vers un faux opérateur. Android relit et range le message envoyé : son format est bon.
     galerie = re.findall(r"_id=(\d+)", base("content://media/external/images/media", "--projection", "_id"))[-1]  # la photo que parcourir() a enregistrée
