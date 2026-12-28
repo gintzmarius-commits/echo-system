@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contacts for Windows</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="fenetre.css">
+<body>
+<nav aria-label="Contacts">
+  <div id="liste">
+    <h1>Contacts</h1>
+    <span id="choisi" hidden></span>
+    <ul id="gens"></ul>
+    <p id="rien" class="discret" hidden>Rien trouvé.</p>
+  </div>
+  <div class="bas">
+    <label class="recherche verre" data-ic="Chercher"><input id="chercher" type="search" placeholder="Chercher" aria-label="Chercher un nom ou un numéro"></label>
+    <button id="nouveau" class="rond bleu verre touche" data-ic="AjouterPersonne" title="Nouveau contact (Ctrl+N)" aria-label="Nouveau contact"></button>
+  </div>
+</nav>
+<main>
+  <div id="fond"></div>
+  <p id="vide" class="discret">Choisis un contact.</p>
+  <section id="contact" aria-label="Contact" hidden><div></div></section>
+  <button id="retour" class="rond verre touche" data-ic="Retour" aria-label="Retour aux contacts"></button>
+  <p id="bandeau" class="verre" role="status" hidden></p>
+</main>
+<script type="module" src="verre.js"></script>
+<script type="module" src="contacts.js"></script>

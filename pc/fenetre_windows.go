@@ -2,6 +2,8 @@ package main
 
 import (
 	"cmp"
+	"context"
+	"encoding/json"
 	"log"
 	"os/exec"
 	"path/filepath"
@@ -187,10 +189,22 @@ func zoneNotification(n *noyau) {
 		n.diffuser("ouvrir", fil)
 		ouvrir("messages", "--fil", strconv.FormatInt(fil, 10))
 	}
+	repondre := func(ordre string) {
+		go func() { // la fenêtre de la goutte n'attend pas le téléphone
+			if ordre != "" {
+				if _, err := n.appeler(context.Background(), ordre, json.RawMessage("{}")); err != nil {
+					log.Print(err)
+				}
+			}
+			if ordre != "raccrocher" {
+				ouvrir("telephone")
+			}
+		}()
+	}
 	menu := func() {
 		m, _, _ := pCreatePopupMenu.Call()
 		defer pDestroyMenu.Call(m)
-		for i, t := range []string{"Ouvrir Echo-system", "Ouvrir Messages", "Quitter"} {
+		for i, t := range []string{"Ouvrir Echo-system", "Ouvrir Messages", "Ouvrir Contacts", "Ouvrir Téléphone", "Quitter"} {
 			pAppendMenu.Call(m, 0, uintptr(i+1), uintptr(unsafe.Pointer(u16(t))))
 		}
 		var p point
@@ -198,11 +212,9 @@ func zoneNotification(n *noyau) {
 		pSetForeground.Call(hwnd) // sinon le menu ne se ferme pas quand on clique ailleurs
 		r, _, _ := pTrackPopupMenu.Call(m, 0x100, uintptr(p.x), uintptr(p.y), 0, hwnd, 0)
 		switch r {
-		case 1:
-			ouvrir("echo-system")
-		case 2:
-			ouvrir("messages")
-		case 3:
+		case 1, 2, 3, 4:
+			ouvrir([]string{"echo-system", "messages", "contacts", "telephone"}[r-1])
+		case 5:
 			pDestroyWindow.Call(hwnd)
 		}
 	}
@@ -216,7 +228,11 @@ func zoneNotification(n *noyau) {
 			case clicDroit:
 				menu()
 			case clicBulle:
-				ouvrirFil(dernierFil.Load())
+				if f := dernierFil.Load(); f != 0 {
+					ouvrirFil(f)
+				} else {
+					ouvrir("telephone")
+				}
 			}
 			return 0
 		case msgDetruire:
@@ -237,13 +253,13 @@ func zoneNotification(n *noyau) {
 	hwnd, _, _ = pCreateWindow.Call(0, uintptr(unsafe.Pointer(c.nom)), uintptr(unsafe.Pointer(c.nom)), 0, 0, 0, 0, 0, 0, 0, inst, 0)
 	poser()
 
-	verre, err := nouvelleVitrine(inst, ouvrirFil)
+	verre, err := nouvelleVitrine(inst, ouvrirFil, repondre)
 	if err != nil {
 		log.Print("pas de goutte de verre : ", err)
 	}
 	n.mu.Lock()
 	n.notifier = func(r avis) {
-		if err == nil && peutDeranger() {
+		if err == nil && (peutDeranger() || r.appel && r.Nom == "") {
 			verre.arrivee <- r
 			return
 		}

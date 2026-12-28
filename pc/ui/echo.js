@@ -78,7 +78,7 @@ async function afficher(e) {
   if (precedent !== e) return; // l'état a encore changé pendant l'animation
   document.body.classList.toggle("connecte", e.relie && e.connecte);
   rapprocher(e.relie && e.connecte);
-  const texte = !e.relie ? "" : e.connecte ? "Relié. Tes messages arrivent ici en direct." : "Téléphone introuvable. Est-il sur le même Wi-Fi ?";
+  const texte = !e.relie ? "" : e.connecte ? "Relié. Tes messages et tes appels arrivent ici en direct." : "Téléphone introuvable. Est-il sur le même Wi-Fi ?";
   if ($("#etat").textContent === texte) return;
   $("#etat").textContent = texte;
   venir($("#etat"), { translate: "0 60vh" }, DOUX, { delay: avant?.relie ? 0 : 400 });
@@ -86,10 +86,10 @@ async function afficher(e) {
 // Un message arrive : une goutte passe du téléphone au PC, puis l'icône sursaute.
 function passerMessage() {
   passerGoutte();
-  venir($("#ouvrir-messages img"), { translate: "0 -13px", rotate: "-9deg" }, REBOND, { delay: 560, fill: "none" });
+  venir($("#applis img"), { translate: "0 -13px", rotate: "-9deg" }, REBOND, { delay: 560, fill: "none" });
 }
 
-$("#ouvrir-messages").onclick = () => api("ouvrir").catch((e) => ($("#etat").textContent = e.message));
+for (const b of document.querySelectorAll("[data-app]")) b.onclick = () => api("ouvrir", { app: b.dataset.app }).catch((e) => ($("#etat").textContent = e.message));
 // La fiche sort du bouton qu'on touche, et y retourne.
 const fiche = $("#fiche");
 function enBouton() {

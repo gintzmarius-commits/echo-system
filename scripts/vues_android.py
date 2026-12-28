@@ -12,7 +12,7 @@ def preparer(apk):
     adb("shell", "cmd", "appops", "set", "fr.echosystem", "WRITE_SMS", "allow")
     adb("shell", "cmd", "deviceidle", "whitelist", "+fr.echosystem")
     ouvrir("EssaiActivity", "--ez", "semer", "true")
-    attendre("contacts, messages et appels créés", lambda: b"semis fini" in adb("logcat", "-d", "-s", "Echo:I"))
+    attendre("contacts, messages et appels créés", lambda: b"semis fini" in adb("logcat", "-d", "-s", "Echo:I"), 200)
 
 
 def parcourir(d):
@@ -76,6 +76,113 @@ def parcourir(d):
     retour()
     ouvrir("TelephoneActivity")
     c("23-nuit-clavier")
+    adb("shell", "cmd", "uimode", "night", "no")
+
+
+def nouveautes(d):
+    """Les annonces en goutte de verre, le lecteur intégré, la couleur et le fond d'une conversation."""
+    c = lambda nom: capture(d, nom)
+    annoncer = lambda nom, texte: adb("shell", f"cmd notification post -S messaging --conversation '{nom}' --message '{nom}:{texte}' essai{time.time()} texte")
+    adb("shell", "settings", "put", "global", "heads_up_notifications_enabled", "0")  # celles d'Android cacheraient les nôtres
+    adb("shell", "cmd", "notification", "allow_listener", "fr.echosystem/fr.echosystem.Ecoute")
+    lent = lambda k: adb("shell", "settings", "put", "global", "animator_duration_scale", str(k))
+    ouvrir("MessagesActivity")
+    voir("Messages")
+    time.sleep(4)
+    lent(8)
+    with Film(d, "g1-annonce"):
+        annoncer("Inès Martin", "On part à 14 h, tu passes me prendre ?")
+        time.sleep(20)
+    lent(1)
+    annoncer("Lucas Bernard", "J ai retrouvé tes écouteurs, ils étaient sous le canapé. Je te les rapporte demain au lycée si tu veux !")
+    c("40-annonce")
+    time.sleep(7)
+    lent(8)
+    with Film(d, "g2-annonce-ouvrir"):
+        annoncer("Lucas Bernard", "Tu me dis ?")
+        time.sleep(3.5)
+        t = time.time()
+        adb("shell", "input", "tap", "540", "200")
+        print(f"toucher la goutte a pris {time.time() - t:.1f} s", flush=True)
+        time.sleep(9)
+    lent(1)
+    if not any(e[0].startswith("Je te rappelle") for e in elements()):  # l'émulateur a touché trop tard
+        annoncer("Lucas Bernard", "Alors ?")
+        time.sleep(.7)
+        adb("shell", "input", "tap", "540", "200")
+    voir("Je te rappelle*")
+    c("41-annonce-ouverte")
+    adb("shell", "appops", "set", "fr.echosystem", "SYSTEM_ALERT_WINDOW", "allow")
+    adb("shell", "input", "keyevent", "HOME")
+    time.sleep(2)
+    lent(8)
+    with Film(d, "g3-survol"):
+        annoncer("Inès Martin", "Tu as eu mon message ?")
+        time.sleep(20)
+    lent(1)
+    annoncer("Lucas Bernard", "Tu as vu ?")
+    c("42-survol")
+    time.sleep(7)
+    annoncer("Lucas Bernard", "Je suis devant chez toi")
+    time.sleep(1.5)
+    adb("shell", "input", "tap", "540", "200")
+    voir("Je te rappelle*")
+    print("ok : la goutte, touchée depuis l'accueil, ouvre la conversation")
+    time.sleep(6)
+
+    ouvrir("MessagesActivity")
+    while not any(e[0] == "Nouveau message" for e in elements()):
+        retour()
+    toucher("Sarah Benali")
+    voir("Document PDF")
+    c("43-pieces")
+    toucher("Lire")
+    time.sleep(1)
+    c("44-vocal")
+    lent(6)
+    with Film(d, "g4-video"):
+        toucher("Vidéo")
+        time.sleep(7)
+    lent(1)
+    adb("shell", "input", "tap", "540", "500")  # ses boutons se cachent pendant la lecture
+    c("45-video")
+    retour()
+    time.sleep(1.5)
+    toucher("Document PDF")
+    voir("Page 1")
+    c("46-pdf")
+    toucher("Page 1")
+    voir("Fermer")
+    c("47-pdf-en-grand")
+    retour()
+    retour()
+    toucher("Texte")
+    voir("Courses pour samedi*")
+    c("48-texte")
+    retour()
+
+    toucher("Sarah Benali")
+    toucher("Couleur et fond")
+    voir("Dégradé")
+    toucher("Couleur 3")
+    lent(6)
+    with Film(d, "g5-fond"):
+        toucher("Gouttes")
+        time.sleep(6)
+    lent(1)
+    c("50-gouttes")
+    for i, (couleur, fond) in enumerate([("Couleur 2", "Courbes"), ("Couleur 5", "Dégradé"), ("Couleur 7", "Vagues")]):
+        toucher(couleur)
+        if fond == "Vagues":
+            time.sleep(3)  # un émulateur encore occupé ne verrait que le début et la fin du geste, donc un appui
+            adb("shell", "input", "swipe", "950", "2040", "250", "2040", "900")
+        toucher(fond)
+        time.sleep(1)
+        c(f"51-{i}-{fond}")
+    retour()
+    c("52-conversation-vagues")
+    adb("shell", "cmd", "uimode", "night", "yes")
+    c("53-nuit-vagues")
     adb("shell", "cmd", "uimode", "night", "no")
 
 
@@ -191,8 +298,9 @@ if __name__ == "__main__":
     d.mkdir(exist_ok=True)
     try:
         preparer(sys.argv[1])
-        quoi = sys.argv[2:] or ["parcourir", "appels", "films", "mesurer"]
+        quoi = sys.argv[2:] or ["parcourir", "nouveautes", "appels", "films", "mesurer"]
         if "parcourir" in quoi: parcourir(d)
+        if "nouveautes" in quoi: nouveautes(d)
         if "appels" in quoi: appels(d)
         if "films" in quoi: films(d)
         if "mesurer" in quoi: mesurer()

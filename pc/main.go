@@ -2,6 +2,8 @@
 //
 //	echo-system.exe          fenêtre principale
 //	messages.exe             Messages for Windows (même code, compilé avec -X main.app=messages)
+//	contacts.exe             Contacts for Windows
+//	telephone.exe            Téléphone for Windows
 //	echo-system.exe --noyau  programme de fond, lancé avec Windows
 package main
 
@@ -21,7 +23,7 @@ import (
 
 var app = "echo-system"
 
-var titres = map[string]string{"echo-system": "Echo-system", "messages": "Messages for Windows"}
+var titres = map[string]string{"echo-system": "Echo-system", "messages": "Messages for Windows", "contacts": "Contacts for Windows", "telephone": "Téléphone for Windows"}
 
 // lancer démarre un autre programme de la suite, installé dans le même dossier.
 func lancer(nom string, args ...string) error {
@@ -73,6 +75,7 @@ func joindreNoyau() (string, error) {
 func main() {
 	fond := flag.Bool("noyau", false, "programme de fond")
 	fil := flag.Int64("fil", 0, "conversation à ouvrir")
+	num := flag.String("num", "", "numéro à qui écrire")
 	flag.Parse()
 
 	if *fond {
@@ -98,7 +101,7 @@ func main() {
 		alerte(err.Error())
 		return
 	}
-	q := url.Values{"jeton": {jeton}, "app": {app}}
+	q := url.Values{"jeton": {jeton}, "app": {app}, "num": {*num}}
 	if *fil != 0 {
 		q.Set("fil", strconv.FormatInt(*fil, 10))
 	}

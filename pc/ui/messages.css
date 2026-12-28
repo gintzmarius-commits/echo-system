@@ -1,62 +1,21 @@
-body { display: grid; grid-template-columns: minmax(270px, 340px) 1fr; }
-nav { position: relative; min-height: 0; background: var(--cote); }
-nav h1 { font-size: 30px; padding: 22px 14px 12px; }
-#liste { position: absolute; inset: 0; overflow-y: auto; padding: 0 10px 92px; }
-nav ul { list-style: none; padding: 0; position: relative; }
-nav li { content-visibility: auto; contain-intrinsic-size: auto 68px; }
-#choisi { position: absolute; left: 10px; right: 10px; top: 0; border-radius: 22px; background: light-dark(#fff, #242832); box-shadow: inset 0 0 6px var(--creux), inset 0 1.4px 0 var(--reflet), 0 6px 18px -9px var(--ombre); }
-nav li button { display: grid; grid-template-columns: 48px 1fr auto; column-gap: 12px; align-items: center; width: 100%; text-align: left; padding: 10px 12px; border-radius: 22px; }
-nav li button:hover:not([aria-current=true]) { background: var(--appui); }
-nav li .corps { min-width: 0; }
-.nom, .extrait { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nom { font-weight: 500; font-size: 15.5px; }
-.extrait { color: var(--doux); font-size: 14px; }
-nav time { font-size: 12.5px; color: var(--doux); align-self: start; padding-top: 5px; }
-nav li i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); grid-column: 3; justify-self: end; scale: 0; transition: scale .16s ease-in; }
-nav li button > :is(.pastille, .corps) { grid-row: 1 / 3; }
-.nonlu i { scale: 1; transition: scale var(--ressort-duree) var(--ressort); }
-.nonlu .nom { font-weight: 700; }
-.nonlu .extrait { color: var(--texte); font-weight: 600; }
-.nonlu time { color: var(--lien); }
-#dans { font-size: 14px; letter-spacing: 0; padding: 16px 14px 6px; }
-#rien { padding: 6px 14px; }
-.bas { position: absolute; left: 14px; right: 14px; bottom: 16px; display: flex; gap: 10px; }
-.recherche { --verre: var(--verre-champ); flex: 1; min-width: 0; height: 50px; border-radius: 25px; display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--doux); }
-.recherche input { flex: 1; color: var(--texte); }
-#nouveau { width: 50px; height: 50px; }
-
-main { position: relative; min-width: 0; min-height: 0; }
 #conversation, .sortie { position: absolute; inset: 0; overflow: hidden; }
 #conversation { overflow-y: auto; padding: 88px max(24px, calc(50% - 400px)) 92px; display: flex; flex-direction: column; outline: none; }
 .fil { margin-top: auto; display: flex; flex-direction: column; }
 .sortie .fil { position: absolute; margin: 0; }
-#fond { position: absolute; inset: 0; overflow: hidden; }
-#fond:not([data-choix]) { display: none; } /* uni, tant qu'on n'a rien choisi */
-/* deux grandes courbes pâles, de la couleur du contact : le fond reste calme, et le verre a des lignes à courber */
-.courbe { --ton: light-dark(color-mix(in srgb, var(--pale, #d3e4ff) var(--p), var(--fond)), color-mix(in srgb, var(--vif, #0b57d0) calc(var(--p) * .42), var(--fond))); position: absolute; width: 76%; aspect-ratio: 1; border-radius: 50%; background: var(--ton); pointer-events: none; --p: 52%; }
-.courbe:first-child { left: 42%; bottom: calc(100% - 172px); --dehors: 20% -60%; }
-.courbe:nth-child(2) { right: 56%; top: calc(100% - 190px); --dehors: -40% 60%; }
+:is(.motif > #conversation, .sortie.motif) :is(.heure, .de, .etat) { width: fit-content; background: var(--carte); border-radius: 12px; padding: 3px 11px; }
+:is(.motif > #conversation, .sortie.motif) .heure { margin: 16px 0 9px; }
+:is(.motif > #conversation, .sortie.motif) .de { margin-left: 0; }
+.photo :is(#entete, #appeler, #retour, #joindre) { --verre: var(--verre-champ); } /* une photo peut être chargée : le nom doit rester lisible */
 /* ce qui passe sous l'en-tête s'efface un peu : le nom reste lisible */
 #conversation { mask: linear-gradient(#0000 6px, #0006 40px, #000 84px) no-repeat, linear-gradient(#000 0 0) no-repeat 100% 0 / 12px 100%; }
-main > :is(button, label, #propositions, #bandeau, form, #lecture-seule, aside) { z-index: 2; }
-#retour { display: none; position: absolute; left: 14px; top: 14px; }
-#entete { position: absolute; top: 14px; left: 0; right: 0; margin: auto; width: fit-content; max-width: calc(100% - 150px); height: 48px; border-radius: 24px; display: flex; align-items: center; gap: 10px; padding: 0 20px 0 6px; font-weight: 600; font-size: 16px; clip-path: inset(-40px round 60px); }
+#entete { position: absolute; top: 14px; left: 0; right: 0; margin: auto; width: fit-content; max-width: calc(100% - 150px); height: 48px; border-radius: 24px; display: flex; align-items: center; gap: 10px; padding: 0 20px 0 6px; font-weight: 680; font-size: 16px; overflow: clip; white-space: nowrap; }
 #entete .pastille { --t: 36px; }
-/* pendant un vol, le verre est dessiné par liquide.js */
-#liquide { position: fixed; left: 0; top: 0; z-index: 4; pointer-events: none; }
-.bas { z-index: 5; }
-.vol:not(#choisi) { z-index: 5 !important; background: none; box-shadow: none; clip-path: none; backdrop-filter: none !important; }
-.vol::before, .vol::after { display: none !important; }
-#choisi { transform-origin: 0 0; }
-#choisi.vol { box-shadow: inset 0 0 6px var(--creux), inset 0 1.4px 0 var(--reflet); }
-.partant { overflow: hidden; clip-path: inset(0 round 24px) !important; }
+.partant { position: absolute; inset: 0; display: flex; align-items: center; gap: 10px; padding: 0 20px 0 6px; } /* l'ancien nom, le temps qu'il sorte */
 #titre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #appeler { position: absolute; right: 14px; top: 14px; }
-#vide { position: absolute; inset: 0; display: grid; place-content: center; pointer-events: none; transition: scale var(--ressort-duree) var(--ressort); }
-.ouvert #vide { scale: 0; transition: none; }
 
-.heure { align-self: center; color: var(--doux); font-size: 12.5px; font-weight: 500; padding: 18px 0 9px; }
-.de { font-size: 12.5px; font-weight: 500; margin: 10px 0 2px 14px; }
+.heure { align-self: center; color: var(--doux); font-size: 12.5px; font-weight: 580; padding: 18px 0 9px; }
+.de { font-size: 12.5px; font-weight: 580; margin: 10px 0 2px 14px; }
 .message { display: grid; gap: 2px; max-width: min(74%, 520px); width: fit-content; margin-top: 2px; justify-items: start; }
 .message.debut { margin-top: 9px; }
 .message.recu { transform-origin: 0 100%; }
@@ -75,12 +34,22 @@ main > :is(button, label, #propositions, #bandeau, form, #lecture-seule, aside) 
 .image img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .fichier { display: flex; align-items: center; gap: 12px; padding: 12px 18px 12px 15px; background: var(--carte); color: var(--texte); text-decoration: none; text-align: left; max-width: 100%; }
 .fichier span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fichier strong { font-weight: 500; display: block; }
+.fichier strong { font-weight: 580; display: block; }
 .moi .fichier { background: var(--accent); color: #fff; }
 .moi .fichier .discret { color: #ffffffcc; }
+/* un son : le bouton, son onde, le temps */
+.son { display: grid; grid-template-columns: auto 150px 36px; align-items: center; gap: 12px; padding: 9px 12px 9px 9px; background: var(--carte); }
+.moi .son { background: var(--accent); color: #fff; }
+.jouer { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; }
+.moi .jouer { background: #fff; color: var(--accent); }
+.son canvas { width: 150px; height: 36px; cursor: pointer; touch-action: none; }
+.son time { font-size: 12.5px; font-weight: 580; font-variant-numeric: tabular-nums; }
+.film { position: relative; }
+.film video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.film .rond { --verre: #ffffff1f; --reflet: #ffffffa6; --reflet-2: #ffffff73; position: absolute; inset: 0; margin: auto; width: 58px; height: 58px; color: #fff; }
 .etat { transform-origin: 100% 0; align-self: flex-end; font-size: 12.5px; color: var(--doux); margin: 5px 6px 0; text-align: right; }
 .etat.echec { color: var(--rouge); }
-.etat button { color: inherit; font-weight: 700; text-decoration: underline; }
+.etat button { color: inherit; font-weight: 790; text-decoration: underline; }
 
 #ecrire { position: absolute; left: max(14px, calc(50% - 410px)); right: max(14px, calc(50% - 410px)); bottom: 16px; display: grid; grid-template-columns: auto 1fr; gap: 9px; align-items: end; }
 #joindre { width: 50px; height: 50px; }
@@ -99,57 +68,27 @@ main > :is(button, label, #propositions, #bandeau, form, #lecture-seule, aside) 
 #joints button { position: absolute; right: 5px; top: 5px; width: 26px; height: 26px; border-radius: 50%; background: #000000b3; color: #fff; display: grid; place-items: center; }
 #joints button .ic { width: 14px; height: 14px; stroke-width: 2.6; }
 #lecture-seule { position: absolute; left: 24px; right: 24px; bottom: 26px; text-align: center; }
-main.depot::after { content: "Dépose pour joindre au message"; position: absolute; inset: 12px; border-radius: 30px; border: 2px dashed var(--lien); background: color-mix(in srgb, var(--fond) 88%, transparent); display: grid; place-content: center; font-weight: 600; font-size: 17px; color: var(--lien); z-index: 5; }
+main.depot::after { content: "Dépose pour joindre au message"; position: absolute; inset: 12px; border-radius: 30px; border: 2px dashed var(--lien); background: color-mix(in srgb, var(--fond) 88%, transparent); display: grid; place-content: center; font-weight: 680; font-size: 17px; color: var(--lien); z-index: 5; }
 
-#destinataire { --verre: var(--verre-champ); clip-path: inset(-40px round 60px); position: absolute; top: 14px; left: 14px; right: 14px; height: 50px; border-radius: 25px; display: flex; align-items: center; gap: 12px; padding: 0 20px; color: var(--doux); font-weight: 500; font-size: 16px; }
+#destinataire { --verre: var(--verre-champ); clip-path: inset(-40px round 60px); position: absolute; top: 14px; left: 14px; right: 14px; height: 50px; border-radius: 25px; display: flex; align-items: center; gap: 12px; padding: 0 20px; color: var(--doux); font-weight: 580; font-size: 16px; }
 #a { flex: 1; height: 100%; color: var(--texte); }
 #propositions { position: absolute; top: 76px; left: 14px; right: 14px; list-style: none; padding: 0; max-height: calc(100% - 160px); overflow-y: auto; }
-#propositions li { padding: 7px 12px; border-radius: 20px; cursor: pointer; display: flex; align-items: center; gap: 14px; font-weight: 500; }
+#propositions li { padding: 7px 12px; border-radius: 20px; cursor: pointer; display: flex; align-items: center; gap: 14px; font-weight: 580; }
 #propositions .pastille { --t: 40px; }
-#propositions .discret { margin-left: auto; font-weight: 400; }
+#propositions .discret { margin-left: auto; font-weight: 480; }
 #propositions [aria-selected=true] { background: var(--carte); }
-#bandeau { position: absolute; bottom: 82px; left: 0; right: 0; margin: auto; width: fit-content; max-width: calc(100% - 44px); padding: 11px 20px; border-radius: 22px; font-weight: 500; font-size: 14px; }
 
-/* Le contact : un panneau de verre posé sur la conversation */
-#contact { --verre: color-mix(in srgb, var(--fond) 70%, transparent); --flou: 10; position: absolute; inset: 14px 14px 14px auto; width: min(372px, 100% - 28px); border-radius: 36px; }
-#contact > div { height: 100%; border-radius: inherit; overflow: hidden auto; padding: 0 16px 20px; scrollbar-width: none; }
-#contact header { position: sticky; top: 0; z-index: 1; display: flex; gap: 10px; padding: 14px 0; justify-content: space-between; }
-#contact header div { display: flex; gap: 10px; }
-#contact .grand { --t: 116px; margin: 0 auto 14px; cursor: default; }
-#contact button.grand { cursor: zoom-in; }
-#contact h2 { font-size: 25px; text-align: center; overflow-wrap: anywhere; }
-#contact .sous { text-align: center; margin-top: 2px; }
-#contact .actions { display: flex; justify-content: center; gap: 26px; margin: 20px 0; }
-#contact .actions button { display: grid; justify-items: center; gap: 7px; font-size: 13.5px; color: var(--doux); }
-#contact .actions .rond { width: 56px; height: 56px; }
-.carte { background: var(--verre-carte); box-shadow: inset 0 0 0 1px var(--arete), inset 0 1.4px 0 var(--reflet); border-radius: 26px; padding: 4px; margin-top: 10px; }
-.donnee { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; min-height: 54px; padding: 8px 6px 8px 14px; border-radius: 20px; }
-.donnee > .ic { color: var(--doux); }
-.donnee > .valeur { grid-column: 2; min-width: 0; overflow-wrap: anywhere; user-select: text; white-space: pre-line; }
-.donnee .discret { display: block; font-size: 13px; }
-.donnee > button { padding: 11px; border-radius: 50%; color: var(--lien); }
-.donnee > button:hover { background: var(--appui); }
-.donnee > button[title=Retirer] { color: var(--doux); }
-.donnee input, .donnee textarea { grid-column: 2; width: 100%; padding: 6px 0; resize: none; field-sizing: content; }
-.carte > .lien { display: flex; align-items: center; gap: 19px; width: 100%; min-height: 50px; padding: 0 14px; font-weight: 500; }
+/* Un PDF ou un texte */
+#document { position: fixed; inset: 0; z-index: 9; background: var(--cote); overflow: hidden; }
+#document > div { height: 100%; overflow-y: auto; padding: 84px 24px 40px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+#document img { width: min(860px, 100%); height: auto; flex: none; background: #fff; border-radius: 10px; box-shadow: 0 6px 24px -10px var(--ombre); cursor: zoom-in; }
+#document pre { width: min(860px, 100%); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+#document > .verre { position: absolute; top: 16px; }
+#document > button { right: 16px; }
+#document > a { right: 74px; color: inherit; }
+#document > p { left: 0; right: 0; margin: auto; width: fit-content; max-width: calc(100% - 280px); height: 48px; line-height: 48px; padding: 0 22px; border-radius: 24px; font-weight: 680; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* La photo en grand */
-#photo { position: fixed; inset: 0; z-index: 10; background: #000; overflow: hidden; cursor: zoom-out; }
-#photo img { position: absolute; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; }
-#photo .rond { --verre: #ffffff1f; --reflet: #ffffffa6; --reflet-2: #ffffff73; position: absolute; top: 16px; color: #fff; }
-#photo button { right: 16px; }
-#photo a { right: 74px; }
-
-/* Fenêtre étroite : la liste, puis la conversation */
 @media (max-width: 720px) {
-  body { display: block; }
-  nav, main { position: absolute; inset: 0; background: var(--fond); }
-  nav { transition: translate var(--glisse-duree) var(--glisse); }
-  main { transition: translate var(--glisse-duree) var(--glisse); }
-  body:not(.ouvert) main { translate: 100% 0; visibility: hidden; transition: translate var(--glisse-duree) var(--glisse), visibility 0s var(--glisse-duree); }
-  body.ouvert nav { translate: -26% 0; }
-  #choisi, #vide { display: none; }
-  #retour { display: grid; }
   #destinataire { left: 72px; }
   .message { max-width: 82%; }
 }

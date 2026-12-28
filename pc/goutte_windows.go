@@ -230,14 +230,16 @@ type vitrine struct {
 	plume    *plume
 	arrivee  chan avis
 	ouvrir   func(fil int64)
+	repondre func(ordre string) // à un appel : raccrocher, repondre, ou rien pour seulement l'ouvrir
+	apres    []avis             // les messages arrivés pendant que le téléphone sonnait
 	inst     uintptr
 	courant  atomic.Pointer[goutte]
 	origine  int32 // où la souris a appuyé
 	immobile bool  // pour l'essai : le bureau ne bouge pas, et la goutte se laisse photographier
 }
 
-func nouvelleVitrine(inst uintptr, ouvrir func(int64)) (*vitrine, error) {
-	v := &vitrine{arrivee: make(chan avis, 8), ouvrir: ouvrir, inst: inst}
+func nouvelleVitrine(inst uintptr, ouvrir func(int64), repondre func(string)) (*vitrine, error) {
+	v := &vitrine{arrivee: make(chan avis, 8), ouvrir: ouvrir, repondre: repondre, inst: inst}
 	pret := make(chan error)
 	go func() {
 		runtime.LockOSThread() // Direct2D et la fenêtre restent sur ce fil
@@ -254,8 +256,15 @@ func nouvelleVitrine(inst uintptr, ouvrir func(int64)) (*vitrine, error) {
 			return
 		}
 		for m := range v.arrivee {
-			if err := v.montrer(m); err != nil {
-				log.Print("goutte : ", err)
+			if m.appel && m.Nom == "" {
+				continue // il ne sonne déjà plus
+			}
+			for l := []avis{m}; len(l) > 0; l, v.apres = v.apres, nil {
+				for _, m := range l {
+					if err := v.montrer(m); err != nil {
+						log.Print("goutte : ", err)
+					}
+				}
 			}
 		}
 	}()
@@ -289,7 +298,11 @@ func (v *vitrine) declarer() error {
 					pReleaseCapture.Call()
 					g.enfle.but = 0
 					if g.lacher() && g.sortie == 0 {
-						v.ouvrir(g.pages[len(g.pages)-1].fil)
+						if g.appel {
+							v.repondre(map[int]string{0: "raccrocher", 1: "repondre"}[g.bouton(float64(x)/g.ech)])
+						} else {
+							v.ouvrir(g.pages[len(g.pages)-1].fil)
+						}
 						g.fermer(false)
 					}
 				}
@@ -347,16 +360,28 @@ func (v *vitrine) montrer(m avis) error {
 	}
 	fond, stop := regarderBureau(coin, l, h, exclue != 0)
 	defer stop()
-	alias := unsafe.Pointer(u16("Notification.SMS"))
-	pPlaySound.Call(uintptr(alias), 0, 0x10000|0x1|0x2) // le son des messages de Windows, sans bip s'il n'y en a pas
+	sonner(m)
+	defer func() {
+		if g.appel {
+			pPlaySound.Call(0, 0, 0)
+		}
+	}()
 
 	avant, montree := time.Now(), false
 	var vu *[]byte
 	for !g.finie {
 		select {
 		case m := <-v.arrivee:
-			if err := v.remplir(g, m); err != nil {
+			if g.appel && !m.appel {
+				v.apres = append(v.apres, m)
+			} else if m.appel && m.Nom == "" {
+				if g.appel {
+					g.fermer(false)
+				}
+			} else if err := v.remplir(g, m); err != nil {
 				log.Print("goutte : ", err)
+			} else if m.appel {
+				sonner(m)
 			}
 		default:
 		}
@@ -398,6 +423,15 @@ func (v *vitrine) montrer(m avis) error {
 		}
 	}
 	return nil
+}
+
+// sonner joue le son des messages de Windows, ou sa sonnerie d'appel, en boucle. Aucun bip s'il n'y en a pas.
+func sonner(m avis) {
+	alias, mode := "Notification.SMS", uintptr(0x10000|0x1|0x2)
+	if m.appel {
+		alias, mode = "Notification.Looping.Call", mode|0x8
+	}
+	pPlaySound.Call(uintptr(unsafe.Pointer(u16(alias))), 0, mode)
 }
 
 // regarderBureau relit sans arrêt ce que la goutte recouvre, pour le courber. Rien n'est gardé ni envoyé : chaque image remplace
@@ -480,12 +514,32 @@ func (v *vitrine) remplir(g *goutte, m avis) (err error) {
 			}
 		}
 	}
-	if p.titre, err = v.plume.ecrire(m.Nom, "Echo Titre", 15.5*g.ech, encre, e(264), e(22), false, false); err != nil {
+	large := 264.0
+	if m.appel {
+		large = placeBoutons[0] - rayonBouton - 90
+		for _, b := range []struct {
+			signe   string // dans la police d'icônes de Windows
+			couleur uint32
+		}{{"\uE778", 0xd93a34}, {"\uE717", 0x12a150}} {
+			d := e(2 * rayonBouton)
+			rond := disque(d, func(int, int) (uint32, uint32, uint32) { return b.couleur >> 16, b.couleur >> 8 & 255, b.couleur & 255 })
+			signe, err := v.plume.ecrire(b.signe, "Segoe MDL2 Assets", 20*g.ech, 0xffffff, d, d, true, false)
+			if err != nil {
+				return err
+			}
+			for i := 0; i < len(rond.px); i += 4 {
+				poser(rond.px[i:i+4], &signe, i/4%d, i/4/d, 99)
+			}
+			p.boutons = append(p.boutons, rond)
+		}
+	}
+	if p.titre, err = v.plume.ecrire(m.Nom, "Echo Titre", 15.5*g.ech, encre, e(large), e(22), false, false); err != nil {
 		return err
 	}
-	if p.texte, err = v.plume.ecrire(texte, "Echo Texte", 14.5*g.ech, encre, e(268), e(40), false, true); err != nil {
+	if p.texte, err = v.plume.ecrire(texte, "Echo Texte", 14.5*g.ech, encre, e(large+4), e(40), false, true); err != nil {
 		return err
 	}
+	g.appel = m.appel
 	g.ajouter(p)
 	return nil
 }

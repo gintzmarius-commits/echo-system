@@ -36,13 +36,14 @@ type config struct {
 	Tel *telephone `json:"tel,omitempty"`
 }
 
-// avis : un message qui vient d'arriver sur le téléphone. Photo est l'identifiant de celle du contact, image son contenu.
+// avis : un message qui vient d'arriver sur le téléphone, ou un appel. Photo est l'identifiant de celle du contact, image son contenu.
 type avis struct {
 	Fil   int64  `json:"fil"`
 	Nom   string `json:"nom"`
 	Texte string `json:"texte"`
 	Photo string `json:"photo"`
 	image []byte
+	appel bool // le téléphone sonne ; sans nom : il ne sonne plus
 }
 
 type noyau struct {
@@ -53,6 +54,8 @@ type noyau struct {
 	ses       *session
 	abonnes   map[chan []byte]bool
 	lecture   bool // la fenêtre Messages est au premier plan
+	sonne     bool // un appel attend une réponse
+	sonnerie  sync.Mutex
 	notifier  func(avis)
 }
 
@@ -279,6 +282,7 @@ func (n *noyau) lien(w http.ResponseWriter, r *http.Request) {
 			n.ses = nil
 		}
 		n.mu.Unlock()
+		n.suivreAppels(nil)
 		n.diffuser("etat", n.etat())
 		log.Print("téléphone déconnecté")
 	}()
@@ -327,11 +331,45 @@ func (n *noyau) lien(w http.ResponseWriter, r *http.Request) {
 				}()
 			}
 			n.diffuser("recu", p.P)
+		case p.Ev == "appels":
+			n.suivreAppels(p.P)
+			n.diffuser("appels", p.P)
 		case p.Ev != "":
 			n.diffuser(p.Ev, p.P)
 		default:
 			s.repondre(p)
 		}
+	}
+}
+
+// suivreAppels prévient quand le téléphone se met à sonner, puis quand il s'arrête.
+func (n *noyau) suivreAppels(b json.RawMessage) {
+	var p struct {
+		Liste []struct{ Etat, Nom, Photo string } `json:"liste"`
+	}
+	json.Unmarshal(b, &p)
+	a := avis{appel: true}
+	for _, x := range p.Liste {
+		if x.Etat == "sonne" {
+			a.Nom, a.Photo, a.Texte = x.Nom, x.Photo, "Appel entrant"
+		}
+	}
+	n.mu.Lock()
+	change, notifier := n.sonne != (a.Nom != ""), n.notifier
+	n.sonne = a.Nom != ""
+	n.mu.Unlock()
+	if change {
+		go func() { // la réponse du téléphone passe par la boucle qui nous appelle
+			a.image = n.photo(a.Photo)
+			n.sonnerie.Lock()
+			defer n.sonnerie.Unlock()
+			n.mu.Lock()
+			vrai := n.sonne == (a.Nom != "") // il a pu s'arrêter de sonner le temps d'avoir la photo
+			n.mu.Unlock()
+			if vrai {
+				notifier(a)
+			}
+		}()
 	}
 }
 

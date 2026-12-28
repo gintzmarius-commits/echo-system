@@ -6,7 +6,7 @@ import "fmt"
 
 // Hors Windows, seul le noyau tourne : il sert aux tests automatiques.
 func zoneNotification(n *noyau) {
-	n.notifier = func(m avis) { fmt.Println("notification", m.Nom, m.Fil, len(m.image)) }
+	n.notifier = func(m avis) { fmt.Println("notification", m.Nom, m.Fil, len(m.image), m.appel) }
 	select {}
 }
 func remettreDevant(string) bool { return false }

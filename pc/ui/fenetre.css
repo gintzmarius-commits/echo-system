@@ -1,0 +1,125 @@
+/* Ce que les fenêtres Messages, Contacts et Téléphone ont en commun : la liste à gauche, la page à droite, la fiche d'un contact, une photo en grand. */
+body { display: grid; grid-template-columns: minmax(270px, 340px) 1fr; }
+nav { position: relative; min-height: 0; background: var(--cote); }
+nav h1 { font-size: 30px; padding: 22px 14px 12px; }
+#liste { position: absolute; inset: 0; overflow-y: auto; padding: 0 10px 92px; }
+nav ul { list-style: none; padding: 0; position: relative; }
+nav li { content-visibility: auto; contain-intrinsic-size: auto 68px; }
+#choisi { position: absolute; left: 10px; right: 10px; top: 0; border-radius: 22px; background: light-dark(#fff, #242832); box-shadow: inset 0 0 6px var(--creux), inset 0 1.4px 0 var(--reflet), 0 6px 18px -9px var(--ombre); }
+.lettre { padding: 14px 14px 4px; font-weight: 680; font-size: 13.5px; color: var(--lien); contain-intrinsic-size: auto 38px !important; }
+nav li button.seul { grid-template-columns: 42px 1fr; padding: 7px 12px; }
+nav li button.seul > .pastille { --t: 42px; grid-row: 1; }
+nav li button { display: grid; grid-template-columns: 48px 1fr auto; column-gap: 12px; align-items: center; width: 100%; text-align: left; padding: 10px 12px; border-radius: 22px; }
+nav li button:hover:not([aria-current=true]) { background: var(--appui); }
+nav li .corps { min-width: 0; }
+.nom, .extrait { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nom { font-weight: 580; font-size: 15.5px; }
+.extrait { color: var(--doux); font-size: 14px; }
+nav time { font-size: 12.5px; color: var(--doux); align-self: start; padding-top: 5px; }
+nav li i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); grid-column: 3; justify-self: end; scale: 0; transition: scale .16s ease-in; }
+nav li button > :is(.pastille, .corps) { grid-row: 1 / 3; }
+.nonlu i { scale: 1; transition: scale var(--ressort-duree) var(--ressort); }
+.nonlu .nom { font-weight: 790; }
+.nonlu .extrait { color: var(--texte); font-weight: 680; }
+.nonlu time { color: var(--lien); }
+#dans { font-size: 14px; letter-spacing: 0; padding: 16px 14px 6px; }
+#rien { padding: 6px 14px; }
+.bas { position: absolute; left: 14px; right: 14px; bottom: 16px; display: flex; gap: 10px; }
+.recherche { --verre: var(--verre-champ); flex: 1; min-width: 0; height: 50px; border-radius: 25px; display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--doux); }
+.recherche input { flex: 1; color: var(--texte); }
+.bas > .rond { width: 50px; height: 50px; }
+
+main { position: relative; min-width: 0; min-height: 0; }
+/* le fond choisi : chaque nouveau s'étale par-dessus l'ancien (allure.js) */
+#fond { position: absolute; inset: 0; overflow: hidden; }
+#fond i { position: absolute; inset: 0; background: var(--fond); }
+#fond svg, .vignette svg:not(.ic) { position: absolute; inset: 0; width: 100%; height: 100%; }
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #0b63e5; }
+.motif { --carte: light-dark(#fff, #1a1d24) !important; }
+.photo { color-scheme: light; color: var(--texte); } /* une photo impose ses couleurs, quel que soit le mode de l'ordinateur */
+.sombre { color-scheme: dark; }
+main > :not(#fond, #conversation, .sortie, #vide) { z-index: 2; }
+#retour { display: none; position: absolute; left: 14px; top: 14px; }
+.bas { z-index: 5; }
+#vide { position: absolute; inset: 0; display: grid; place-content: center; pointer-events: none; transition: scale var(--ressort-duree) var(--ressort); }
+.ouvert #vide { scale: 0; transition: none; }
+#bandeau { position: absolute; bottom: 82px; left: 0; right: 0; margin: auto; width: fit-content; max-width: calc(100% - 44px); padding: 11px 20px; border-radius: 22px; font-weight: 580; font-size: 14px; }
+
+/* La fiche d'un contact : un volet de verre posé sur la page, ou la page elle-même dans Contacts */
+aside#contact { --verre: color-mix(in srgb, var(--fond) 70%, transparent); --flou: 10; position: absolute; inset: 14px 14px 14px auto; width: min(372px, 100% - 28px); border-radius: 36px; }
+#contact > div { height: 100%; border-radius: inherit; overflow: hidden auto; padding: 0 16px 20px; scrollbar-width: none; }
+section#contact { position: absolute; inset: 0; overflow: hidden; --accent: light-dark(#0b63e5, #2468e4); --lien: light-dark(#0b5bd3, #7fb2ff); }
+section#contact > div { position: absolute; inset: 0; padding: 0 max(18px, calc(50% - 270px)) 32px; }
+section#contact .carte { background: var(--verre); box-shadow: inset 0 0 7px var(--creux), inset 0 0 0 1px var(--arete), 0 8px 20px -12px var(--ombre); }
+.favori .ic { color: #f2a100; }
+.effacer { margin-top: 22px; }
+.effacer .lien { color: var(--rouge); }
+.effacer p { padding: 14px 16px 4px; }
+.effacer .choix { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; }
+.effacer .bouton { background: var(--appui); color: var(--texte); }
+.effacer .rouge { background: var(--verre); color: #fff; }
+#contact header { position: sticky; top: 0; z-index: 1; display: flex; gap: 10px; padding: 14px 0; justify-content: space-between; }
+#contact header div { display: flex; gap: 10px; }
+#contact .grand { --t: 116px; margin: 0 auto 14px; cursor: default; }
+#contact button.grand { cursor: zoom-in; }
+#contact h2 { font-size: 25px; text-align: center; overflow-wrap: anywhere; }
+#contact .sous { text-align: center; margin-top: 2px; }
+#contact .actions { display: flex; justify-content: center; gap: 26px; margin: 20px 0; }
+#contact .actions button { display: grid; justify-items: center; gap: 7px; font-size: 13.5px; color: var(--doux); }
+#contact .actions .rond { width: 56px; height: 56px; }
+.carte { background: var(--verre-carte); box-shadow: inset 0 0 0 1px var(--arete), inset 0 1.4px 0 var(--reflet); border-radius: 26px; padding: 4px; margin-top: 10px; }
+.allure { padding: 14px 12px 12px; }
+.teintes, .fonds { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px 0; justify-items: center; }
+.fonds { grid-template-columns: repeat(3, 1fr); gap: 12px 10px; margin-top: 18px; font-size: 12.5px; color: var(--doux); }
+.teintes span { display: block; width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 1.5px 1px #ffffff73, inset 0 -2px 4px #0000001f; }
+.vignette { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 100 / 74; border-radius: 15px; overflow: hidden; background: var(--fond); margin-bottom: 7px; }
+.vignette::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--arete); }
+.vignette .ic { width: 22px; height: 22px; }
+.fonds button { width: 100%; }
+.fonds [aria-pressed=true] { color: var(--texte); font-weight: 680; }
+.vignette b { position: absolute; width: 38px; height: 12px; border-radius: 6px; background: var(--carte); left: 9px; bottom: 26px; }
+.vignette b + b { left: auto; right: 9px; bottom: 9px; }
+:is(.teintes, .fonds) > i { position: absolute; border: 2.4px solid var(--texte); border-radius: 50%; pointer-events: none; }
+.fonds > i { border-radius: 19px; }
+.donnee { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; min-height: 54px; padding: 8px 6px 8px 14px; border-radius: 20px; }
+.donnee > .ic { color: var(--doux); }
+.donnee > .valeur { grid-column: 2; min-width: 0; overflow-wrap: anywhere; user-select: text; white-space: pre-line; }
+.donnee .discret { display: block; font-size: 13px; }
+.donnee > button { padding: 11px; border-radius: 50%; color: var(--lien); }
+.donnee > button:hover { background: var(--appui); }
+.donnee > button[title=Retirer] { color: var(--doux); }
+.donnee input, .donnee textarea { grid-column: 2; width: 100%; padding: 6px 0; resize: none; field-sizing: content; }
+.carte > .lien { display: flex; align-items: center; gap: 19px; width: 100%; min-height: 50px; padding: 0 14px; font-weight: 580; }
+
+/* La photo en grand */
+#photo { position: fixed; inset: 0; z-index: 10; background: #000; overflow: hidden; cursor: zoom-out; }
+#photo :is(img, video) { position: absolute; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; }
+#photo .rond { --verre: #ffffff1f; --reflet: #ffffffa6; --reflet-2: #ffffff73; position: absolute; top: 16px; color: #fff; }
+#photo > button { right: 16px; }
+#photo a { right: 74px; }
+#photo video { cursor: pointer; }
+#photo > .verre { transition: translate .4s var(--glisse); }
+.calme > .verre { translate: 0 -90px; }
+.calme { cursor: none !important; }
+#lecture { --verre: #1b1f2873; --reflet: #ffffffa6; --reflet-2: #ffffff73; position: absolute; left: 0; right: 0; bottom: 18px; margin: auto; width: min(720px, 100% - 36px); height: 58px; border-radius: 29px; display: flex; align-items: center; gap: 14px; color: #fff; padding: 0 4px; }
+.calme > #lecture { translate: 0 110px; }
+#lecture button { width: 50px; height: 50px; display: grid; place-items: center; }
+#lecture span { font-size: 13px; font-weight: 580; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#lecture.muet button:last-child { opacity: .5; }
+#lecture input { flex: 1; appearance: none; height: 50px; cursor: pointer; }
+#lecture input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(#fff 0 0) no-repeat 0 / var(--k, 0%) 100%, #ffffff4d; }
+#lecture input::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #fff; transition: scale var(--ressort-duree) var(--ressort); }
+#lecture input:active::-webkit-slider-thumb { scale: 1.6; }
+
+/* Fenêtre étroite : la liste, puis la conversation */
+@media (max-width: 720px) {
+  body { display: block; }
+  nav, main { position: absolute; inset: 0; background: var(--fond); }
+  nav { transition: translate var(--glisse-duree) var(--glisse); }
+  main { transition: translate var(--glisse-duree) var(--glisse); }
+  body:not(.ouvert) main { translate: 100% 0; visibility: hidden; transition: translate var(--glisse-duree) var(--glisse), visibility 0s var(--glisse-duree); }
+  body.ouvert nav { translate: -26% 0; }
+  #choisi, #vide { display: none; }
+  #retour { display: grid; }
+  section#contact header { padding-left: 58px; }
+}

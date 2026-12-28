@@ -17,7 +17,8 @@ import (
 func TestGoutte(t *testing.T) {
 	ouvert := make(chan int64, 1)
 	inst, _, _ := pGetModule.Call(0)
-	v, err := nouvelleVitrine(inst, func(fil int64) { ouvert <- fil })
+	ordre := make(chan string, 1)
+	v, err := nouvelleVitrine(inst, func(fil int64) { ouvert <- fil }, func(o string) { ordre <- o })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,6 +99,29 @@ func TestGoutte(t *testing.T) {
 	photographier("11-apres")
 	if fenetre() != 0 {
 		t.Fatal("la fenêtre de la goutte est restée")
+	}
+
+	// Un appel reste tant qu'il sonne, fait attendre les messages, et ses boutons répondent.
+	v.arrivee <- avis{Nom: "Maman", Texte: "Appel entrant", appel: true}
+	time.Sleep(7500 * time.Millisecond)
+	v.arrivee <- avis{Fil: 7, Nom: "Zoé", Texte: "Tu es là ?"}
+	photographier("12-appel")
+	x := uintptr(largeurFenetre() - margeGoutte - largeurGoutte + placeBoutons[1])
+	envoyer.Call(fenetre(), 0x201, 1, 80<<16|x)
+	envoyer.Call(fenetre(), 0x202, 0, 80<<16|x)
+	select {
+	case o := <-ordre:
+		if o != "repondre" {
+			t.Fatalf("le bouton vert a fait « %s »", o)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("le bouton vert n'a rien fait")
+	}
+	v.arrivee <- avis{appel: true}
+	time.Sleep(2500 * time.Millisecond)
+	photographier("13-message-apres")
+	if fenetre() == 0 {
+		t.Fatal("le message arrivé pendant l'appel n'est pas montré ensuite")
 	}
 }
 
