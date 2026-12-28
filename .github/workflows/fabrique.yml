@@ -80,7 +80,7 @@ jobs:
           script: python3 -u scripts/essai_${{ matrix.essai }}.py essai.apk 2>&1 | tee captures.txt; mkdir -p captures; mv captures.txt captures/${{ matrix.essai }}-essai.txt; grep -q 'TOUT EST BON' captures/${{ matrix.essai }}-essai.txt
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: captures-${{ matrix.essai }}, path: captures }
+        with: { name: "captures-${{ matrix.essai }}", path: captures }
 
   essai-windows:
     needs: pc
