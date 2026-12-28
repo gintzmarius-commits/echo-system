@@ -19,13 +19,19 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Facultatif : la goutte de verre d'un nouveau message, par-dessus les autres applis. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Echo-pay regarde si le NFC est allumé et quelle appli paie. Il ne lit ni n'émet aucune carte. -->
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-permission android:name="android.permission.NFC_PREFERRED_PAYMENT_INFO" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <queries>
         <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
-        <!-- Google Wallet, qu'ouvre le bouton « Payer » d'Echo-pay -->
+        <!-- Echo-pay : l'appli qui paie en magasin, derrière son écran « Payer » -->
         <package android:name="com.google.android.apps.walletnfcrel" />
+        <intent><action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" /></intent>
+        <intent><action android:name="android.nfc.cardemulation.action.OFF_HOST_APDU_SERVICE" /></intent>
     </queries>
 
     <!-- cleartext : la liaison sur le Wi-Fi est chiffrée par Lien.kt, pas par TLS -->
