@@ -2,6 +2,8 @@
 # Le certificat est créé pour l'occasion et sa clé n'est jamais gardée : l'installateur ne lui fait confiance que le temps de poser ce paquet.
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
+cargo test --release
+if ($LASTEXITCODE) { throw 'cargo test' }
 cargo build --release
 if ($LASTEXITCODE) { throw 'cargo' }
 $sortie = Join-Path $PSScriptRoot '..\..\out'

@@ -3,7 +3,7 @@ import ctypes, pathlib, subprocess, sys, tempfile, time
 
 from PIL import ImageGrab
 
-from pc import api, attendre
+from pc import api, attendre, dossier
 
 SORTIE = pathlib.Path("captures")
 SORTIE.mkdir(exist_ok=True)
@@ -28,6 +28,19 @@ attendre("le programme mains libres répond", lambda: api("etat")["mains"]["etat
 certificats = subprocess.run(["powershell", "-c", "Get-ChildItem Cert:\\LocalMachine\\TrustedPeople | Select -Expand Subject"], capture_output=True, text=True).stdout
 assert "Echo-system" not in certificats, certificats
 assert api("etat")["radio"] is False  # ce Windows n'a pas de Bluetooth
+
+# Les écouteurs : une vidéo qui démarre dans une autre appli est remarquée.
+video = pathlib.Path("android/app/src/essai/assets/vue.mp4").resolve().as_uri()
+lecteur = subprocess.Popen(["powershell", "-c", f"""
+[void][Windows.Media.Playback.MediaPlayer,Windows.Media.Playback,ContentType=WindowsRuntime]
+[void][Windows.Media.Core.MediaSource,Windows.Media.Core,ContentType=WindowsRuntime]
+$p = [Windows.Media.Playback.MediaPlayer]::new()
+$p.IsLoopingEnabled = $true
+$p.Source = [Windows.Media.Core.MediaSource]::CreateFromUri('{video}')
+$p.Play()
+Start-Sleep 90"""])
+attendre("la lecture d'une autre appli est remarquée", lambda: "une lecture démarre sur le PC" in (dossier() / "journal.txt").read_text("utf-8", "replace"), 40)
+lecteur.kill()
 
 pousse = pathlib.Path(tempfile.mkdtemp()) / "pousse"
 subprocess.Popen([sys.executable, "scripts/faux_tel.py", api("associer", {})["code"], str(pousse)])

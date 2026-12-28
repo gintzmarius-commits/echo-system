@@ -5,7 +5,10 @@
 //! Le noyau le lance et lui parle ligne par ligne.
 //!   reçu : « AABBCCDDEEFF pc », l'adresse Bluetooth du téléphone ou « - », puis où doit sortir l'appel en cours : pc, tel, ou « - » pour ne toucher à rien
 //!   écrit : « pret 1 pc détail » : l'état, si le téléphone est joignable en mains libres, où sort l'appel en cours, et une précision pour le journal
+//! Les lignes qui commencent par « casque » parlent des écouteurs : casque.rs.
 #![windows_subsystem = "windows"]
+
+mod casque;
 
 use std::collections::HashMap;
 use std::io::{self, BufRead, Write};
@@ -57,6 +60,12 @@ fn attendre<T: RuntimeType + 'static>(op: IAsyncOperation<T>, secondes: u64) -> 
         sleep(Duration::from_millis(20));
     }
     op.GetResults()
+}
+
+fn dire_ligne(l: &str) {
+    let mut s = io::stdout().lock();
+    let _ = writeln!(s, "{l}");
+    let _ = s.flush();
 }
 
 fn hexa(s: &str) -> String {
@@ -169,10 +178,16 @@ fn main() {
     unsafe { let _ = RoInitialize(RO_INIT_MULTITHREADED); }
     let (tx, rx) = mpsc::channel();
     let t = tx.clone();
+    let (tc, rc) = mpsc::channel();
+    let reveil = tc.clone();
+    std::thread::spawn(move || casque::conduire(rc, reveil)); // à part : connecter le téléphone prend parfois trente secondes
     std::thread::spawn(move || {
         for l in io::stdin().lock().lines() {
             match l {
-                Ok(l) => { let _ = t.send(Avis::Ordre(l)); }
+                Ok(l) => match l.strip_prefix("casque ") {
+                    Some(o) => { let _ = tc.send(o.to_string()); }
+                    None => { let _ = t.send(Avis::Ordre(l)); }
+                },
                 Err(_) => break,
             }
         }
@@ -183,8 +198,7 @@ fn main() {
     let mut dire = move |etat: &str, relie: bool, son: Option<bool>, detail: &str| {
         let l = format!("{etat} {} {} {detail}", relie as u8, match son { Some(true) => "pc", Some(false) => "tel", None => "-" });
         if l != dit {
-            let _ = writeln!(io::stdout(), "{l}");
-            let _ = io::stdout().flush();
+            dire_ligne(&l);
             dit = l;
         }
     };
