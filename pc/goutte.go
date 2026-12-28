@@ -202,7 +202,7 @@ var courbes = func() (t struct{ devie, doux, creux, dos, face, nuit, ombre [400]
 		m := math.Min(1, math.Max(0, (x-4)/10))
 		t.doux[i] = float32(m * m * (3 - 2*m)) // 0 : bords nets, 1 : milieu adouci, pour lire le texte
 		cloche := func(c, l float64) float32 { return float32(math.Exp(-(x - c) * (x - c) / (l * l))) }
-		t.creux[i], t.dos[i], t.face[i], t.nuit[i] = cloche(2.6, 2.4), cloche(5.5, 4), cloche(5, 3.5), cloche(2, 4)
+		t.creux[i], t.dos[i], t.face[i], t.nuit[i] = cloche(0.5, 0.7), cloche(5.5, 4), cloche(5, 3.5), cloche(2, 4)
 		t.ombre[i] = float32(math.Exp(-x/11)*0.17 + math.Exp(-x/2.2)*0.05)
 	}
 	return
@@ -368,8 +368,8 @@ func (g *goutte) dessiner(dst, fond []byte, l, h int) {
 			if g.sombre {
 				lum = min(1, max(0, 1.3-p))*(0.13+0.55*face*racine(face)+0.34*dos*dos) + courbes.nuit[q]*(face*face*0.1+dos*dos*0.06)
 			} else {
-				creux = courbes.creux[q] * (0.05 + 0.07*face + 0.03*dos)
-				lum = min(1, max(0, 1.6-p))*(0.55+0.45*max(face, dos*dos)) + courbes.dos[q]*dos*racine(dos)*0.35 + courbes.face[q]*face*face*0.25
+				creux = courbes.creux[q] * 0.09
+				lum = min(1, max(0, 1.6-p))*(0.55+0.45*max(face, dos*dos))*0.5 + courbes.dos[q]*dos*racine(dos)*0.35 + courbes.face[q]*face*face*0.25
 			}
 			lum = min(1, lum)
 			sombreur := [3]float32{97, 66, 43}

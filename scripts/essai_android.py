@@ -4,10 +4,10 @@ import base64, io, os, pathlib, re, subprocess, sys, time
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-from android import adb, capture, ecrire, ouvrir, toucher, voir
+from android import adb, capture, ecrire, elements, ouvrir, toucher, voir
 from operateur import PORT, ouvrir_operateur, recus
 from pc import URL, api, attendre, jeton
-from vues_android import appels, mesurer, parcourir, preparer
+from vues_android import appels, mesurer, parcourir, pay, preparer
 
 SORTIE = pathlib.Path("captures")
 SORTIE.mkdir(exist_ok=True)
@@ -92,9 +92,12 @@ try:
     assert any(x["fil"] == f["id"] for x in api("tel/chercher", {"q": "va demain"}))
     print("ok : recherche dans les messages")
 
+    # Sans que Téléphone soit l'appli d'appel : le PC montre quand même qui on appelle, et raccroche.
     assert api("tel/appeler", {"num": "0639981201"}) is True
-    attendre("le PC lance un appel sur le téléphone", lambda: b"DIALING" in adb("shell", "dumpsys", "telecom") or b"ACTIVE" in adb("shell", "dumpsys", "telecom"))
-    adb("shell", "input", "keyevent", "ENDCALL")
+    a = attendre("le PC lance un appel sur le téléphone et le suit", lambda: (lambda e: e["liste"] and e)(api("tel/appels", {})))
+    assert a["pc"] and not a["defaut"] and a["liste"][0]["nom"] == "Inès Martin" and a["liste"][0]["etat"] == "ligne", a
+    assert api("tel/raccrocher", {}) is True
+    attendre("raccroché du PC, sans être l'appli d'appel", lambda: not api("tel/appels", {})["liste"])
     time.sleep(3)
 
     with sync_playwright() as p:
@@ -110,6 +113,7 @@ try:
     attendre("la liaison revient toute seule", lambda: api("etat")["connecte"], 90)
 
     parcourir(SORTIE)
+    pay(SORTIE)
     appels(SORTIE)
     mesurer()
 
@@ -120,14 +124,33 @@ try:
     a = attendre("le PC voit le téléphone sonner", en_cours)[0]
     assert a["etat"] == "sonne" and a["nom"] == "Maman", a
     assert api("tel/repondre", {}) is True
-    attendre("décroché depuis le PC", lambda: en_cours()[0]["etat"] == "actif")
+    attendre("décroché depuis le PC", lambda: en_cours()[0]["etat"] == "actif" and api("tel/appels", {})["pc"])
     assert api("tel/micro", {"coupe": True}) is True and api("tel/touche", {"t": "5"}) is True and api("tel/hautparleur", {"oui": True}) is True
     attendre("micro coupé et haut-parleur mis depuis le PC", lambda: (lambda e: e["muet"] and e["hautparleur"])(api("tel/appels", {})))
     capture(SORTIE, "38-appel-pris-du-pc")
     assert api("tel/raccrocher", {}) is True
     attendre("raccroché depuis le PC", lambda: not en_cours())
     attendre("l'appel est dans le journal du PC", lambda: api("tel/journal", {})[0]["nom"] == "Maman")
+    # Ce qu'on fait sur un appareil ne s'ouvre pas sur l'autre.
+    adb("shell", "input", "keyevent", "HOME")
+    devant = lambda: re.search(r"topResumedActivity=.*", adb("shell", "dumpsys", "activity", "activities").decode())[0]
+    assert api("tel/appeler", {"num": "0639981201"}) is True
+    attendre("le PC appelle", en_cours)
+    time.sleep(3)
+    assert "echosystem" not in devant() and api("tel/appels", {})["pc"], devant()
+    capture(SORTIE, "39-appel-du-pc-vu-du-telephone")
+    api("tel/raccrocher", {})
+    attendre("raccroché", lambda: not en_cours())
+    ouvrir("TelephoneActivity", "-a", "android.intent.action.DIAL", "-d", "tel:0639981202")
+    toucher("Appeler")
+    attendre("le téléphone appelle", en_cours)
+    assert not api("tel/appels", {})["pc"]
+    toucher("Raccrocher")
+    attendre("raccroché", lambda: not en_cours())
+    print("ok : chaque appel reste sur l'appareil qui le mène")
     adb("shell", "cmd", "role", "remove-role-holder", "android.app.role.DIALER", "fr.echosystem")
+    time.sleep(5)  # Android arrête l'appli qui perd ce rôle
+    attendre("la liaison revient d'elle-même", lambda: api("etat")["connecte"], 90)
 
     # Une photo part en MMS, vers un faux opérateur. Android relit et range le message envoyé : son format est bon.
     galerie = re.findall(r"_id=(\d+)", base("content://media/external/images/media", "--projection", "_id"))[-1]  # la photo que parcourir() a enregistrée
@@ -160,6 +183,33 @@ try:
     capture(SORTIE, "42-photo-envoyee")
     m = messages(next(x for x in api("tel/fils", {}) if x["nom"] == "Lucas Bernard"))[0]
     assert m["sens"] == "envoye" and m["pieces"][0]["type"] == "image/jpeg", m
+
+    # Supprimer une discussion : d'abord du PC seulement, puis du téléphone, puis des deux.
+    nommee = lambda nom: next((x for x in api("tel/fils", {}) if x["nom"] == nom), None)
+    ines = nommee("Ines RCS")
+    assert api("tel/effacer", {"fil": ines["id"], "partout": False}) is True
+    assert not nommee("Ines RCS")
+    ouvrir("MessagesActivity")
+    voir("Messages")
+    toucher("Ines RCS", tenir=True)
+    voir("Supprimer")
+    capture(SORTIE, "43-options")
+    toucher("Supprimer")
+    voir("Supprimer de ce téléphone")
+    capture(SORTIE, "44-supprimer")
+    toucher("Supprimer de ce téléphone")
+    time.sleep(3)
+    assert all(e[0] != "Ines RCS" for e in elements()), elements()
+    capture(SORTIE, "45-supprimee")
+    toucher("Lucas Bernard", tenir=True)
+    toucher("Supprimer")
+    toucher("Supprimer aussi sur*")
+    attendre("supprimée du téléphone, elle disparaît aussi du PC", lambda: not nommee("Lucas Bernard"))
+    assert api("tel/effacer", {"fil": f["id"], "partout": True}) is True
+    assert all(x["id"] != f["id"] for x in api("tel/fils", {})) and not messages(f)
+    adb("emu", "sms", "send", "0639981204", "Me revoila")
+    attendre("elle revient avec un nouveau message", lambda: fil("Me revoila"))
+    assert [m["texte"] for m in messages(f)] == ["Me revoila"], messages(f)
     print("TOUT EST BON")
 finally:
     capture(SORTIE, "99-fin")

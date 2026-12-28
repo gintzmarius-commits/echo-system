@@ -60,7 +60,7 @@ def ecrire(texte):
 
 def retour():
     adb("shell", "input", "keyevent", "BACK")
-    time.sleep(1)
+    time.sleep(2.5)  # le temps qu'un émulateur lent finisse de fermer : un appui trop tôt se perd
 
 
 def ouvrir(activite, *extras):

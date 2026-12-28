@@ -1,4 +1,4 @@
-// Téléphone for Windows : le journal du téléphone, un clavier, et l'appel en cours. La voix reste sur le téléphone : Android ne la confie à aucune appli.
+// Téléphone for Windows : le journal du téléphone, un clavier, et l'appel mené d'ici.
 import { $, ecouter, el, icone, pastille, synchroniser, teinteDe } from "./base.js";
 import { DOUX, REBOND, basculer, cascade, venir } from "./mouvement.js";
 import { DE_GAUCHE, appeler, bandeau, chiffres, correspond, dateCourte, deplacerChoix, direEtat, etroit, joliNumero, moment, sansAccent, tel } from "./commun.js";
@@ -127,7 +127,9 @@ const pousse = { translate: "0 110%" }, tombe = { translate: "0 -110%" };
 function montrerAppel(a) {
   sons = a;
   $("#defaut").hidden = a.defaut;
-  const l = a.liste, c = l.find((x) => x.etat === "sonne") ?? l.find((x) => x.etat !== "pause") ?? l[0], avant = appel, boite = $("#appel");
+  $("#appel").classList.toggle("simple", !a.defaut); // vu de loin, l'appel se prend et se raccroche, c'est tout
+  // Un appel mené sur le téléphone reste là-bas. Seule la sonnerie est commune.
+  const l = a.liste.filter((x) => a.pc !== false || x.etat === "sonne"), c = l.find((x) => x.etat === "sonne") ?? l.find((x) => x.etat !== "pause") ?? l[0], avant = appel, boite = $("#appel");
   appel = c ?? null;
   if (c) {
     clearTimeout(fin);
@@ -155,7 +157,7 @@ function montrerAppel(a) {
     boite.classList.add("fini");
     boite.classList.remove("sonne", "tapant");
     boite.querySelector("[data-ordre=touches]").ariaPressed = "false";
-    $("#etat").textContent = "Appel terminé";
+    $("#etat").textContent = a.liste.length ? "Pris sur le téléphone" : "Appel terminé";
     fin = setTimeout(() => {
       basculer(boite, false, tombe);
       basculer($("#clavier"), true, pousse, DOUX);
@@ -167,7 +169,7 @@ function montrerAppel(a) {
 function battre() {
   if (!appel) return;
   const s = Math.max(0, Math.floor((Date.now() - debut) / 1000)), deux = (n) => String(n).padStart(2, "0");
-  $("#etat").textContent = ({ sonne: "Appel entrant", appelle: "Appel…", pause: "En attente" }[appel.etat] ?? (s >= 3600 ? Math.floor(s / 3600) + ":" + deux(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ":" + deux(s % 60)) + $("#appel").dataset.autre;
+  $("#etat").textContent = ({ sonne: "Appel entrant", appelle: "Appel…", pause: "En attente", ligne: "Appel en cours" }[appel.etat] ?? (s >= 3600 ? Math.floor(s / 3600) + ":" + deux(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ":" + deux(s % 60)) + $("#appel").dataset.autre;
 }
 setInterval(battre, 500);
 const ordonner = (m, p = {}) => tel(m, p).catch(dire);

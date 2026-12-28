@@ -1,9 +1,10 @@
 import { $, el, api, ecouter, icone, image, pastille, synchroniser } from "./base.js";
-import { VIF, DOUX, NET, REBOND, venir, partir, glisser, cadre, cascade, basculer, etirer } from "./mouvement.js";
+import { VIF, DOUX, NET, REBOND, SORTIE, venir, partir, glisser, cadre, cascade, basculer, etirer } from "./mouvement.js";
 import { DE_GAUCHE, SUR_PLACE, appeler, bandeau, chiffres, correspond, dateCourte, deplacerChoix, direEtat, estNumero, etroit, heure, joliNumero, memeNumero, minuit, moment, sansAccent, tel } from "./commun.js";
 import { fermerContact, hote, ouvrirContact, ouvrirGroupe } from "./contact.js";
 import { choixAllure, habiller } from "./allure.js";
 import { film, ouvrirDocument, silence, son } from "./lecteur.js";
+import { menu } from "./menu.js";
 import { ouvrirPhoto } from "./photo.js";
 
 let fils = [];
@@ -34,6 +35,7 @@ function remplir(li, f, extrait, date, nonlu, clic) {
   const b = li.firstChild;
   b.className = "touche" + (nonlu ? " nonlu" : "");
   b.onclick = clic;
+  b.oncontextmenu = (e) => options(f, e);
   b.onpointerenter = () => (survol = setTimeout(precharger, 50, f));
   b.onpointerleave = () => clearTimeout(survol);
   pastille(b.querySelector(".pastille"), f.nom, f.photo, f.nums.length > 1);
@@ -60,6 +62,36 @@ function dessinerFils() {
   if (!q) trouver([]);
   $("#rien").hidden = !q || liste.length > 0 || $("#trouves").children.length > 0;
   deplacerChoix();
+}
+/** Le clic droit sur une discussion. */
+function options(f, e) {
+  const seul = f.nums.length === 1 && !f.app && estNumero(f.nums[0]);
+  menu(e, f.nom, [
+    ["Bulle", "Ouvrir", () => void ouvrir(f)],
+    seul && ["Appeler", "Appeler", () => void appeler(f.nums[0])],
+    ["Personne", seul ? "Voir le contact" : "Voir les détails", () => { if (f.id !== actif?.id) ouvrir(f); voirContact(f); }],
+    f.nonlus > 0 && ["Valider", "Marquer comme lu", () => { f.nonlus = 0; tel("lu", { fil: f.id }).catch(() => {}); dessinerFils(); }],
+    ["Poubelle", "Supprimer", () => ({
+      titre: "Supprimer cette discussion ?",
+      texte: `${f.nom}. Elle revient si un nouveau message arrive.${f.app ? "" : " Les messages restent dans Google Messages."}`,
+      lignes: [["Ordinateur", "Supprimer de ce PC", () => void supprimer(f, false), true], ["Telephone", "Supprimer aussi du téléphone", () => void supprimer(f, true), true], ["Croix", "Garder", () => {}]],
+    }), true],
+  ]);
+}
+async function supprimer(f, partout) {
+  const li = $("#fils").connus?.get(f.id);
+  const depart = partir(li, DE_GAUCHE, SORTIE, { fill: "forwards" });
+  try {
+    await Promise.all([depart, tel("effacer", { fil: f.id, partout })]);
+  } catch (e) {
+    li?.getAnimations().forEach((a) => a.cancel());
+    return bandeau(e.message, 6000);
+  }
+  fils = fils.filter((x) => x.id !== f.id);
+  vus.delete(f.id);
+  brouillons.delete(f.id);
+  if (actif?.id === f.id) { changer(null); brouillons.delete(f.id); }
+  dessinerFils();
 }
 // Le téléphone cherche aussi dans le texte des messages.
 let recherche = 0;
@@ -431,7 +463,8 @@ $("#texte").onkeydown = (e) => {
 /* ---- Contact et appel */
 
 $("#appeler").onclick = () => appeler(actif.nums[0]);
-$("#entete").onclick = () => (actif.nums.length === 1 && !actif.app ? ouvrirContact({ num: actif.nums[0], nom: actif.nom, photo: actif.photo }) : ouvrirGroupe(actif));
+const voirContact = (f) => void (f.nums.length === 1 && !f.app ? ouvrirContact({ num: f.nums[0], nom: f.nom, photo: f.photo }) : ouvrirGroupe(f));
+$("#entete").onclick = () => voirContact(actif);
 hote.ecrire = (num, nom) => { fermerContact(); ecrireA(num, nom); };
 hote.allure = () => actif?.id && choixAllure(actif);
 

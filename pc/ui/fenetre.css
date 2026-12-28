@@ -5,7 +5,7 @@ nav h1 { font-size: 30px; padding: 22px 14px 12px; }
 #liste { position: absolute; inset: 0; overflow-y: auto; padding: 0 10px 92px; }
 nav ul { list-style: none; padding: 0; position: relative; }
 nav li { content-visibility: auto; contain-intrinsic-size: auto 68px; }
-#choisi { position: absolute; left: 10px; right: 10px; top: 0; border-radius: 22px; background: light-dark(#fff, #242832); box-shadow: inset 0 0 6px var(--creux), inset 0 1.4px 0 var(--reflet), 0 6px 18px -9px var(--ombre); }
+#choisi { position: absolute; left: 10px; right: 10px; top: 0; border-radius: 22px; background: light-dark(#fff, #242832); box-shadow: inset 0 1.4px 0 var(--reflet), 0 6px 18px -9px var(--ombre); }
 .lettre { padding: 14px 14px 4px; font-weight: 680; font-size: 13.5px; color: var(--lien); contain-intrinsic-size: auto 38px !important; }
 nav li button.seul { grid-template-columns: 42px 1fr; padding: 7px 12px; }
 nav li button.seul > .pastille { --t: 42px; grid-row: 1; }
@@ -50,7 +50,7 @@ aside#contact { --verre: color-mix(in srgb, var(--fond) 70%, transparent); --flo
 #contact > div { height: 100%; border-radius: inherit; overflow: hidden auto; padding: 0 16px 20px; scrollbar-width: none; }
 section#contact { position: absolute; inset: 0; overflow: hidden; --accent: light-dark(#0b63e5, #2468e4); --lien: light-dark(#0b5bd3, #7fb2ff); }
 section#contact > div { position: absolute; inset: 0; padding: 0 max(18px, calc(50% - 270px)) 32px; }
-section#contact .carte { background: var(--verre); box-shadow: inset 0 0 7px var(--creux), inset 0 0 0 1px var(--arete), 0 8px 20px -12px var(--ombre); }
+section#contact .carte { background: var(--verre); box-shadow: inset 0 0 0 1px var(--arete), 0 8px 20px -12px var(--ombre); }
 .favori .ic { color: #f2a100; }
 .effacer { margin-top: 22px; }
 .effacer .lien { color: var(--rouge); }
@@ -90,6 +90,15 @@ section#contact .carte { background: var(--verre); box-shadow: inset 0 0 7px var
 .donnee > button[title=Retirer] { color: var(--doux); }
 .donnee input, .donnee textarea { grid-column: 2; width: 100%; padding: 6px 0; resize: none; field-sizing: content; }
 .carte > .lien { display: flex; align-items: center; gap: 19px; width: 100%; min-height: 50px; padding: 0 14px; font-weight: 580; }
+
+/* Le menu d'un clic droit (menu.js) */
+#menu { --verre: color-mix(in srgb, var(--fond) 66%, transparent); --flou: 8; position: fixed; z-index: 20; width: max-content; min-width: 220px; max-width: min(320px, 100vw - 16px); border-radius: 26px; padding: 6px; overflow: hidden; }
+#menu button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 44px; padding: 0 16px 0 14px; border-radius: 20px; text-align: left; font-weight: 580; }
+#menu button:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--texte) 9%, transparent); outline: none; }
+#menu .danger { color: var(--rouge); }
+#menu p { padding: 10px 14px 8px; font-size: 14px; color: var(--doux); }
+#menu b { display: block; font-size: 16px; font-weight: 720; color: var(--texte); margin-bottom: 3px; }
+nav li .tenu:not([aria-current=true]) { background: var(--appui); }
 
 /* La photo en grand */
 #photo { position: fixed; inset: 0; z-index: 10; background: #000; overflow: hidden; cursor: zoom-out; }

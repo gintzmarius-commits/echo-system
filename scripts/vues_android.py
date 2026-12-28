@@ -1,5 +1,5 @@
 """Parcourt les applis Android sur un émulateur rempli, comme le ferait un doigt, et photographie chaque page."""
-import pathlib, sys, time
+import pathlib, subprocess, sys, time
 
 from android import Film, adb, capture, ecrire, elements, fluidite, ouvrir, retour, toucher, voir
 from pc import attendre
@@ -184,6 +184,7 @@ def nouveautes(d):
     adb("shell", "cmd", "uimode", "night", "yes")
     c("53-nuit-vagues")
     adb("shell", "cmd", "uimode", "night", "no")
+    adb("shell", "settings", "put", "global", "heads_up_notifications_enabled", "1")
 
 
 def mesurer():
@@ -201,9 +202,95 @@ def mesurer():
     glisser = lambda: [adb("shell", "input", "swipe", "540", "1700", "540", "700", "250") or time.sleep(.3) or adb("shell", "input", "swipe", "540", "700", "540", "1700", "250") for _ in range(4)]
     glisser()  # une fois à vide : Android compile ce qu'il découvre
     print("défilement de la liste :", fluidite(glisser))
+    for _ in range(4):  # un geste raté laisse la liste plus bas
+        adb("shell", "input", "swipe", "540", "700", "540", "1700", "250")
+    time.sleep(1)
     print("ouvrir une conversation :", fluidite(lambda: toucher("Inès Martin") or time.sleep(1)))
     print("défilement de la conversation :", fluidite(glisser))
     retour()
+
+
+def pay(d):
+    """Echo-pay : la pile de cartes, un code à montrer, une carte tapée à la main."""
+    c = lambda nom: capture(d, nom)
+    ouvrir("PayActivity")
+    voir("Tes cartes, ici")
+    c("60-pay-vide")
+    ouvrir("EssaiActivity", "--ez", "cartes", "true")
+    attendre("une image et un PDF ont donné leur code", lambda: b"cartes rang" in adb("logcat", "-d", "-s", "Echo:I"))
+    ouvrir("PayActivity")
+    voir("Piscine")
+    c("61-pay")
+    lent = lambda k: adb("shell", "settings", "put", "global", "animator_duration_scale", str(k))
+    lent(6)
+    with Film(d, "h1-carte"):
+        toucher("Piscine")
+        time.sleep(5)
+        retour()
+        time.sleep(5)
+    lent(1)
+    for nom, vue in (("Boulangerie du port", "62-barres"), ("Piscine", "63-qr"), ("Train pour Montpellier", "64-aztec")):
+        toucher(nom)
+        voir("Code de " + nom)
+        c(vue)
+        retour()
+    toucher("Ajouter une carte")
+    voir("Taper le numéro")
+    c("65-ajouter")
+    toucher("Taper le numéro")
+    toucher("Nom")
+    ecrire("Cinema")
+    toucher("Numéro sous le code-barres")
+    ecrire("4111111111111111")
+    toucher("Enregistrer")
+    time.sleep(1)
+    c("66-carte-bancaire-refusee")
+    for _ in range(16):
+        adb("shell", "input", "keyevent", "67")
+    ecrire("CINE-00731")
+    adb("shell", "input", "keyevent", "111")  # ferme le clavier, sauf sur certaines versions
+    time.sleep(1)
+    if not any(e[0] == "Couleur 3" for e in elements()):
+        retour()
+    toucher("Couleur 3")
+    c("67-nouvelle")
+    toucher("Enregistrer")
+    voir("Code de Cinema")
+    c("68-enregistree")
+    toucher("Supprimer la carte")
+    toucher("Supprimer")
+    voir("Echo-pay")
+    assert not any(e[0] == "Cinema" for e in elements()), "la carte supprimée est encore là"
+    toucher("Payer")
+    c("69-payer-ici")
+    for etat, titre in (("COUPE", "Allume le NFC"), ("INTROUVABLE", "Quelle appli paie ?"), ("PRET", "Approche ton téléphone")):
+        ouvrir("EssaiActivity", "--es", "paiement", etat)
+        ouvrir("PayActivity")
+        voir(titre)
+        c(f"69-payer-{etat.lower()}")
+    toucher("Changer le nom et la couleur")
+    toucher("Couleur 2")
+    c("72-payer-couleur")
+    retour()
+    toucher("Ajouter ou changer de carte")
+    voir("Google Wallet n'est pas installé")
+    c("73-sans-wallet")
+    retour()
+    retour()
+    voir("Médiathèque")
+    lent(6)
+    with Film(d, "h2-payer"):
+        toucher("Payer")
+        time.sleep(5)
+        retour()
+        time.sleep(5)
+    lent(1)
+    adb("shell", "cmd", "uimode", "night", "yes")
+    time.sleep(1)
+    c("70-nuit-pay")
+    toucher("Médiathèque")
+    c("71-nuit-code")
+    adb("shell", "cmd", "uimode", "night", "no")
 
 
 def appels(d):
@@ -232,14 +319,13 @@ def appels(d):
     toucher("Refuser")
     time.sleep(3)
 
-    ouvrir("TelephoneActivity")
-    toucher("Clavier")
+    ouvrir("TelephoneActivity", "-a", "android.intent.action.DIAL", "-d", "tel:")  # un clavier vide : parcourir() y a laissé un numéro
     for t in "0639981205":
         toucher(t)
     toucher("Appeler")
-    voir("Appel…")
+    voir("Raccrocher")
     capture(d, "35-appel-sortant")
-    adb("emu", "gsm", "accept", "0639981205")
+    subprocess.run(["adb", "emu", "gsm", "accept", "0639981205"], capture_output=True, timeout=30)  # le faux réseau a parfois déjà décroché
     voir("0:0*")
     adb("emu", "gsm", "call", "0639981203")
     voir("Répondre")
@@ -298,9 +384,10 @@ if __name__ == "__main__":
     d.mkdir(exist_ok=True)
     try:
         preparer(sys.argv[1])
-        quoi = sys.argv[2:] or ["parcourir", "nouveautes", "appels", "films", "mesurer"]
+        quoi = sys.argv[2:] or ["parcourir", "nouveautes", "pay", "appels", "films", "mesurer"]
         if "parcourir" in quoi: parcourir(d)
         if "nouveautes" in quoi: nouveautes(d)
+        if "pay" in quoi: pay(d)
         if "appels" in quoi: appels(d)
         if "films" in quoi: films(d)
         if "mesurer" in quoi: mesurer()

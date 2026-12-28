@@ -65,7 +65,7 @@ def fil(nom, nums, nonlus=0, photo="", app="", rep=False):
 
 
 FILS = {1: fil("Inès Martin", ["0639981201"], 1), 2: fil("Lucas Bernard", ["0639981202"], photo="c2"), 3: fil("Chronopost", ["Chronopost"], 1), 4: fil("Hugo, Léa, Sam", ["0639981207", "0639981210", "0639981214"]),
-        5: fil("06 39 98 77 60", ["0639987760"]), 6: fil("Maman", ["0639981203"]), 7: fil("Zoé Laurent", ["0639981208"]), -5: fil("Yanis", ["Yanis"], app="WhatsApp", rep=True)}
+        5: fil("06 39 98 77 60", ["0639987760"]), 6: fil("Maman", ["0639981203"]), 7: fil("Zoé Laurent", ["0639981208"]), -5: fil("Yanis", ["Yanis"], app="Instagram", rep=True)}
 VUE = dict(id="p7", type="image/jpeg", nom="vue.jpg", l=1280, h=860)
 MESSAGES = {
     1: [m("s1", "recu", 3.2 * H, "Tu viens au ciné samedi ?"), m("s2", "envoye", 3.1 * H, "Oui ! C'est à quelle heure ?"), m("s3", "recu", 3.05 * H, "20 h 15, on se retrouve devant"), m("s4", "recu", 3.04 * H, "Et prends les billets ici : https://example.com/seance"),
@@ -95,7 +95,7 @@ FICHES = {p["id"]: p for p in [
 JOURNAL = [dict(id=100 + i, num=n, type=t, date=int(T0 - a), duree=d, nombre=k) for i, (n, t, a, d, k) in enumerate([
     ("0639981203", 3, .6 * H, 0, 2), ("0639981201", 2, 2.2 * H, 312, 1), ("0467000000", 1, 5 * H, 45, 1), ("", 3, 7 * H, 0, 1), ("0639981202", 1, 1.1 * J, 1260, 1), ("0639981205", 2, 1.3 * J, 0, 1),
     ("0639981203", 1, 2 * J, 4020, 3), ("0465712208", 2, 4 * J, 1920, 1), ("0639981208", 5, 9 * J, 0, 1)])]
-APPELS = dict(defaut=True, muet=False, hautparleur=False, liste=[])
+APPELS = dict(defaut=True, pc=False, muet=False, hautparleur=False, liste=[])
 
 
 def qui(num):
@@ -184,6 +184,7 @@ async def main():
             if q in ("appels", "repondre", "raccrocher", "micro", "hautparleur", "touche"):
                 if q == "repondre":
                     APPELS["liste"][0].update(etat="actif", debut=time.time())
+                    APPELS["pc"] = True
                 elif q == "raccrocher":
                     APPELS["liste"].clear()
                     APPELS.update(muet=False, hautparleur=False)
@@ -197,8 +198,13 @@ async def main():
             if q == "lu":
                 FILS[a["fil"]]["nonlus"] = 0
                 return True
+            if q == "effacer":
+                print("EFFACE", a["fil"], a["partout"], flush=True)
+                del FILS[a["fil"]]
+                return True
             if q == "appeler":
                 print("APPEL", a["num"], flush=True)
+                APPELS["pc"] = True
                 sonner(a["num"], "appelle")
                 asyncio.create_task(decrocher())
                 return True
@@ -208,7 +214,7 @@ async def main():
             q, a = p["m"], p.get("p") or {}
             if q != "envoyer":
                 await envoyer({"id": p["id"], "r": repondre(q, a)})
-                if q in ("apparence", "favori", "supprimer", "enregistrer"):
+                if q in ("apparence", "favori", "supprimer", "enregistrer", "effacer"):
                     await envoyer({"ev": "change"})
                 if q in ("repondre", "raccrocher", "micro", "hautparleur"):
                     await envoyer({"ev": "appels", "p": appels()})
@@ -240,6 +246,13 @@ async def main():
                 os.remove(POUSSE)
                 if quoi == "appel":
                     sonner("0639981203", "sonne")
+                    APPELS["pc"] = False
+                    await envoyer({"ev": "appels", "p": appels()})
+                    continue
+                if quoi == "ailleurs":  # l'appel se mène sur le téléphone
+                    APPELS["liste"] or sonner("0639981203", "actif")
+                    APPELS["liste"][0].update(etat="actif", debut=time.time())
+                    APPELS["pc"] = False
                     await envoyer({"ev": "appels", "p": appels()})
                     continue
                 MESSAGES[6].append(dict(m(f"s{time.time_ns()}", "recu", 0, "Tu passes prendre le pain ?"), date=maintenant()))
