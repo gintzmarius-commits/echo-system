@@ -17,6 +17,12 @@ h2 { font-size: 22px; }
 .applis { display: flex; justify-content: center; }
 .applis button { display: grid; justify-items: center; gap: 8px; font-weight: 500; padding: 8px 16px; }
 .applis img { width: 76px; height: 76px; filter: drop-shadow(0 8px 14px var(--ombre)); }
+@media (max-height: 700px) {
+  main { padding: 14px 0; gap: 14px; }
+  .carte { padding: 22px 24px 14px; }
+  .qr { width: 196px; margin-bottom: 8px; }
+  .applis img { width: 60px; height: 60px; }
+}
 dialog { margin: auto; border: 0; border-radius: 32px; padding: 26px; width: 380px; background: var(--fond); color: var(--texte); box-shadow: 0 30px 80px -20px #000a, 0 0 0 1px var(--appui); }
 dialog::backdrop { background: light-dark(#12151b40, #000000a0); }
 dialog p { margin-top: 8px; }

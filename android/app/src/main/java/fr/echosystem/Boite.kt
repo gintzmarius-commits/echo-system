@@ -205,8 +205,8 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
     /** On vient de lire cette conversation ici : la notification de Google Messages n'a plus lieu d'être. */
     fun lu(fil: Long) {
         envois.execute {
-            val f = fils.value?.firstOrNull { it.id == fil }
-            if (f?.nonlu == true) {
+            // relire la base : le message vient peut-être d'arriver, et la liste gardée en mémoire ne le sait pas encore
+            if (lireFils().firstOrNull { it.id == fil }?.nonlu == true) {
                 lus.edit().putLong("$fil", System.currentTimeMillis()).apply()
                 conversationsDe(fil).forEach { notes.lu(it.cle) }
                 actualiser()
