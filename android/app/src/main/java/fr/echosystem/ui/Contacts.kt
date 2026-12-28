@@ -269,7 +269,7 @@ fun PageContact(connu: Long, num: String) {
     Ecran({ d ->
         Voile(40.dp)
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), Arrangement.spacedBy(10.dp)) {
-            BoutonVerre(d, Icones.Retour, "Retour", Modifier.duBord(page, x = (-80).dp)) { a.pile.fermer() }
+            BoutonVerre(d, Icones.Retour, "Retour") { a.pile.fermer() }
             Spacer(Modifier.weight(1f))
             if (f.existe) {
                 BoutonVerre(d, if (f.favori) Icones.EtoilePleine else Icones.Etoile, if (f.favori) "Retirer des favoris" else "Mettre en favori", couleur = if (f.favori) Color(0xFFF2A100) else couleurs.texte) {

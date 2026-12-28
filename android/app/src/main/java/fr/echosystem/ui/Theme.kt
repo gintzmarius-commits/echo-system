@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalTextApi::class)
-
 package fr.echosystem.ui
 
 import androidx.compose.animation.animateColorAsState
@@ -19,19 +17,13 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import fr.echosystem.R
 import kotlin.math.ceil
 
 @Immutable
@@ -60,16 +52,14 @@ private val NUIT = Couleurs(
 private val LocalCouleurs = staticCompositionLocalOf { JOUR }
 val couleurs: Couleurs @Composable @ReadOnlyComposable get() = LocalCouleurs.current
 
-private fun figtree(w: FontWeight) = Font(R.font.figtree, w, variationSettings = FontVariation.Settings(FontVariation.weight(w.weight)))
-private val Figtree = FontFamily(figtree(FontWeight.Normal), figtree(FontWeight.Medium), figtree(FontWeight.SemiBold), figtree(FontWeight.Bold))
-
+/** Aucune police n'est nommée : c'est celle du téléphone, avec la taille et la graisse que son propriétaire a choisies. */
 object Style {
-    val titre = TextStyle(fontFamily = Figtree, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.025).em, lineHeight = 40.sp)
-    val page = TextStyle(fontFamily = Figtree, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.015).em, lineHeight = 28.sp)
-    val nom = TextStyle(fontFamily = Figtree, fontSize = 17.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.005).em, lineHeight = 22.sp)
-    val corps = TextStyle(fontFamily = Figtree, fontSize = 16.5.sp, lineHeight = 22.5.sp)
-    val petit = TextStyle(fontFamily = Figtree, fontSize = 14.5.sp, lineHeight = 19.sp)
-    val mini = TextStyle(fontFamily = Figtree, fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
+    val titre = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Bold, lineHeight = 41.sp)
+    val page = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, lineHeight = 28.sp)
+    val nom = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Medium, lineHeight = 22.sp)
+    val corps = TextStyle(fontSize = 16.5.sp, lineHeight = 22.5.sp)
+    val petit = TextStyle(fontSize = 14.5.sp, lineHeight = 19.sp)
+    val mini = TextStyle(fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
 }
 
 /** Le bleu de l'appli, quelle que soit la couleur de la conversation. */

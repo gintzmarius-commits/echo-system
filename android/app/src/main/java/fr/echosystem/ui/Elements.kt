@@ -115,6 +115,8 @@ import kotlinx.coroutines.withContext
 // Tout bouge avec des ressorts, rien n'apparaît en fondu. Mêmes réglages que sur le PC (mouvement.js).
 /** Ce qui traverse l'écran : dépasse de 4 %, puis se pose. */
 val DOUX = spring<Float>(.715f, 330f, .0005f)
+/** Une page qui s'ouvre ou se ferme : tout glisse d'un bloc et s'arrête sans rebond. */
+val NET = spring<Float>(1f, 300f, .0005f)
 /** Ce qui surgit. */
 val REBOND = spring<Float>(.575f, 400f, .001f)
 /** Sous le doigt. */
@@ -500,8 +502,8 @@ fun <T : Any> Pages(pile: Pile<T>, contenu: @Composable (T) -> Unit) {
                     e.sous = pile.entrees.getOrNull(i - 1)
                     val cachee by remember(dessus) { derivedStateOf { dessus != null && !dessus.part && dessus.place == 0f } }
                     LaunchedEffect(e.part) {
-                        if (e.part) { e.x.animateTo(1f, DOUX); pile.entrees.remove(e) }
-                        else { e.x.animateTo(0f, DOUX); if (!e.remplacee) pile.entrees.removeAll { it.remplacee } }
+                        if (e.part) { e.x.animateTo(1f, NET); pile.entrees.remove(e) }
+                        else { e.x.animateTo(0f, NET); if (!e.remplacee) pile.entrees.removeAll { it.remplacee } }
                     }
                     Box(
                         Modifier.fillMaxSize()

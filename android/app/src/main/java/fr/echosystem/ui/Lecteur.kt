@@ -65,6 +65,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -238,7 +239,7 @@ fun Video(p: Piece, taille: Pair<Float, Float>, f: Shape, ouvrir: (Piece, Rect?)
     val ou = remember { arrayOfNulls<LayoutCoordinates>(1) }
     Box(Modifier.touche(enfonce = .97f) { ouvrir(p, ou[0]?.takeIf { it.isAttached }?.boundsInRoot()) }.onGloballyPositioned { ou[0] = it }.size(taille.first.dp, taille.second.dp).clip(f), Alignment.Center) {
         Box(Modifier.fillMaxSize().decor(d).background(couleurs.carte)) { if (i != null) Image(i, "Vidéo", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        Theme(true) { Box(Modifier.size(58.dp).verre(d, flou = 1.dp, ombre = 6.dp), Alignment.Center) { SigneLecture(false, Color.White, 26.dp) } }
+        Theme(true) { Box(Modifier.size(58.dp).verre(d, flou = 1.dp, ombre = 6.dp).clearAndSetSemantics { }, Alignment.Center) { SigneLecture(false, Color.White, 26.dp) } }
     }
 }
 
@@ -269,7 +270,6 @@ fun BarreLecture(d: Decor, l: Lecture, id: String, modifier: Modifier = Modifier
 @Composable
 fun PageDocument(p: Piece) {
     val a = LocalActivite.current
-    val page = LocalEntree.current
     val portee = rememberCoroutineScope()
     val feuilles by produceState<List<Pair<Int, Int>>?>(null) { if (p.pdf) value = withContext(Dispatchers.IO) { runCatching { Medias.feuilles(a, p.id) }.getOrDefault(emptyList()) } }
     val texte by produceState<String?>(null) { if (!p.pdf) value = withContext(Dispatchers.IO) { runCatching { Medias.texte(a, p.id) }.getOrDefault("Ce fichier n'est plus lisible.") } }
@@ -279,16 +279,16 @@ fun PageDocument(p: Piece) {
     Ecran({ d ->
         Voile(88.dp)
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            BoutonVerre(d, Icones.Retour, "Retour", Modifier.duBord(page, x = (-80).dp)) { a.pile.fermer() }
+            BoutonVerre(d, Icones.Retour, "Retour") { a.pile.fermer() }
             Box(Modifier.weight(1f), Alignment.Center) {
                 Row(vol.modifier().height(50.dp).verre(d, cadre = vol.cadre).padding(start = 15.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icone(if (p.pdf) Icones.Fichier else Icones.Texte, null, taille = 21.dp)
                     Texte(p.nom.ifEmpty { p.nature }, Modifier.padding(start = 9.dp), Style.nom, graisse = FontWeight.SemiBold, lignes = 1)
                 }
             }
-            BoutonVerre(d, Icones.Partager, "Partager", Modifier.duBord(page, x = 80.dp)) { agir { a.lancer(withContext(Dispatchers.IO) { Medias.partager(a, p) }) } }
+            BoutonVerre(d, Icones.Partager, "Partager") { agir { a.lancer(withContext(Dispatchers.IO) { Medias.partager(a, p) }) } }
         }
-        Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(14.dp).duBord(page, y = 130.dp), Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(14.dp), Arrangement.spacedBy(12.dp)) {
             if (Build.VERSION.SDK_INT >= 29) BoutonVerre(d, Icones.Enregistrer, "Enregistrer dans les téléchargements", taille = 54.dp) { agir { withContext(Dispatchers.IO) { Medias.enregistrer(a, p) }; a.dire("Enregistré dans les téléchargements") } }
             BoutonVerre(d, Icones.Ailleurs, "Ouvrir avec une autre appli", taille = 54.dp) { agir { a.lancer(withContext(Dispatchers.IO) { Medias.ouvrir(a, p) }, "Aucune appli n'ouvre ce type de fichier.") } }
         }

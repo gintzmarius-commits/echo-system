@@ -12,7 +12,7 @@ def preparer(apk):
     adb("shell", "cmd", "appops", "set", "fr.echosystem", "WRITE_SMS", "allow")
     adb("shell", "cmd", "deviceidle", "whitelist", "+fr.echosystem")
     ouvrir("EssaiActivity", "--ez", "semer", "true")
-    attendre("contacts, messages et appels créés", lambda: b"semis fini" in adb("logcat", "-d", "-s", "Echo:I"))
+    attendre("contacts, messages et appels créés", lambda: b"semis fini" in adb("logcat", "-d", "-s", "Echo:I"), 200)
 
 
 def parcourir(d):
@@ -96,8 +96,11 @@ def nouveautes(d):
     lent(1)
     annoncer("Lucas Bernard", "J ai retrouvé tes écouteurs, ils étaient sous le canapé. Je te les rapporte demain au lycée si tu veux !")
     c("40-annonce")
+    time.sleep(7)
     lent(8)
     with Film(d, "g2-annonce-ouvrir"):
+        annoncer("Lucas Bernard", "Tu me dis ?")
+        time.sleep(5)
         adb("shell", "input", "tap", "540", "200")
         time.sleep(9)
     lent(1)
@@ -113,6 +116,9 @@ def nouveautes(d):
     lent(1)
     annoncer("Lucas Bernard", "Alors ?")
     c("42-survol")
+    time.sleep(7)
+    annoncer("Lucas Bernard", "Je suis devant chez toi")
+    time.sleep(1.5)
     adb("shell", "input", "tap", "540", "200")
     voir("Je te rappelle*")
     print("ok : la goutte, touchée depuis l'accueil, ouvre la conversation")

@@ -116,13 +116,15 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
     private fun max(uri: Uri): Long = lire(uri, arrayOf("_id"), null, null, "_id DESC LIMIT 1") { it.getLong(0) }.firstOrNull() ?: 0
 
     private fun nouveautes() {
-        lire(Sms.CONTENT_URI, arrayOf("_id", "thread_id", "address", "body", "type"), "_id > ?", arrayOf("$dernierSms"), "_id") {
+        // des messages remis d'une sauvegarde arrivent aussi par ici, avec leur date d'origine : ils ne s'annoncent pas
+        val recent = System.currentTimeMillis() - 600_000
+        lire(Sms.CONTENT_URI, arrayOf("_id", "thread_id", "address", "body", "type", "date"), "_id > ?", arrayOf("$dernierSms"), "_id") {
             dernierSms = it.getLong(0)
-            if (it.getInt(4) == Sms.MESSAGE_TYPE_INBOX) arrive(it.getLong(1), it.getString(2) ?: "", it.getString(3) ?: "")
+            if (it.getInt(4) == Sms.MESSAGE_TYPE_INBOX && it.getLong(5) > recent) arrive(it.getLong(1), it.getString(2) ?: "", it.getString(3) ?: "")
         }
-        lire(Mms.CONTENT_URI, arrayOf("_id", "thread_id"), "_id > ? AND msg_box = 1 AND m_type = 132", arrayOf("$dernierMms"), "_id") {
+        lire(Mms.CONTENT_URI, arrayOf("_id", "thread_id", "date"), "_id > ? AND msg_box = 1 AND m_type = 132", arrayOf("$dernierMms"), "_id") {
             dernierMms = it.getLong(0)
-            arrive(it.getLong(1), expediteur(it.getLong(0)), extraitMms(it.getLong(1), -it.getLong(0)))
+            if (it.getLong(2) * 1000 > recent) arrive(it.getLong(1), expediteur(it.getLong(0)), extraitMms(it.getLong(1), -it.getLong(0)))
         }
         relire.run()
     }
