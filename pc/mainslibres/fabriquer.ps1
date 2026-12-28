@@ -1,7 +1,8 @@
-# Fabrique out\mains-libres.msix et out\mains-libres.cer, sur Windows.
+# Fabrique out\mains-libres.exe, .msix et .cer, sur Windows.
 # Le certificat est créé pour l'occasion et sa clé n'est jamais gardée : l'installateur ne lui fait confiance que le temps de poser ce paquet.
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
+$env:RUSTFLAGS = '-C target-feature=+crt-static' # sinon il réclame vcruntime140.dll, que tous les PC n'ont pas
 cargo test --release
 if ($LASTEXITCODE) { throw 'cargo test' }
 cargo build --release
@@ -11,6 +12,7 @@ $p = Join-Path $env:TEMP 'mains-libres'
 Remove-Item -Recurse -Force $p -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $p, $sortie | Out-Null
 Copy-Item target\release\echo-mains-libres.exe $p
+Copy-Item target\release\echo-mains-libres.exe $sortie\mains-libres.exe
 Copy-Item ..\ui\telephone.png $p\logo.png
 $version = (Get-Content ..\..\VERSION).Trim() + '.0'
 (Get-Content AppxManifest.xml -Raw).Replace('Version="0.0.0.0"', "Version=`"$version`"") | Set-Content -Encoding utf8 $p\AppxManifest.xml

@@ -13,11 +13,11 @@ func zoneNotification(n *noyau) {
 	n.notifier = func(m avis) { fmt.Println("notification", m.Nom, m.Fil, len(m.image), m.appel) }
 	select {}
 }
-func remettreDevant(string) bool { return false }
-func alerte(s string)            { fmt.Println(s) }
-func fenetre(_, url string)      { fmt.Println(url) }
-func ouvrirLien(s string) error  { fmt.Println("lien", s); return nil }
-func cheminMainsLibres() string  { return os.Getenv("ECHO_MAINS") }
+func remettreDevant(string) bool          { return false }
+func alerte(s string)                     { fmt.Println(s) }
+func fenetre(_, url string)               { fmt.Println(url) }
+func ouvrirLien(s string) error           { fmt.Println("lien", s); return nil }
+func cheminMainsLibres() (string, string) { return os.Getenv("ECHO_MAINS"), "" }
 
 // Le Bluetooth des essais : un port réseau, où tout ce qui suit la connexion est le vrai code.
 func servirBluetooth(vers attente, radio func(string)) {

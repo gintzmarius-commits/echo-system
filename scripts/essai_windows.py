@@ -27,6 +27,7 @@ capture("win-1-qr")
 attendre("le programme mains libres répond", lambda: api("etat")["mains"]["etat"] == "libre", 40)
 certificats = subprocess.run(["powershell", "-c", "Get-ChildItem Cert:\\LocalMachine\\TrustedPeople | Select -Expand Subject"], capture_output=True, text=True).stdout
 assert "Echo-system" not in certificats, certificats
+print((APPLI / "pose.txt").read_text("utf-8"))
 assert api("etat")["radio"] is False  # ce Windows n'a pas de Bluetooth
 
 # Les écouteurs : une vidéo qui démarre dans une autre appli est remarquée.
@@ -102,6 +103,11 @@ assert all(any(t in f for f in avant) for t in ("Messages for Windows", "Contact
 subprocess.run([APPLI / "messages.exe"], timeout=20)
 assert fenetres() == avant, "une deuxième fenêtre s'est ouverte"
 print("ok : relancer Messages remet la fenêtre devant")
+
+# Si Windows refuse le paquet, on le dit, et le programme nu s'occupe quand même des écouteurs.
+subprocess.run(["powershell", "-c", "Get-AppxPackage EchoSystem.MainsLibres | Remove-AppxPackage"])
+attendre("sans son paquet, la raison s'affiche", lambda: api("etat")["mains"]["etat"].startswith("non installé"), 60)
+attendre("et les écouteurs marchent encore", lambda: b"echo-mains-libres" in subprocess.run(["tasklist"], capture_output=True).stdout)
 
 subprocess.run(f'"{APPLI}\\desinstaller.exe" /S _?={APPLI}', timeout=60)  # _? sans guillemets, exigé par NSIS
 assert not (APPLI / "echo-system.exe").exists()

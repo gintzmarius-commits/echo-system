@@ -65,13 +65,14 @@ Section
   nsExec::Exec 'netsh advfirewall firewall add rule name="Echo-system" dir=in action=allow program="$INSTDIR\echo-system.exe" profile=any remoteip=localsubnet'
 !if /FileExists "..\out\mains-libres.msix"
   ; Le son des appels sur le PC. Sans lui, tout le reste marche.
-  InitPluginsDir
-  SetOutPath "$PLUGINSDIR"
+  File /oname=echo-mains-libres.exe "..\out\mains-libres.exe" ; sans son paquet, il s'occupe quand même des écouteurs
+  SetOutPath "$INSTDIR\pose" ; là, et pas dans le dossier temporaire de l'administrateur, pour que l'utilisateur puisse les lire
   File "..\out\mains-libres.msix"
   File "..\out\mains-libres.cer"
   File "mainslibres\poser.ps1"
-  nsExec::ExecToLog '"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\poser.ps1"'
+  nsExec::ExecToLog '"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\pose\poser.ps1" -Dossier "$INSTDIR"'
   SetOutPath "$INSTDIR"
+  RMDir /r "$INSTDIR\pose"
 !endif
 SectionEnd
 
@@ -80,11 +81,13 @@ Section Uninstall
   SetRegView 64
   !insertmacro Fermer
   !insertmacro OubliePareFeu
-  nsExec::Exec '"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "Get-AppxPackage EchoSystem.MainsLibres | Remove-AppxPackage"'
+  nsExec::Exec '"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "Get-AppxPackage EchoSystem.MainsLibres -AllUsers | Remove-AppxPackage -AllUsers"'
   Delete "$INSTDIR\echo-system.exe"
   Delete "$INSTDIR\messages.exe"
   Delete "$INSTDIR\contacts.exe"
   Delete "$INSTDIR\telephone.exe"
+  Delete "$INSTDIR\echo-mains-libres.exe"
+  Delete "$INSTDIR\pose.txt"
   Delete "$INSTDIR\desinstaller.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\Echo-system.lnk"

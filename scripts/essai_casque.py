@@ -67,18 +67,21 @@ done""")
     ouvrir("EssaiActivity", "--es", "code", api("associer", {})["code"], "--es", "bt", "10.0.2.2:47810")
     attendre("téléphone relié", lambda: api("etat")["connecte"])
 
-    adb("shell", "am", "start", "-W", "-a", "android.settings.BLUETOOTH_SETTINGS")  # sinon la demande d'appairage n'est qu'une notification
-    ouvrir("EssaiActivity", "--es", "casque", adresse)
-    time.sleep(3)
-    print([e[0] for e in elements()])
-    capture(SORTIE, "0-appairage")
-
     def ou(voulu):
         for e in elements():  # Android demande son accord pour l'appairage
             if e[0].lower() in ("pair", "pair & connect"):
                 adb("shell", "input", "tap", str(e[1]), str(e[2]))
         return api("etat")["casque"]["ou"] == voulu
-    attendre("le casque appairé est sur le téléphone", lambda: ou("tel"), 90)
+
+    for essai in range(3):  # la demande se perd parfois quand l'émulateur vient de démarrer
+        adb("shell", "am", "start", "-W", "-a", "android.settings.BLUETOOTH_SETTINGS")  # sinon elle n'est qu'une notification
+        ouvrir("EssaiActivity", "--es", "casque", adresse)
+        fin = time.time() + 45
+        while time.time() < fin and not ou("tel"):
+            time.sleep(1)
+        if api("etat")["casque"]["ou"]:
+            break
+    attendre("le casque appairé est sur le téléphone", lambda: ou("tel"), 5)
     ouvrir("EchoActivity")
     voir("Galaxy Buds3 Pro")
     capture(SORTIE, "1-sur-le-telephone")
