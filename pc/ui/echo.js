@@ -1,6 +1,6 @@
 import { $, api, ecouter } from "./base.js";
 import { DOUX, REBOND, SORTIE, basculer, cadre, venir, partir } from "./mouvement.js";
-import { cacher, goutteDuPC, naitre, passerGoutte, rapprocher, rentrer } from "./gouttes.js";
+import { cacher, goutteDuPC, naitre, passerGoutte, poserCasque, quandCasque, rapprocher, rentrer } from "./gouttes.js";
 
 let codes = null;
 let minuteur = 0;
@@ -81,6 +81,7 @@ async function afficher(e) {
   const sansBT = e.relie && e.connecte && e.radio && e.voie !== "bt";
   if (!sansBT) aide = false;
   basculer($("#bluetooth"), sansBT && !aide, { translate: "0 60vh" }, REBOND);
+  montrerCasque(e.connecte ? e.casque : {});
   const texte = !e.relie ? "" : aide ? "Sur ton téléphone, ouvre Echo-system et touche « Relier le PC en Bluetooth ». Accepte le même code sur les deux écrans."
     : e.connecte ? (e.voie === "bt" ? "Relié en Bluetooth. " : "Relié par le Wi-Fi. ") + (e.mains.relie ? "Quand tu appelles d'ici, le son sort de ce PC." : e.voie === "bt" ? `Le son des appels reste sur le téléphone (${e.mains.etat || "non installé"}).` : "Tes messages et tes appels arrivent ici en direct.")
     : "Téléphone introuvable. " + (e.bt ? "Est-il à côté, avec le Bluetooth allumé ?" : "Est-il sur le même Wi-Fi ?");
@@ -94,6 +95,17 @@ function passerMessage() {
   venir($("#applis img"), { translate: "0 -13px", rotate: "-9deg" }, REBOND, { delay: 560, fill: "none" });
 }
 
+// Les écouteurs que les deux appareils connaissent suivent la musique tout seuls. Toucher leur goutte, ou la tirer vers l'autre appareil, les fait passer aussi.
+function montrerCasque(c) {
+  const b = $("#d-casque");
+  if (c.ou) b.querySelector("strong").textContent = c.nom;
+  b.title = { pc: "Passer au téléphone", tel: "Passer sur ce PC", entre: "Ils changent d'appareil…" }[c.ou] ?? "";
+  poserCasque(c.ou);
+}
+quandCasque(() => {
+  const { ou } = precedent.casque;
+  if (ou === "pc" || ou === "tel") api("casque", ou === "pc" ? "tel" : "pc").catch((x) => ($("#etat").textContent = x.message));
+});
 // Windows ne se laisse trouver que quand sa page Bluetooth est ouverte.
 let aide = false;
 $("#bluetooth").onclick = async () => {
@@ -121,4 +133,4 @@ async function refermer(e) {
 fiche.oncancel = refermer;
 fiche.querySelector("form").onsubmit = refermer;
 
-ecouter("echo-system", { etat: afficher, recu: passerMessage, mains: (mains) => precedent && afficher({ ...precedent, mains }) });
+ecouter("echo-system", { etat: afficher, recu: passerMessage, mains: (mains) => precedent && afficher({ ...precedent, mains }), casque: (casque) => precedent && afficher({ ...precedent, casque }) });

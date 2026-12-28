@@ -26,6 +26,7 @@ func (n *noyau) conduireMainsLibres(chemin string) {
 				log.Print("mains libres : ", err)
 			}
 			n.dire(mains{})
+			n.suivreCasque(surPC, casque{})
 		}
 		time.Sleep(30 * time.Second)
 	}
@@ -49,7 +50,11 @@ func (n *noyau) mainsLibresUneFois(chemin string) error {
 		defer entree.Close()
 		for {
 			fmt.Fprintln(entree, n.ordreMainsLibres())
+		attente:
 			select {
+			case o := <-n.casqueOrdres:
+				fmt.Fprintln(entree, "casque", o)
+				goto attente
 			case <-n.ordres:
 			case <-fini:
 				return
@@ -57,6 +62,10 @@ func (n *noyau) mainsLibresUneFois(chemin string) error {
 		}
 	}()
 	for l := bufio.NewScanner(sortie); l.Scan(); {
+		if strings.HasPrefix(l.Text(), "casque") {
+			n.lireCasque(l.Text())
+			continue
+		}
 		p := append(strings.SplitN(l.Text(), " ", 4), "", "", "", "")
 		log.Print("mains libres : ", l.Text())
 		n.dire(mains{Etat: p[0], Relie: p[1] == "1", Son: p[2]})

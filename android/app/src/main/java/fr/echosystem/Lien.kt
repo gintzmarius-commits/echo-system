@@ -84,7 +84,7 @@ class Lien(private val ctx: Context, private val boite: Boite, private val bluet
     private val verrou = Object()
     private val taches = Executors.newCachedThreadPool()
     private val http = OkHttpClient.Builder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(0, TimeUnit.SECONDS)
-        .pingInterval(30, TimeUnit.SECONDS).build()
+        .pingInterval(60, TimeUnit.SECONDS).build()
 
     fun demarrer() {
         if (actif) return

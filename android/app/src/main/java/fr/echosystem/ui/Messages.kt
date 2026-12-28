@@ -170,7 +170,7 @@ fun AccueilMessages() {
                 val pc = Reglages.pc(a)?.nom
                 fun supprimer(partout: Boolean) { adieu = null; portee.launch(Dispatchers.IO) { boite.supprimer(f.id, true, partout || pc == null) } }
                 Texte("Supprimer cette discussion ?", Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp), Style.page)
-                Texte("${f.nom}. Elle revient si un nouveau message arrive." + if (f.app.isEmpty()) " Les messages restent aussi dans Google Messages." else "", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), couleur = couleurs.doux)
+                Texte("Celle avec ${f.nom} revient si un nouveau message arrive." + if (f.app.isEmpty()) " Les messages restent aussi dans Google Messages." else "", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), couleur = couleurs.doux)
                 Choix(Icones.Poubelle, if (pc == null) "Supprimer" else "Supprimer de ce téléphone", couleur = couleurs.rouge) { supprimer(false) }
                 if (pc != null) Choix(Icones.Ordinateur, "Supprimer aussi sur $pc", couleur = couleurs.rouge) { supprimer(true) }
                 Choix(Icones.Croix, "Garder") { adieu = null }

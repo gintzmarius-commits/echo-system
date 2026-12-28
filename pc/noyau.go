@@ -41,12 +41,13 @@ type config struct {
 
 // avis : un message qui vient d'arriver sur le téléphone, ou un appel. Photo est l'identifiant de celle du contact, image son contenu.
 type avis struct {
-	Fil   int64  `json:"fil"`
-	Nom   string `json:"nom"`
-	Texte string `json:"texte"`
-	Photo string `json:"photo"`
-	image []byte
-	appel bool // le téléphone sonne ; sans nom : il ne sonne plus
+	Fil    int64  `json:"fil"`
+	Nom    string `json:"nom"`
+	Texte  string `json:"texte"`
+	Photo  string `json:"photo"`
+	image  []byte
+	appel  bool // le téléphone sonne ; sans nom : il ne sonne plus
+	casque bool // les écouteurs viennent d'arriver ici
 }
 
 const (
@@ -64,11 +65,21 @@ type noyau struct {
 	mains     mains
 	cote      string        // où doit sortir l'appel en cours : pc, tel, ou rien
 	ordres    chan struct{} // réveille conduireMainsLibres
-	abonnes   map[chan []byte]bool
-	lecture   bool // la fenêtre Messages est au premier plan
-	sonne     bool // un appel attend une réponse
-	sonnerie  sync.Mutex
-	notifier  func(avis)
+
+	casques      [2]casque
+	casquePasse  sync.Mutex // un passage à la fois
+	casqueRepos  time.Time  // avant cette heure, une musique qui démarre ne fait rien
+	casqueEntre  string     // les écouteurs qui changent d'appareil en ce moment
+	casqueDire   sync.Mutex
+	casqueVue    vueCasque // ce qu'on a dit en dernier
+	casqueOrdres chan string
+	casqueFait   chan bool
+
+	abonnes  map[chan []byte]bool
+	lecture  bool // la fenêtre Messages est au premier plan
+	sonne    bool // un appel attend une réponse
+	sonnerie sync.Mutex
+	notifier func(avis)
 }
 
 func dossier() string {
@@ -113,7 +124,7 @@ func alea(n int) []byte {
 }
 
 func nouveauNoyau() (*noyau, error) {
-	n := &noyau{abonnes: map[chan []byte]bool{}, ordres: make(chan struct{}, 1), notifier: func(avis) {}}
+	n := &noyau{abonnes: map[chan []byte]bool{}, ordres: make(chan struct{}, 1), casqueOrdres: make(chan string), casqueFait: make(chan bool, 1), notifier: func(avis) {}}
 	c, err := lireConfig()
 	if err != nil && !os.IsNotExist(err) {
 		log.Printf("config illisible, on repart de zéro : %v", err)
@@ -127,14 +138,15 @@ func nouveauNoyau() (*noyau, error) {
 }
 
 type etat struct {
-	PC       string `json:"pc"`
-	Relie    bool   `json:"relie"`
-	Connecte bool   `json:"connecte"`
-	Nom      string `json:"nom"`
-	Voie     string `json:"voie"`  // bt ou wifi quand il est connecté
-	Radio    bool   `json:"radio"` // ce PC a le Bluetooth allumé
-	BT       bool   `json:"bt"`    // le téléphone est déjà venu en Bluetooth
-	Mains    mains  `json:"mains"`
+	PC       string    `json:"pc"`
+	Relie    bool      `json:"relie"`
+	Connecte bool      `json:"connecte"`
+	Nom      string    `json:"nom"`
+	Voie     string    `json:"voie"`  // bt ou wifi quand il est connecté
+	Radio    bool      `json:"radio"` // ce PC a le Bluetooth allumé
+	BT       bool      `json:"bt"`    // le téléphone est déjà venu en Bluetooth
+	Mains    mains     `json:"mains"`
+	Casque   vueCasque `json:"casque"`
 }
 
 func nomPC() string {
@@ -145,7 +157,7 @@ func nomPC() string {
 func (n *noyau) etat() etat {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	e := etat{PC: nomPC(), Relie: n.cfg.Tel != nil, Connecte: n.session(false) != nil, Radio: n.radio != "", Mains: n.mains}
+	e := etat{PC: nomPC(), Relie: n.cfg.Tel != nil, Connecte: n.session(false) != nil, Radio: n.radio != "", Mains: n.mains, Casque: n.casqueVue}
 	if n.cfg.Tel != nil {
 		e.Nom, e.BT = n.cfg.Tel.Nom, n.cfg.Tel.BT != ""
 	}
@@ -327,6 +339,7 @@ func (n *noyau) accueillir(voie int, w http.ResponseWriter, r *http.Request) {
 		n.mu.Unlock()
 		if seul {
 			n.suivreAppels(nil)
+			n.suivreCasque(surTel, casque{})
 		}
 		n.diffuser("etat", n.etat())
 		log.Print("téléphone déconnecté : ", nomVoie[voie])
@@ -350,7 +363,11 @@ func (n *noyau) accueillir(voie int, w http.ResponseWriter, r *http.Request) {
 				if voie == bluetooth {
 					continue // le Bluetooth sait dire lui-même qu'il est coupé, et une photo y retarde les réponses
 				}
-				c, stop := context.WithTimeout(s.fin, 15*time.Second)
+				if !s.mu.TryLock() {
+					continue // un gros envoi est en route : la réponse attendrait derrière lui
+				}
+				s.mu.Unlock()
+				c, stop := context.WithTimeout(s.fin, time.Minute) // le temps qu'une grosse photo finisse d'arriver
 				if ws.Ping(c) != nil {
 					s.fermer()
 				}
@@ -383,6 +400,15 @@ func (n *noyau) accueillir(voie int, w http.ResponseWriter, r *http.Request) {
 		case p.Ev == "appels":
 			n.suivreAppels(p.P)
 			n.diffuser("appels", p.P)
+		case p.Ev == "casque":
+			var c casque
+			if json.Unmarshal(p.P, &c) == nil {
+				n.suivreCasque(surTel, c)
+			}
+		case p.Ev == "casque-ici": // l'utilisateur les demande, depuis le téléphone
+			var ou string
+			json.Unmarshal(p.P, &ou)
+			go n.demanderCasque(ou)
 		case p.Ev != "":
 			n.diffuser(p.Ev, p.P)
 		default:
@@ -467,6 +493,10 @@ func (n *noyau) demarrer() bool {
 		n.radio = a
 		n.mu.Unlock()
 		n.diffuser("etat", n.etat())
+		if a != "" { // un téléphone déjà relié par le Wi-Fi apprend où nous trouver
+			q, _ := json.Marshal(map[string]string{"bt": a})
+			go n.appeler(context.Background(), "pc", q)
+		}
 	})
 	go n.conduireMainsLibres(cheminMainsLibres())
 	return true

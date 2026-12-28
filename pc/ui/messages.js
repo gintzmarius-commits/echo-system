@@ -73,7 +73,7 @@ function options(f, e) {
     f.nonlus > 0 && ["Valider", "Marquer comme lu", () => { f.nonlus = 0; tel("lu", { fil: f.id }).catch(() => {}); dessinerFils(); }],
     ["Poubelle", "Supprimer", () => ({
       titre: "Supprimer cette discussion ?",
-      texte: `${f.nom}. Elle revient si un nouveau message arrive.${f.app ? "" : " Les messages restent dans Google Messages."}`,
+      texte: `Celle avec ${f.nom} revient si un nouveau message arrive.${f.app ? "" : " Les messages restent dans Google Messages."}`,
       lignes: [["Ordinateur", "Supprimer de ce PC", () => void supprimer(f, false), true], ["Telephone", "Supprimer aussi du téléphone", () => void supprimer(f, true), true], ["Croix", "Garder", () => {}]],
     }), true],
   ]);

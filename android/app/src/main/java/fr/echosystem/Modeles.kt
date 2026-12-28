@@ -58,7 +58,7 @@ data class Piece(val id: String, val type: String, val nom: String = "", val l: 
     private companion object { val TEXTES = listOf(".txt", ".csv", ".log", ".md", ".json", ".xml", ".ini") }
 }
 
-/** Un message qui vient d'arriver, à montrer dans une goutte de verre (ui/Annonce.kt). */
+/** Un message qui vient d'arriver, à montrer dans une goutte de verre (ui/Annonce.kt). fil 0 : ce sont les écouteurs qui arrivent. */
 data class Annonce(val fil: Long, val nom: String, val texte: String, val photo: String?, val groupe: Boolean = false, val app: String = "")
 
 /**

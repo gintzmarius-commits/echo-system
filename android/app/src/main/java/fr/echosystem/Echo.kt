@@ -28,6 +28,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import fr.echosystem.ui.Activite
 import fr.echosystem.ui.Survol
+import fr.echosystem.ui.dire
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -66,9 +67,10 @@ class Echo : Application() {
     private fun annoncer(a: Annonce) {
         if (getSystemService(NotificationManager::class.java).currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL) return // Ne pas déranger
         devant?.let { return it.annoncer(a) }
+        if (a.fil == 0L && !Settings.canDrawOverlays(this)) return dire("${a.nom} : ${a.texte.replaceFirstChar(Char::lowercase)}")
         if (a.app.isNotEmpty() || !Settings.canDrawOverlays(this)) return
         if (!getSystemService(PowerManager::class.java).isInteractive || getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
-        Survol.montrer(this, a) { startActivity(Intent(this, MessagesActivity::class.java).setAction(CONVERSATION).putExtra("fil", it.fil).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        Survol.montrer(this, a) { startActivity((if (it.fil == 0L) Intent(this, EchoActivity::class.java) else Intent(this, MessagesActivity::class.java).setAction(CONVERSATION).putExtra("fil", it.fil)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     /** Lance ce qui peut l'être avec les autorisations du moment. Sans effet si c'est déjà fait. */
@@ -104,12 +106,13 @@ class EchoService : Service() {
     private val lien get() = if (bt.connecte) bt else wifi
     private val app get() = application as Echo
     private val envoi: (String, Any?) -> Unit = { ev, p -> if (ev == "recu" || ev == "change") lien.envoyer(ev, p) }
+    private val casque by lazy { Casque(this) { ev, p -> lien.envoyer(ev, p) } }
     private val portee = CoroutineScope(Dispatchers.IO)
     private val reseau = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(n: Network) = wifi.reveiller()
     }
     private val radio = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) { bt.reveiller(); app.boite.annoncer("telephone") }
+        override fun onReceive(c: Context, i: Intent) { bt.reveiller(); casque.relier(); app.boite.annoncer("telephone") }
     }
     private val ligne = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = Appels.annonce(c, i)
@@ -123,7 +126,7 @@ class EchoService : Service() {
             getSystemService(NotificationManager::class.java).notify(1, notification())
             app.boite.annoncer("telephone")
             if (connecte && (Appels.liste.value.isNotEmpty() || Appels.lointain.value != null)) lien.envoyer("appels", Appels.json(this)) // l'appel a pu arriver avant la liaison
-            Unit
+            if (connecte) casque.parler(true) else Casque.vue.value = null
         }
         bt = Lien(this, app.boite, true, change)
         wifi = Lien(this, app.boite, false, change)
@@ -135,6 +138,7 @@ class EchoService : Service() {
         // Exporté : ces annonces viennent du service Bluetooth d'Android, que lui seul peut émettre.
         ContextCompat.registerReceiver(this, radio, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED).apply { addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED); addAction(BluetoothDevice.ACTION_ACL_CONNECTED) }, ContextCompat.RECEIVER_EXPORTED)
         portee.launch { app.journal.liste.filterNotNull().drop(1).collect { lien.envoyer("journal", null) } }
+        casque.ouvrir()
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(reseau)
     }
 
@@ -154,6 +158,7 @@ class EchoService : Service() {
 
     override fun onDestroy() {
         portee.cancel()
+        casque.fermer()
         bt.arreter()
         wifi.arreter()
         connecte = false

@@ -1,0 +1,165 @@
+package fr.echosystem
+
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothA2dp
+import android.bluetooth.BluetoothClass
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothHeadset
+import android.bluetooth.BluetoothProfile
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.ParcelUuid
+import android.util.Log
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.json.JSONObject
+
+/**
+ * Les écouteurs Bluetooth, côté téléphone : dit au PC s'ils sont connectés ici et si de la musique joue, et les lâche ou les prend quand il le demande.
+ * C'est le PC qui décide (pc/casque.go).
+ */
+@SuppressLint("MissingPermission") // permis() est regardé avant chaque usage
+class Casque(private val ctx: Context, private val dire: (String, Any) -> Unit) {
+    /** Où sont les écouteurs que les deux appareils connaissent : « pc », « tel », ou « entre » pendant qu'ils changent. */
+    data class Vue(val nom: String, val ou: String)
+
+    private val fond = Handler(HandlerThread("casque").apply { start() }.looper)
+    private val audio = ctx.getSystemService(AudioManager::class.java)
+    @Volatile private var musique: BluetoothA2dp? = null
+    @Volatile private var appels: BluetoothHeadset? = null
+    private var joue = false
+    private var dit = ""
+    private var enPause = emptyList<MediaController>()
+
+    private val lectures = object : AudioManager.AudioPlaybackCallback() {
+        override fun onPlaybackConfigChanged(l: MutableList<AudioPlaybackConfiguration>) {
+            val oui = l.any { it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA }
+            fond.removeCallbacks(demarre)
+            // Un bruit d'interface ne dure pas : on n'appelle musique que ce qui tient une demi-seconde.
+            if (oui && !joue) fond.postDelayed(demarre, 500) else if (!oui && joue) { joue = false; parler() }
+        }
+    }
+    private val demarre = Runnable { joue = true; parler() }
+    private val connexions = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) { fond.post(::parler) }
+    }
+    private val profils = object : BluetoothProfile.ServiceListener {
+        override fun onServiceConnected(p: Int, x: BluetoothProfile) { if (x is BluetoothA2dp) musique = x else if (x is BluetoothHeadset) appels = x; fond.post(::parler) }
+        override fun onServiceDisconnected(p: Int) { if (p == BluetoothProfile.A2DP) musique = null else appels = null }
+    }
+
+    fun ouvrir() {
+        audio.registerAudioPlaybackCallback(lectures, fond)
+        // Exporté : ces annonces viennent du service Bluetooth d'Android, que lui seul peut émettre.
+        ContextCompat.registerReceiver(ctx, connexions, IntentFilter(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED).apply { addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED) }, ContextCompat.RECEIVER_EXPORTED)
+        relier()
+        ici = this
+    }
+
+    /** Le Bluetooth vient d'être autorisé ou rallumé. */
+    fun relier() {
+        val radio = Bluetooth.radio(ctx) ?: return
+        if (!ctx.permis(*Bluetooth.PERMISSION)) return
+        if (musique == null) radio.getProfileProxy(ctx, profils, BluetoothProfile.A2DP)
+        if (appels == null) radio.getProfileProxy(ctx, profils, BluetoothProfile.HEADSET)
+        fond.post(::parler)
+    }
+
+    fun fermer() {
+        ici = null
+        vue.value = null
+        audio.unregisterAudioPlaybackCallback(lectures)
+        ctx.unregisterReceiver(connexions)
+        Bluetooth.radio(ctx)?.let { r -> musique?.let { r.closeProfileProxy(BluetoothProfile.A2DP, it) }; appels?.let { r.closeProfileProxy(BluetoothProfile.HEADSET, it) } }
+        fond.looper.quitSafely()
+    }
+
+    /** Dit l'état au PC s'il a changé, ou s'il vient d'arriver. */
+    fun parler(encore: Boolean) { fond.post { if (encore) dit = ""; parler() } }
+
+    private fun parler() {
+        if (!ctx.permis(*Bluetooth.PERMISSION)) return
+        val pc = Reglages.bt(ctx)
+        val connus = Bluetooth.radio(ctx)?.bondedDevices.orEmpty().filter { it.cle != pc && (it.uuids?.contains(SON) == true || it.bluetoothClass?.majorDeviceClass == BluetoothClass.Device.Major.AUDIO_VIDEO) }
+        val o = JSONObject().put("ici", connectes().firstOrNull()?.cle ?: "").put("joue", joue)
+            .put("noms", JSONObject().apply { connus.forEach { put(it.cle, it.name ?: "Écouteurs") } })
+        if ("$o" != dit) { dit = "$o"; dire("casque", o) }
+    }
+
+    private fun connectes() = runCatching { musique?.connectedDevices }.getOrNull().orEmpty().filter { it.cle != Reglages.bt(ctx) }
+
+    /** L'utilisateur les veut sur cet appareil : « pc » ou « tel ». */
+    fun demander(ou: String) = dire("casque-ici", ou)
+
+    /** Exécute un ordre du PC, et attend qu'il ait pris effet. Une erreur veut dire non, false qu'il n'a pas marché. */
+    @Synchronized fun faire(quoi: String, adresse: String): Boolean {
+        when (quoi) {
+            "pause" -> enPause = pause()
+            "reprendre" -> reprendre()
+            "lacher" -> {
+                check(audio.mode == AudioManager.MODE_NORMAL) { "Tes écouteurs servent à un appel en cours." }
+                val d = appareil(adresse)
+                pause()
+                appels?.let { basculer(it, "disconnect", d) } // d'abord les appels : le dernier profil qui part emporte la liaison
+                musique?.let { basculer(it, "disconnect", d) }
+                return attendre(5000) { d !in connectes() }
+            }
+            "prendre" -> {
+                val d = appareil(adresse)
+                val m = musique ?: return false
+                // Android relie de lui-même la partie appels quelques secondes après la musique.
+                repeat(3) {
+                    if (d !in connectes()) basculer(m, "connect", d)
+                    if (attendre(5000) { d in connectes() }) {
+                        Thread.sleep(300) // le temps qu'Android y envoie le son
+                        reprendre()
+                        return true
+                    }
+                }
+                return false
+            }
+            else -> error("Mets à jour Echo-system sur le téléphone.")
+        }
+        return true
+    }
+
+    private fun appareil(adresse: String): BluetoothDevice =
+        Bluetooth.radio(ctx)?.bondedDevices.orEmpty().firstOrNull { it.cle == adresse } ?: error("Ces écouteurs ne sont pas appairés avec le téléphone.")
+
+    /** Android réserve ces deux fonctions à sa page de réglages, mais les laisse aux applis qui ont le droit de se connecter aux appareils proches. */
+    private fun basculer(p: BluetoothProfile, fonction: String, d: BluetoothDevice) {
+        runCatching { p.javaClass.getMethod(fonction, BluetoothDevice::class.java).invoke(p, d) }
+            .onSuccess { Log.i("Echo", "casque : ${p.javaClass.simpleName}.$fonction $it") }.onFailure { Log.w("Echo", "casque : ${p.javaClass.simpleName}.$fonction", it.cause ?: it) }
+    }
+
+    private fun attendre(ms: Int, f: () -> Boolean): Boolean {
+        repeat(ms / 100) { if (f()) return true; Thread.sleep(100) }
+        return f()
+    }
+
+    /** Les lecteurs en cours, mis en pause. Il faut l'accès aux notifications, le même que pour les RCS ; sans lui, la musique continue. */
+    private fun pause(): List<MediaController> = runCatching { ctx.getSystemService(MediaSessionManager::class.java).getActiveSessions(ComponentName(ctx, Ecoute::class.java)) }.getOrDefault(emptyList())
+        .filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }.onEach { it.transportControls.pause() }
+
+    private fun reprendre() { enPause.forEach { it.transportControls.play() }; enPause = emptyList() }
+
+    private val BluetoothDevice.cle get() = address.replace(":", "")
+
+    companion object {
+        @Volatile var ici: Casque? = null
+            private set
+        val vue = MutableStateFlow<Vue?>(null)
+        private val SON = ParcelUuid.fromString("0000110b-0000-1000-8000-00805f9b34fb") // sait recevoir de la musique
+    }
+}

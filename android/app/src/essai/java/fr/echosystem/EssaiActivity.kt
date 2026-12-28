@@ -16,8 +16,13 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaFormat
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.Bundle
 import android.provider.CallLog.Calls
@@ -39,7 +44,7 @@ import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.sin
 
-/** Relie sans caméra (code), remplace le canal Bluetooth par une prise réseau (bt), publie une notification de RCS (rcs, num), ou remplit un téléphone vide (semer). */
+/** Relie sans caméra (code), remplace le canal Bluetooth par une prise réseau (bt), publie une notification de RCS (rcs, num), appaire un casque (casque), joue de la musique (musique), ou remplit un téléphone vide (semer). */
 class EssaiActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -51,6 +56,8 @@ class EssaiActivity : Activity() {
             override fun close() = s.close()
         } } } }
         intent.getStringExtra("code")?.let { e.relier(Association.depuisQR(it)!!) }
+        intent.getStringExtra("casque")?.let { Log.i("Echo", "appairage : ${Bluetooth.radio(this)?.getRemoteDevice(it)?.createBond()}") }
+        if (intent.hasExtra("musique")) musique()
         intent.getIntExtra("niveau", -1).let { if (it >= 0) Fluidite.niveau = it }
         intent.getStringExtra("paiement")?.let { Paiement.simulee = Paiement.Situation(Paiement.Etat.valueOf(it)) }
         intent.getStringExtra("rcs")?.let { rcs(it, intent.getStringExtra("num")!!) }
@@ -60,6 +67,27 @@ class EssaiActivity : Activity() {
             runCatching { if (pay) cartes(e) else semer(e) }.onSuccess { Log.i("Echo", if (pay) "cartes rangées" else "semis fini") }.onFailure { Log.e("Echo", "semis raté", it) }
             runOnUiThread(::finish)
         } else if (b == null) finish()
+    }
+
+    /** De la musique comme en joue Spotify : une session qu'on peut mettre en pause. */
+    private fun musique() {
+        val son = ShortArray(44100) { (3000 * sin(it * .05)).toInt().toShort() }
+        val piste = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()).setTransferMode(AudioTrack.MODE_STATIC)
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(44100).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()).setBufferSizeInBytes(son.size * 2).build()
+        piste.write(son, 0, son.size)
+        piste.setLoopPoints(0, son.size, -1)
+        val session = MediaSession(applicationContext, "essai")
+        fun jouer(oui: Boolean) {
+            if (oui) piste.play() else piste.pause()
+            session.setPlaybackState(PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE).setState(if (oui) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, 0, 1f).build())
+            Log.i("Echo", "musique : ${if (oui) "joue" else "en pause"}")
+        }
+        session.setCallback(object : MediaSession.Callback() {
+            override fun onPlay() = jouer(true)
+            override fun onPause() = jouer(false)
+        })
+        session.isActive = true
+        jouer(true)
     }
 
     private fun rcs(texte: String, num: String) {
