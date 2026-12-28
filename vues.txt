@@ -1,0 +1,57 @@
+ok : contacts, messages et appels créés
+capture 01-messages
+ok : touché Inès Martin
+capture 02-conversation
+ok : touché Photo
+capture 03-photo-en-grand
+ok : touché Enregistrer dans la galerie
+ok : touché Ajouter une pièce jointe
+capture 04-ajouter
+ok : touché Inès Martin
+capture 05-contact
+ok : touché Modifier
+capture 06-modifier
+ok : touché Nouveau message
+capture 07-nouveau
+ok : touché Lucas Bernard
+capture 08-lien-numero
+capture 10-contacts
+capture 11-recents
+ok : touché Clavier
+ok : touché 4
+ok : touché 6
+ok : touché 3
+ok : touché 7
+capture 12-clavier
+capture 13-echo-system
+capture 20-nuit-echo-system
+capture 21-nuit-messages
+ok : touché Inès Martin
+capture 22-nuit-conversation
+capture 23-nuit-clavier
+ok : l'appel sonne
+capture 30-notification-appel
+capture 31-en-appel
+ok : touché Micro
+ok : touché Clavier
+capture 32-clavier-en-appel
+ok : touché Raccrocher
+capture 33-apres
+capture 34-ecran-eteint
+ok : touché Refuser
+ok : touché Clavier
+ok : touché 0
+ok : touché 6
+ok : touché 3
+ok : touché 9
+ok : touché 9
+ok : touché 8
+ok : touché 1
+ok : touché 2
+ok : touché 0
+ok : touché 5
+ok : touché Appeler
+capture 35-appel-sortant
+capture 36-deuxieme-appel
+ok : touché Répondre
+capture 37-deux-appels
