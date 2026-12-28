@@ -423,8 +423,9 @@ private fun Discussion(depart: Fil, texte: String, ids: List<String>, allure: Ap
         }
         val remonte by remember { derivedStateOf { liste.firstVisibleItemIndex > 6 } }
         val bas = animateFloatAsState(if (remonte) 1f else 0f, REBOND, label = "bas")
+        // il sort de derrière le champ
         BoutonVerre(d, Icones.Bas, "Revenir en bas", Modifier.align(Alignment.BottomEnd).navigationBarsPadding().then(monte).padding(end = 14.dp, bottom = with(densite) { basH.toDp() } + 8.dp)
-            .graphicsLayer { translationY = (1f - bas.value) * 170.dp.toPx() }, 44.dp, actif = remonte) // il sort de derrière le champ { portee.launch { liste.animateScrollToItem(0) } }
+            .graphicsLayer { translationY = (1f - bas.value) * 170.dp.toPx() }, 44.dp, actif = remonte) { portee.launch { liste.animateScrollToItem(0) } }
         Redaction(
             d, f, if (rcs) if (f.app.isEmpty()) "Message RCS" else "Répondre sur ${f.app}" else if (f.groupe) "MMS au groupe" else "SMS", f.app.isEmpty(), texte, ids,
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().then(monte).duBord(page, y = 150.dp), gChamp, { champ[0] = it }, { basH = it },
