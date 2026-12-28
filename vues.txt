@@ -1,0 +1,35 @@
+ok : contacts, messages et appels créés
+capture 01-messages
+ok : touché Inès Martin
+capture 02-conversation
+ok : touché Photo
+capture 03-photo-en-grand
+ok : touché Enregistrer dans la galerie
+ok : touché Ajouter une pièce jointe
+capture 04-ajouter
+ok : touché Inès Martin
+capture 05-contact
+ok : touché Modifier
+capture 06-modifier
+ok : touché Nouveau message
+capture 07-nouveau
+ok : touché Lucas Bernard
+capture 08-lien-numero
+capture 10-contacts
+capture 11-recents
+ok : touché Clavier
+ok : touché 4
+ok : touché 6
+ok : touché 3
+ok : touché 7
+capture 12-clavier
+capture 13-echo-system
+capture 20-nuit-echo-system
+capture 21-nuit-messages
+ok : touché Inès Martin
+capture 22-nuit-conversation
+capture 23-nuit-clavier
+ok : l'appel sonne
+capture 30-notification-appel
+capture 99-fin
+ÉCHEC : « Haut-parleur » n'est pas à l'écran. Il y a : ['I', 'Inès Martin', '06 39 98 12 01', 'Appel entrant', 'Répondre par message', 'Refuser', 'Refuser', 'Répondre', 'Répondre']
