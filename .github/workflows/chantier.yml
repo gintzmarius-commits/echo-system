@@ -6,22 +6,34 @@ permissions:
   contents: write
 concurrency: { group: chantier-win, cancel-in-progress: true }
 jobs:
-  goutte:
-    runs-on: windows-latest
+  pc:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version-file: pc/go.mod, cache-dependency-path: pc/go.sum }
-      - run: pip install -q pillow
+      - run: sudo apt-get update -q && sudo apt-get install -yq nsis && pc/fabriquer.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: pc, path: out/*.exe }
+  essai:
+    needs: pc
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: pc }
+      - run: pip install -q websockets cryptography pillow
       - shell: bash
-        env: { PYTHONUTF8: 1, ECHO_IMAGES: 'D:\images' }
+        env: { PYTHONUTF8: 1 }
         run: |
-          mkdir -p /d/images
-          python scripts/fond_windows.py &
-          sleep 6
-          cd pc && go test -count=1 -run Goutte -v . > /d/images/essai.txt 2>&1; tail -40 /d/images/essai.txt
+          mkdir -p captures
+          ./Echo-system-Installation.exe //S
+          python -u scripts/essai_windows.py > captures/essai.txt 2>&1 || true
+          cat captures/essai.txt
+          cp "$LOCALAPPDATA/Echo-system/journal.txt" captures/journal.txt || true
       - if: always()
         shell: bash
         run: |
-          cd /d/images && git init -q -b vues-win && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}"
+          cd captures && git init -q -b vues-win && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vues-win
