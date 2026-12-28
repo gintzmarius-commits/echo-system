@@ -1,16 +1,19 @@
-Le verre redevient liquide, partout, et les rebonds sont de retour.
+Les notifications deviennent du verre, tout s'ouvre dans l'appli, et chaque discussion prend le style que tu veux.
 
-**Le verre**
+**Les notifications**
 
-- Il ne floute plus ce qu'il recouvre, il le courbe : les bords dévient et irisent l'image comme une goutte d'eau, le milieu reste clair.
-- Il est maintenant dans toutes les applis, sur Android et sur le PC : barres, boutons, cartes, fiches de contact, touches du clavier, écran d'appel, photo en grand, menus.
-- Echo-system retrouve sa grosse goutte : ton téléphone et ton PC ne font plus qu'une goutte quand ils sont reliés, et se séparent sinon. Tu peux les tirer du doigt.
-- Sous le doigt, une pièce de verre gonfle, s'étire vers lui, puis tremble en reprenant sa forme.
+- Sur le téléphone, un message qui arrive tombe du haut de l'écran en goutte de verre, s'ouvre, puis remonte. Touche-la pour ouvrir la discussion, pousse-la pour la ranger.
+- Elle peut aussi s'afficher par-dessus les autres applis : ouvre Echo-system et suis l'étape « Les messages en goutte de verre ».
+- Sur le PC, elle monte de la barre des tâches et courbe ce qu'il y a derrière elle.
 
-**Les animations de Messages**
+**Dans les discussions**
 
-- La photo s'envole de la liste et s'ouvre en en-tête ; elle y retourne quand tu reviens.
-- Les bulles arrivent l'une après l'autre. Celle que tu envoies sort du champ de texte et passe sous le verre.
-- Le crayon s'ouvre et devient le champ « À », le menu des pièces jointes sort du bouton +.
-- Au bout d'une liste, elle suit encore un peu le doigt puis rebondit.
-- Dans Téléphone, une loupe de verre glisse d'un onglet à l'autre.
+- Les vidéos, les messages vocaux, la musique, les PDF et les textes s'ouvrent dans l'appli, sur le téléphone comme sur le PC.
+- Appuie longtemps sur le nom en haut (ou clique dessus, sur le PC) pour choisir la couleur et le fond de la discussion, ou y mettre ta photo. Le choix vaut pour tes deux appareils.
+
+**Plus net et plus fluide**
+
+- Ouvrir une discussion se fait en un seul mouvement, et elle est déjà lue quand ton doigt se lève.
+- Les applis demandent la vitesse la plus haute de ton écran, 120 images par seconde s'il le permet. En bas d'Echo-system, une ligne te dit combien il en affiche.
+- Les applis Android prennent la police de ton téléphone. Celle du PC est un peu plus grasse.
+- Les logos sont refaits : blancs, avec un symbole violet en relief.
