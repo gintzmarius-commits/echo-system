@@ -5,4 +5,4 @@
 - **L'effet de verre** d'Android suit la méthode de Backdrop de Kyant, licence Apache 2.0 : https://github.com/Kyant0/AndroidLiquidGlass
 - **ZXing Android Embedded** (lecture du QR code) et **OkHttp**, licence Apache 2.0
 
-Les logos des applis sont des dessins originaux, produits par `logos/dessiner.py`.
+Les logos des applis sont produits par `logos/dessiner.py`. Le combiné de Téléphone reprend celui de Lucide ; les autres symboles sont des dessins originaux.

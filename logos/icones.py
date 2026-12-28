@@ -12,7 +12,8 @@ NOMS = dict(
     MicroCoupe="mic-off", HautParleur="volume-2", Pause="pause", Reprendre="play", Fusion="merge", Bluetooth="bluetooth", Personne="user",
     AjouterPersonne="user-plus", Partager="share-2", Enregistrer="download", Lieu="map-pin", Gateau="cake", Travail="briefcase", Note="notebook-pen",
     Valider="check", Ordinateur="laptop", QR="qr-code", Cloche="bell", Batterie="battery-charging", Info="info", Permuter="arrow-left-right",
-    Copier="copy", Bouclier="shield-check", Messagerie="voicemail", Trombone="paperclip", Telephone="smartphone")
+    Copier="copy", Bouclier="shield-check", Messagerie="voicemail", Trombone="paperclip", Telephone="smartphone",
+    Palette="palette", Papier="wallpaper", Muet="volume-x", Texte="file-text", Goutte="droplet", Ailleurs="external-link", Eclair="zap")
 
 
 def n(x):
@@ -41,7 +42,7 @@ def trait(e):
     raise SystemExit(f"forme inconnue : {t}")
 
 
-PLEINES = dict(EtoilePleine="star")
+PLEINES = dict(EtoilePleine="star", LirePlein="play", PausePleine="pause")
 
 lignes = []
 for nom, f in {**NOMS, **PLEINES}.items():
@@ -72,7 +73,7 @@ object Icones {{
 {chr(10).join(lignes)}
 }}''')
 
-PC = "Chercher Crayon Croix Retour Appeler Plus Envoyer Personne Gens Bulle Mail Lieu Gateau Travail Note Valider Etoile EtoilePleine Enregistrer Fichier Reprendre Micro Ordinateur Telephone Bas".split()
+PC = "Chercher Crayon Croix Retour Appeler Plus Envoyer Personne Gens Bulle Mail Lieu Gateau Travail Note Valider Etoile EtoilePleine Enregistrer Fichier Reprendre Micro Ordinateur Telephone Bas Palette Papier Muet Texte HautParleur Image LirePlein PausePleine".split()
 l = []
 for nom in PC:
     racine = ET.parse(SRC / f"{ {**NOMS, **PLEINES}[nom] }.svg").getroot()
