@@ -92,6 +92,9 @@ func (n *noyau) suivreCasque(qui int, c casque) {
 	adresse := n.aCeder(qui)
 	n.mu.Unlock()
 	go n.direCasque()
+	if demarre {
+		log.Print("écouteurs : une lecture démarre sur le ", [2]string{"PC", "téléphone"}[qui])
+	}
 	if demarre && adresse != "" {
 		go n.passerCasque(qui, adresse)
 	}

@@ -65,7 +65,7 @@ done""")
     adb("install", "-g", sys.argv[1])
     adb("shell", "cmd", "notification", "allow_listener", "fr.echosystem/fr.echosystem.Ecoute")
     ouvrir("EssaiActivity", "--es", "code", api("associer", {})["code"], "--es", "bt", "10.0.2.2:47810")
-    attendre("relié en Bluetooth", lambda: api("etat")["voie"] == "bt")
+    attendre("téléphone relié", lambda: api("etat")["connecte"])
 
     adb("shell", "am", "start", "-W", "-a", "android.settings.BLUETOOTH_SETTINGS")  # sinon la demande d'appairage n'est qu'une notification
     ouvrir("EssaiActivity", "--es", "casque", adresse)
