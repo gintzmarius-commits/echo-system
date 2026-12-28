@@ -2,12 +2,15 @@
 
 package fr.echosystem.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -32,7 +35,7 @@ import fr.echosystem.R
 import kotlin.math.ceil
 
 @Immutable
-class Couleurs(
+data class Couleurs(
     val nuit: Boolean, val fond: Color, val texte: Color, val doux: Color, val carte: Color, val appui: Color, val trait: Color,
     /** Boutons pleins et bulles envoyées, sous du texte blanc. */
     val accent: Color,
@@ -69,6 +72,21 @@ object Style {
     val mini = TextStyle(fontFamily = Figtree, fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
 }
 
+/** Le bleu de l'appli, quelle que soit la couleur de la conversation. */
+@Composable
+fun accentDorigine() = if (couleurs.nuit) NUIT.accent else JOUR.accent
+
+/** L'appli dans la couleur [rang] d'une conversation (0 : la sienne). [motif] : un fond est dessiné derrière les bulles reçues, qui deviennent blanches. */
+@Composable
+fun Teinte(rang: Int, motif: Boolean, contenu: @Composable () -> Unit) {
+    val c = couleurs
+    val (pale, vive) = TEINTES.getOrElse(rang) { TEINTES[0] }
+    val vise = if (rang == 0) c else c.copy(accent = vive, lien = if (c.nuit) pale else vive, carte = lerp(c.carte, vive, if (c.nuit) .12f else .07f))
+    val accent by animateColorAsState(vise.accent, spring(1f, 300f), label = "accent")
+    val carte by animateColorAsState(if (motif && !c.nuit) Color.White else vise.carte, spring(1f, 300f), label = "carte")
+    CompositionLocalProvider(LocalCouleurs provides vise.copy(accent = accent, carte = carte), content = contenu)
+}
+
 @Composable
 fun Theme(nuit: Boolean = isSystemInDarkTheme(), contenu: @Composable () -> Unit) =
     CompositionLocalProvider(LocalCouleurs provides if (nuit) NUIT else JOUR, content = contenu)
@@ -91,8 +109,8 @@ fun TexteAjuste(texte: AnnotatedString, modifier: Modifier = Modifier, couleur: 
     }, Style.corps.merge(color = couleur), onTextLayout = { rendu[0] = it })
 }
 
-// Le disque pâle et la lettre vive de chaque prénom. Mêmes teintes et même choix que sur le PC (base.js).
-private val TEINTES = arrayOf(
+// Le disque pâle et la lettre vive de chaque prénom, et les couleurs d'une conversation. Mêmes teintes et même ordre que sur le PC (base.js).
+internal val TEINTES = arrayOf(
     Color(0xFFD3E4FF) to Color(0xFF0B57D0), Color(0xFFE9DDFF) to Color(0xFF6E3AD6), Color(0xFFFFD8E8) to Color(0xFFC2185B), Color(0xFFFFDAD5) to Color(0xFFC5281F), Color(0xFFFFDFC2) to Color(0xFFB04A00),
     Color(0xFFFDE9A2) to Color(0xFF835600), Color(0xFFCCEFD3) to Color(0xFF12733A), Color(0xFFC1EEE8) to Color(0xFF00766B), Color(0xFFC8EAFB) to Color(0xFF02709F), Color(0xFFDDE0FF) to Color(0xFF3D4ED1),
 )

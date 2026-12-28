@@ -220,7 +220,7 @@ internal fun flouter(e: Float, avant: RenderEffect? = null): RenderEffect {
 }
 
 /** Une découpe qui change pendant que la pièce s'ouvre ou se referme. */
-private data class Decoupe(val r: RoundRect) : Shape {
+internal data class Decoupe(val r: RoundRect) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = Outline.Rounded(r)
 }
 

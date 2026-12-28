@@ -1,6 +1,7 @@
 package fr.echosystem
 
 import android.app.Application
+import android.app.KeyguardManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -12,11 +13,17 @@ import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import fr.echosystem.ui.Activite
+import fr.echosystem.ui.Survol
 
 object Reglages {
     private fun p(c: Context) = c.getSharedPreferences("echo", Context.MODE_PRIVATE)
@@ -31,10 +38,22 @@ class Echo : Application() {
     val repertoire by lazy { Repertoire(this) }
     val boite by lazy { Boite(this, repertoire) }
     val journal by lazy { Journal(this) }
+    /** Celle de nos pages que l'utilisateur regarde. */
+    var devant: Activite? = null
 
     override fun onCreate() {
         super.onCreate()
+        boite.montrer = { a -> Handler(Looper.getMainLooper()).post { annoncer(a) } }
         demarrer()
+    }
+
+    /** Une goutte de verre tombe du haut de l'écran : dans notre appli, ou par-dessus les autres si l'utilisateur l'a permis. */
+    private fun annoncer(a: Annonce) {
+        if (getSystemService(NotificationManager::class.java).currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL) return // Ne pas déranger
+        devant?.let { return it.annoncer(a) }
+        if (a.app.isNotEmpty() || !Settings.canDrawOverlays(this)) return
+        if (!getSystemService(PowerManager::class.java).isInteractive || getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
+        Survol.montrer(this, a) { startActivity(Intent(this, MessagesActivity::class.java).setAction(CONVERSATION).putExtra("fil", it.fil).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     /** Lance ce qui peut l'être avec les autorisations du moment. Sans effet si c'est déjà fait. */
@@ -50,6 +69,11 @@ class Echo : Application() {
         Reglages.relier(this, a)
         demarrer()
         boite.annoncer("telephone")
+    }
+
+    companion object {
+        /** Ouvre dans Messages la conversation dont l'identifiant est dans « fil ». */
+        const val CONVERSATION = "fr.echosystem.CONVERSATION"
     }
 }
 

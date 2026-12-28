@@ -15,20 +15,28 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.core.view.WindowCompat
+import fr.echosystem.Annonce
 import fr.echosystem.Echo
 import fr.echosystem.Fil
 import fr.echosystem.Journal
+import fr.echosystem.Piece
 import fr.echosystem.permis
 
 /** Les pages que Messages, Téléphone et Contacts ont en commun. Accueil est propre à chaque appli. */
@@ -40,6 +48,8 @@ sealed interface Route {
     /** Le contact, ou le numéro s'il n'est à personne. */
     data class Contact(val id: Long, val num: String = "") : Route
     data class Edition(val id: Long, val num: String = "") : Route
+    /** Un PDF ou un texte reçu. */
+    data class Document(val piece: Piece) : Route
 }
 
 val LocalActivite = staticCompositionLocalOf<Activite> { error("hors d'une activité") }
@@ -47,6 +57,9 @@ val LocalActivite = staticCompositionLocalOf<Activite> { error("hors d'une activ
 abstract class Activite : ComponentActivity() {
     val app get() = application as Echo
     val pile = Pile<Route>(Route.Accueil)
+    private val annonces = Annonces()
+    /** La conversation dont on a demandé à changer la couleur ou le fond, depuis la fiche du contact. */
+    var aHabiller: Long? by mutableStateOf(null)
     /** Avance quand une autorisation a pu changer. */
     var autorisations by mutableIntStateOf(0)
         private set
@@ -80,14 +93,22 @@ abstract class Activite : ComponentActivity() {
             LaunchedEffect(nuit) { WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = !nuit; isAppearanceLightNavigationBars = !nuit } }
             Theme(nuit) {
                 CompositionLocalProvider(LocalActivite provides this, LocalOverscrollFactory provides Rebonds) {
-                    Pages(pile) { r ->
-                        when (r) {
-                            Route.Accueil -> Accueil()
-                            is Route.Conversation -> PageConversation(r.fil, r.texte, r.ids)
-                            is Route.Nouveau -> PageNouveau(r.texte, r.ids)
-                            is Route.Contact -> PageContact(r.id, r.num)
-                            is Route.Edition -> PageEdition(r.id, r.num)
+                    val tout = rememberDecor()
+                    Box(Modifier.fillMaxSize()) {
+                        // Ce que la goutte d'une annonce laisse voir : la page entière, verre compris. Enregistré seulement tant qu'elle est là.
+                        Box(if (annonces.ici != null) Modifier.fillMaxSize().decor(tout) else Modifier.fillMaxSize()) {
+                            Pages(pile) { r ->
+                                when (r) {
+                                    Route.Accueil -> Accueil()
+                                    is Route.Conversation -> PageConversation(r.fil, r.texte, r.ids)
+                                    is Route.Nouveau -> PageNouveau(r.texte, r.ids)
+                                    is Route.Contact -> PageContact(r.id, r.num)
+                                    is Route.Edition -> PageEdition(r.id, r.num)
+                                    is Route.Document -> PageDocument(r.piece)
+                                }
+                            }
                         }
+                        GoutteAnnonce(annonces, tout, WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), "annonce") { pile.ouvrir(Route.Conversation(app.boite.fil(it)), "annonce") }
                     }
                 }
             }
@@ -114,9 +135,18 @@ abstract class Activite : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        app.devant = this
         app.demarrer()
         autorisations++
     }
+
+    override fun onPause() {
+        super.onPause()
+        if (app.devant === this) app.devant = null
+    }
+
+    /** Un message arrive pendant qu'on est là. Rien à montrer si sa conversation est déjà ouverte. */
+    fun annoncer(a: Annonce) { if ((pile.page as? Route.Conversation)?.fil?.id != a.fil) annonces.montrer(a) }
 
     /** Fait [f] si tout est autorisé, sinon demande d'abord. */
     fun avec(vararg p: String, f: () -> Unit) {
@@ -126,6 +156,12 @@ abstract class Activite : ComponentActivity() {
     fun copier(texte: String) {
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, texte))
         if (Build.VERSION.SDK_INT < 33) dire("Copié") // au-delà, Android le confirme lui-même
+    }
+
+    /** La page de Xiaomi pour les fenêtres par-dessus les autres applis et l'écran verrouillé. Ailleurs, la fiche de l'appli. */
+    fun reglagesXiaomi() {
+        val i = Intent("miui.intent.action.APP_PERM_EDITOR").setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity").putExtra("extra_pkgname", packageName)
+        runCatching { startActivity(i) }.onFailure { ouvrirFiche() }
     }
 
     fun ouvrirFiche() = lancer(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))

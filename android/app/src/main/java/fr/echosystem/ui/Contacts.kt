@@ -145,7 +145,7 @@ private fun BoxScope.Alphabet(l: List<Personne>, etat: LazyListState, decalage: 
     ) {
         lettres.forEachIndexed { i, c -> Texte("$c", Modifier.weight(1f, false), Style.mini, if (i == ici) couleurs.lien else couleurs.doux, graisse = if (i == ici) FontWeight.Bold else null) }
     }
-    if (ici >= 0) Box(Modifier.align(Alignment.CenterEnd).padding(end = 44.dp).arrivee(echelle = .3f).size(72.dp).gel(couleurs.accent), Alignment.Center) {
+    if (ici >= 0) Box(Modifier.align(Alignment.CenterEnd).padding(end = 44.dp).arrivee(x = 130.dp).size(72.dp).gel(couleurs.accent), Alignment.Center) {
         Texte("${lettres.getOrElse(ici) { ' ' }}", style = Style.titre, couleur = Color.White)
     }
 }
@@ -257,14 +257,14 @@ fun PageContact(connu: Long, num: String) {
     LaunchedEffect(liste) { if (id > 0) withContext(Dispatchers.IO) { rep.fiche(id) }?.let { f = it } }
     val portee = rememberCoroutineScope()
     var enlever by remember { mutableStateOf(false) }
-    var choix by remember { mutableStateOf<Pair<String, List<Ligne>>?>(null) }
+    var choix by remember { mutableStateOf<Pair<ImageVector, (String) -> Unit>?>(null) }
     var grande by remember { mutableStateOf(false) }
     val numeros = f.nums.filter { estNumero(it.valeur) }
     val page = LocalEntree.current
     val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
     /** Agit avec le numéro s'il n'y en a qu'un, sinon demande lequel. */
-    fun avecNumero(quoi: String, action: (String) -> Unit) { if (numeros.size == 1) action(numeros[0].valeur) else choix = quoi to numeros }
+    fun avecNumero(icone: ImageVector, action: (String) -> Unit) { if (numeros.size == 1) action(numeros[0].valeur) else choix = icone to action }
     fun copier(t: String): () -> Unit = { a.copier(t) }
 
     Ecran({ d ->
@@ -284,12 +284,10 @@ fun PageContact(connu: Long, num: String) {
                 portee.launch { withContext(Dispatchers.IO) { rep.supprimer(f) }; a.pile.fermer() }
             }
         }
-        var garde by remember { mutableStateOf<Pair<String, List<Ligne>>?>(null) }
+        var garde by remember { mutableStateOf<Pair<ImageVector, (String) -> Unit>?>(null) }
         choix?.let { garde = it }
         Feuille(d, choix != null, { choix = null }) {
-            garde?.let { (quoi, l) ->
-                for (n in l) Choix(if (quoi == "Appeler") Icones.Appeler else Icones.Bulle, joliNumero(n.valeur), etiquetteNumero(n)) { choix = null; if (quoi == "Appeler") a.appeler(n.valeur) else a.ecrire(listOf(n.valeur)) }
-            }
+            garde?.let { (icone, action) -> for (n in numeros) Choix(icone, joliNumero(n.valeur), etiquetteNumero(n)) { choix = null; action(n.valeur) } }
         }
         if (page?.vol != null) PhotoEnVol(page, f.nom, f.photo) { place[0] }
         if (grande) f.photo?.let { p -> Visionneuse(Piece(p, "image/jpeg", "${f.nom}.jpg", 1, 1), place[0]?.takeIf { it.isAttached }?.boundsInRoot()) { grande = false } }
@@ -299,11 +297,14 @@ fun PageContact(connu: Long, num: String) {
             Texte(f.nom, Modifier.padding(top = 16.dp, start = 24.dp, end = 24.dp), Style.titre.copy(fontSize = Style.titre.fontSize * .85f), align = TextAlign.Center)
             listOf(f.poste, f.entreprise).filter(String::isNotEmpty).joinToString(", ").let { if (it.isNotEmpty()) Texte(it, Modifier.padding(top = 2.dp), couleur = couleurs.doux, align = TextAlign.Center) }
             Row(Modifier.padding(vertical = 20.dp)) {
-                Action(Icones.Appeler, "Appeler", numeros.isNotEmpty()) { avecNumero("Appeler", a::appeler) }
-                Action(Icones.Bulle, "Message", numeros.isNotEmpty()) { avecNumero("Message") { a.ecrire(listOf(it)) } }
+                Action(Icones.Appeler, "Appeler", numeros.isNotEmpty()) { avecNumero(Icones.Appeler, a::appeler) }
+                Action(Icones.Bulle, "Message", numeros.isNotEmpty()) { avecNumero(Icones.Bulle) { a.ecrire(listOf(it)) } }
                 if (f.mails.isNotEmpty()) Action(Icones.Mail, "E-mail", true) { a.lancer(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", f.mails[0].valeur, null))) }
             }
             if (!f.existe && num.isNotEmpty()) Carte { Choix(Icones.AjouterPersonne, "Ajouter aux contacts", couleur = couleurs.lien) { a.avec(*Activite.CONTACTS) { a.pile.ouvrir(Route.Edition(0, num)) } } }
+            if (numeros.isNotEmpty()) Carte {
+                Choix(Icones.Palette, "Couleur et fond", "Pour votre discussion") { avecNumero(Icones.Palette) { n -> a.avec(*Activite.SMS) { a.aHabiller = a.app.boite.filPour(listOf(n)).id; a.ecrire(listOf(n)) } } }
+            }
             if (f.existe && f.nums.isNotEmpty()) Carte {
                 f.nums.forEachIndexed { i, n ->
                     Donnee(if (i == 0) Icones.Appeler else null, joliNumero(n.valeur), etiquetteNumero(n), { a.appeler(n.valeur) }, copier(n.valeur)) {

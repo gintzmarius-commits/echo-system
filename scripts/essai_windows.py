@@ -37,16 +37,20 @@ def touches(*codes):
     time.sleep(2)
 
 
-# Le Windows d'essai démarre en « Ne pas déranger » : Win+N met le curseur sur la cloche, Espace la réactive.
+goutte = lambda: ctypes.windll.user32.FindWindowW("EchoGoutte", None)
+
+# Le Windows d'essai démarre en « Ne pas déranger » : pas de goutte, la notification va dans le centre de Windows.
+pousse.write_text("")
+time.sleep(3)
+print("en « Ne pas déranger » :", "une goutte" if goutte() else "pas de goutte")
+# Win+N met le curseur sur la cloche, Espace la réactive.
 touches(0x5B, 0x4E)
+capture("win-3-centre")
 touches(0x20)
 touches(0x1B)
 pousse.write_text("")
-time.sleep(2.5)
-capture("win-3-notification")
-touches(0x5B, 0x4E)
-capture("win-3b-centre")
-touches(0x1B)
+attendre("la goutte de verre arrive", goutte)  # les captures d'écran ne la voient pas : goutte_windows_test.go la photographie
+attendre("elle repart d'elle-même", lambda: not goutte())
 
 assert api("ouvrir", {}) is True
 time.sleep(10)
