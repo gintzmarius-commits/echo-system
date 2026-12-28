@@ -73,11 +73,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: pc }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: pc/go.mod, cache-dependency-path: pc/go.sum }
       - run: pip install -q websockets cryptography pillow
       - shell: bash
         env: { PYTHONUTF8: 1 }
         run: |
           mkdir -p captures
+          (cd pc && ECHO_IMAGES=../captures go test -run TestGoutte .)
           ./Echo-system-Installation.exe //S
           python -u scripts/essai_windows.py 2>&1 | tee captures/windows-essai.txt
           cp "$LOCALAPPDATA/Echo-system/journal.txt" captures/windows-journal.txt || true
