@@ -9,7 +9,6 @@ import android.telecom.CallAudioState
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -89,16 +87,16 @@ fun EcranAppel(a: AppelActivity) {
         onDispose { v?.release() }
     }
 
-    val vif = teintes(nom, false).second
+    val vif = ambiance(nom)
     Theme(true) {
         Ecran({ d ->
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(bottom = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (autre != null) Row(Modifier.padding(top = 14.dp).touche { autre.appel.unhold() }.verre(d).padding(18.dp, 11.dp)) { Texte("${ServiceAppels.nomAppel(a, autre)} : en attente", style = Style.petit, lignes = 1) }
                 Spacer(Modifier.height(if (autre == null) 54.dp else 18.dp))
-                if (!clavier) Avatar(nom, photo, 138.dp, Modifier.arrivee(echelle = .6f), vu.conference)
+                if (!clavier) Avatar(nom, photo, 138.dp, Modifier.arrivee(echelle = .6f), vu.conference, nuit = false)
                 Texte(nom, Modifier.padding(start = 24.dp, top = 20.dp, end = 24.dp), Style.titre, lignes = 2, align = TextAlign.Center)
-                if (vu.num.isNotEmpty() && nom != joliNumero(vu.num)) Texte(joliNumero(vu.num), Modifier.padding(top = 2.dp), couleur = couleurs.doux)
-                Texte(if (c == null) "Appel terminé" else etat(vu, maintenant), Modifier.padding(top = 6.dp), Style.nom, couleurs.doux)
+                if (vu.num.isNotEmpty() && nom != joliNumero(vu.num)) Texte(joliNumero(vu.num), Modifier.padding(top = 2.dp), couleur = Color(0xC8FFFFFF))
+                Texte(if (c == null) "Appel terminé" else etat(vu, maintenant), Modifier.padding(top = 6.dp), Style.nom, Color(0xC8FFFFFF))
                 Spacer(Modifier.weight(1f))
                 when {
                     c == null -> Unit
@@ -106,15 +104,15 @@ fun EcranAppel(a: AppelActivity) {
                     vu.sonne -> {
                         if (vu.num.isNotEmpty()) Row(Modifier.touche { reponses = true }.verre(d).padding(20.dp, 13.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Icone(Icones.Bulle, null, taille = 19.dp); Texte("Répondre par message", style = Style.petit) }
                         Row(Modifier.fillMaxWidth().padding(top = 34.dp), Arrangement.SpaceEvenly) {
-                            Gros(Icones.Raccrocher, "Refuser", couleurs.rouge) { Appels.raccrocher() }
-                            Gros(Icones.Appeler, "Répondre", couleurs.vert) { Appels.repondre() }
+                            Gros(d, Icones.Raccrocher, "Refuser", couleurs.rouge) { Appels.raccrocher() }
+                            Gros(d, Icones.Appeler, "Répondre", couleurs.vert) { Appels.repondre() }
                         }
                     }
                     else -> {
                         if (clavier) {
                             val sons = remember { Sons(a) }
                             DisposableEffect(Unit) { onDispose { sons.fermer() } }
-                            Touches(Color(0x26FFFFFF), couleurs.texte, couleurs.doux) { t -> sons.jouer(t); vu.appel.playDtmfTone(t); vu.appel.stopDtmfTone() }
+                            Touches(d) { t -> sons.jouer(t); vu.appel.playDtmfTone(t); vu.appel.stopDtmfTone() }
                         } else Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
                                 Commande(d, if (son?.isMuted == true) Icones.MicroCoupe else Icones.Micro, "Micro", son?.isMuted == true) { Appels.micro(son?.isMuted != true) }
@@ -136,7 +134,7 @@ fun EcranAppel(a: AppelActivity) {
                         }
                         Row(Modifier.padding(top = 34.dp), Arrangement.spacedBy(26.dp), Alignment.CenterVertically) {
                             Spacer(Modifier.size(78.dp))
-                            Gros(Icones.Raccrocher, null, couleurs.rouge) { Appels.raccrocher() }
+                            Gros(d, Icones.Raccrocher, null, couleurs.rouge) { Appels.raccrocher() }
                             Box(Modifier.size(78.dp), Alignment.Center) { if (clavier) Texte("Masquer", Modifier.touche { clavier = false }.padding(10.dp), Style.petit) }
                         }
                     }
@@ -154,9 +152,10 @@ fun EcranAppel(a: AppelActivity) {
             // Un fond aux couleurs de la personne : c'est lui que le verre des boutons déforme.
             Canvas(Modifier.fillMaxSize()) {
                 drawRect(Brush.verticalGradient(listOf(lerp(vif, Color.Black, .5f), lerp(vif, Color(0xFF06070A), .86f))))
-                for ((x, y, r) in listOf(Triple(.12f, .2f, .5f), Triple(.95f, .52f, .62f), Triple(.18f, .86f, .55f))) {
+                // des bords nets : ce sont eux que le verre courbe
+                for ((x, y, r) in listOf(Triple(-.05f, .12f, .72f), Triple(1.08f, .56f, .8f), Triple(.1f, 1.02f, .78f))) {
                     val o = Offset(size.width * x, size.height * y)
-                    drawCircle(Brush.radialGradient(listOf(vif.copy(alpha = .5f), vif.copy(alpha = 0f)), o, size.width * r), size.width * r, o)
+                    drawCircle(Brush.radialGradient(listOf(vif.copy(alpha = .12f), vif.copy(alpha = .42f)), o, size.width * r), size.width * r, o)
                 }
             }
         }
@@ -164,16 +163,14 @@ fun EcranAppel(a: AppelActivity) {
 }
 
 @Composable
-private fun Gros(icone: ImageVector, nom: String?, couleur: Color, clic: () -> Unit) = Column(horizontalAlignment = Alignment.CenterHorizontally) {
-    Box(Modifier.arrivee(y = 120.dp).touche(enfonce = 1.12f, clic = clic).size(78.dp).background(couleur, CircleShape), Alignment.Center) { Icone(icone, nom ?: "Raccrocher", couleur = Color.White, taille = 32.dp) }
+private fun Gros(d: Decor, icone: ImageVector, nom: String?, couleur: Color, clic: () -> Unit) = Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    BoutonVerre(d, icone, nom ?: "Raccrocher", Modifier.arrivee(y = 120.dp), 80.dp, Color.White, couleur.copy(alpha = .8f), clic = clic)
     if (nom != null) Texte(nom, Modifier.padding(top = 10.dp), Style.petit)
 }
 
 @Composable
 private fun Commande(d: Decor, icone: ImageVector, nom: String, allume: Boolean, actif: Boolean = true, clic: () -> Unit) = Column(Modifier.width(78.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-    Box(Modifier.arrivee(echelle = .5f).touche(actif, 1.12f, clic = clic).size(72.dp).verre(d, teinte = if (allume) Color.White else Color(0x2EFFFFFF)), Alignment.Center) {
-        Icone(icone, nom, couleur = if (allume) Color(0xFF12151B) else if (actif) Color.White else Color(0x59FFFFFF), taille = 28.dp)
-    }
+    BoutonVerre(d, icone, nom, Modifier.arrivee(echelle = .5f), 72.dp, if (allume) Color(0xFF12151B) else if (actif) Color.White else Color(0x59FFFFFF), if (allume) Color.White.copy(alpha = .9f) else Color(0x1FFFFFFF), actif, clic = clic)
     Texte(nom, Modifier.padding(top = 8.dp), Style.mini, if (actif) couleurs.texte else couleurs.doux, 1, TextAlign.Center)
 }
 

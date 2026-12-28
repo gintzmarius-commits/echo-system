@@ -4,7 +4,7 @@ nav h1 { font-size: 30px; padding: 22px 14px 12px; }
 #liste { position: absolute; inset: 0; overflow-y: auto; padding: 0 10px 92px; }
 nav ul { list-style: none; padding: 0; position: relative; }
 nav li { content-visibility: auto; contain-intrinsic-size: auto 68px; }
-#choisi { position: absolute; left: 10px; right: 10px; top: 0; border-radius: 22px; background: light-dark(#fff, #242832); box-shadow: 0 4px 16px -8px var(--ombre); }
+#choisi { position: absolute; left: 10px; right: 10px; top: 0; border-radius: 22px; background: light-dark(#fff, #242832); box-shadow: inset 0 0 6px var(--creux), inset 0 1.4px 0 var(--reflet), 0 6px 18px -9px var(--ombre); }
 nav li button { display: grid; grid-template-columns: 48px 1fr auto; column-gap: 12px; align-items: center; width: 100%; text-align: left; padding: 10px 12px; border-radius: 22px; }
 nav li button:hover:not([aria-current=true]) { background: var(--appui); }
 nav li .corps { min-width: 0; }
@@ -12,21 +12,20 @@ nav li .corps { min-width: 0; }
 .nom { font-weight: 500; font-size: 15.5px; }
 .extrait { color: var(--doux); font-size: 14px; }
 nav time { font-size: 12.5px; color: var(--doux); align-self: start; padding-top: 5px; }
-nav li i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); grid-column: 3; justify-self: end; scale: 0; transition: scale var(--ressort-duree) var(--ressort); }
+nav li i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); grid-column: 3; justify-self: end; scale: 0; transition: scale .16s ease-in; }
 nav li button > :is(.pastille, .corps) { grid-row: 1 / 3; }
-.nonlu i { scale: 1; }
+.nonlu i { scale: 1; transition: scale var(--ressort-duree) var(--ressort); }
 .nonlu .nom { font-weight: 700; }
 .nonlu .extrait { color: var(--texte); font-weight: 600; }
 .nonlu time { color: var(--lien); }
 #dans { font-size: 14px; letter-spacing: 0; padding: 16px 14px 6px; }
 #rien { padding: 6px 14px; }
 .bas { position: absolute; left: 14px; right: 14px; bottom: 16px; display: flex; gap: 10px; }
-.recherche { flex: 1; min-width: 0; height: 50px; border-radius: 25px; display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--doux); }
+.recherche { --verre: var(--verre-champ); flex: 1; min-width: 0; height: 50px; border-radius: 25px; display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--doux); }
 .recherche input { flex: 1; color: var(--texte); }
 #nouveau { width: 50px; height: 50px; }
-#nouveau.verre { background: linear-gradient(#ffffff38, transparent 60%), var(--accent); backdrop-filter: none !important; }
 
-main { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+main { position: relative; min-width: 0; min-height: 0; }
 #conversation, .sortie { position: absolute; inset: 0; overflow: hidden; }
 #conversation { overflow-y: auto; padding: 88px max(24px, calc(50% - 400px)) 92px; display: flex; flex-direction: column; outline: none; }
 .fil { margin-top: auto; display: flex; flex-direction: column; }
@@ -35,7 +34,7 @@ main { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
 main::before { content: ""; position: absolute; inset: 0 14px auto 0; height: 78px; background: linear-gradient(color-mix(in srgb, var(--fond) 90%, transparent) 40%, transparent); z-index: 1; pointer-events: none; }
 main > :is(button, label, #propositions, #bandeau, form, #lecture-seule, aside) { z-index: 2; }
 #retour { display: none; position: absolute; left: 14px; top: 14px; }
-#entete { position: absolute; top: 14px; left: 0; right: 0; margin: auto; width: fit-content; max-width: calc(100% - 150px); height: 48px; border-radius: 24px; display: flex; align-items: center; gap: 10px; padding: 0 20px 0 6px; font-weight: 600; font-size: 16px; }
+#entete { position: absolute; top: 14px; left: 0; right: 0; margin: auto; width: fit-content; max-width: calc(100% - 150px); height: 48px; border-radius: 24px; display: flex; align-items: center; gap: 10px; padding: 0 20px 0 6px; font-weight: 600; font-size: 16px; clip-path: inset(-40px round 60px); }
 #entete .pastille { --t: 36px; }
 #titre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #appeler { position: absolute; right: 14px; top: 14px; }
@@ -71,10 +70,10 @@ main > :is(button, label, #propositions, #bandeau, form, #lecture-seule, aside) 
 
 #ecrire { position: absolute; left: max(14px, calc(50% - 410px)); right: max(14px, calc(50% - 410px)); bottom: 16px; display: grid; grid-template-columns: auto 1fr; gap: 9px; align-items: end; }
 #joindre { width: 50px; height: 50px; }
-#champ { position: relative; min-height: 50px; border-radius: 25px; display: flex; }
+#champ { --verre: var(--verre-champ); min-height: 50px; border-radius: 25px; display: flex; }
 #texte { flex: 1; resize: none; padding: 14px 54px 14px 19px; max-height: 160px; line-height: 22px; scrollbar-width: none; }
-#envoyer { position: absolute; right: 6px; bottom: 6px; width: 38px; height: 38px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; scale: 0; transition: scale var(--ressort-duree) var(--ressort); }
-.pret #envoyer { scale: 1; }
+#envoyer { position: absolute; right: 6px; bottom: 6px; width: 38px; height: 38px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; scale: 0; transition: scale .16s ease-in; }
+.pret #envoyer { scale: 1; transition: scale var(--ressort-duree) var(--ressort); }
 .pret #envoyer:active { scale: .9; }
 #envoyer:disabled { background: var(--doux); }
 #joints { grid-column: 1 / 3; list-style: none; padding: 0; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
@@ -87,7 +86,7 @@ main > :is(button, label, #propositions, #bandeau, form, #lecture-seule, aside) 
 #lecture-seule { position: absolute; left: 24px; right: 24px; bottom: 26px; text-align: center; }
 main.depot::after { content: "Dépose pour joindre au message"; position: absolute; inset: 12px; border-radius: 30px; border: 2px dashed var(--lien); background: color-mix(in srgb, var(--fond) 88%, transparent); display: grid; place-content: center; font-weight: 600; font-size: 17px; color: var(--lien); z-index: 5; }
 
-#destinataire { position: absolute; top: 14px; left: 14px; right: 14px; height: 50px; border-radius: 25px; display: flex; align-items: center; gap: 12px; padding: 0 20px; color: var(--doux); font-weight: 500; font-size: 16px; }
+#destinataire { --verre: var(--verre-champ); clip-path: inset(-40px round 60px); position: absolute; top: 14px; left: 14px; right: 14px; height: 50px; border-radius: 25px; display: flex; align-items: center; gap: 12px; padding: 0 20px; color: var(--doux); font-weight: 500; font-size: 16px; }
 #a { flex: 1; height: 100%; color: var(--texte); }
 #propositions { position: absolute; top: 76px; left: 14px; right: 14px; list-style: none; padding: 0; max-height: calc(100% - 160px); overflow-y: auto; }
 #propositions li { padding: 7px 12px; border-radius: 20px; cursor: pointer; display: flex; align-items: center; gap: 14px; font-weight: 500; }
@@ -96,8 +95,9 @@ main.depot::after { content: "Dépose pour joindre au message"; position: absolu
 #propositions [aria-selected=true] { background: var(--carte); }
 #bandeau { position: absolute; bottom: 82px; left: 0; right: 0; margin: auto; width: fit-content; max-width: calc(100% - 44px); padding: 11px 20px; border-radius: 22px; font-weight: 500; font-size: 14px; }
 
-/* Le contact, à droite de la conversation */
-#contact { position: absolute; inset: 0 0 0 auto; width: min(380px, 100%); overflow-y: auto; background: var(--fond); box-shadow: -20px 0 50px -30px var(--ombre), -1px 0 0 var(--appui); padding: 0 16px 28px; }
+/* Le contact : un panneau de verre posé sur la conversation */
+#contact { --verre: color-mix(in srgb, var(--fond) 70%, transparent); --flou: 10; position: absolute; inset: 14px 14px 14px auto; width: min(372px, 100% - 28px); border-radius: 36px; }
+#contact > div { height: 100%; border-radius: inherit; overflow: hidden auto; padding: 0 16px 20px; scrollbar-width: none; }
 #contact header { position: sticky; top: 0; z-index: 1; display: flex; gap: 10px; padding: 14px 0; justify-content: space-between; }
 #contact header div { display: flex; gap: 10px; }
 #contact .grand { --t: 116px; margin: 0 auto 14px; cursor: default; }
@@ -107,7 +107,7 @@ main.depot::after { content: "Dépose pour joindre au message"; position: absolu
 #contact .actions { display: flex; justify-content: center; gap: 26px; margin: 20px 0; }
 #contact .actions button { display: grid; justify-items: center; gap: 7px; font-size: 13.5px; color: var(--doux); }
 #contact .actions .rond { width: 56px; height: 56px; }
-.carte { background: var(--carte); border-radius: 24px; padding: 4px; margin-top: 10px; }
+.carte { background: var(--verre-carte); box-shadow: inset 0 0 0 1px var(--arete), inset 0 1.4px 0 var(--reflet); border-radius: 26px; padding: 4px; margin-top: 10px; }
 .donnee { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; min-height: 54px; padding: 8px 6px 8px 14px; border-radius: 20px; }
 .donnee > .ic { color: var(--doux); }
 .donnee > .valeur { grid-column: 2; min-width: 0; overflow-wrap: anywhere; user-select: text; white-space: pre-line; }
@@ -121,7 +121,7 @@ main.depot::after { content: "Dépose pour joindre au message"; position: absolu
 /* La photo en grand */
 #photo { position: fixed; inset: 0; z-index: 10; background: #000; overflow: hidden; cursor: zoom-out; }
 #photo img { position: absolute; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; }
-#photo .rond { position: absolute; top: 16px; background: #2a2e36cc; color: #fff; }
+#photo .rond { --verre: #ffffff1f; --reflet: #ffffffa6; --reflet-2: #ffffff73; position: absolute; top: 16px; color: #fff; }
 #photo button { right: 16px; }
 #photo a { right: 74px; }
 

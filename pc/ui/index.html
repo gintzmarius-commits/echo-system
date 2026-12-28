@@ -6,29 +6,31 @@
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="echo.css">
 <body>
+<canvas id="eau" aria-hidden="true"></canvas>
+<h1>Echo-system</h1>
 <main>
-  <h1>Echo-system</h1>
-  <div class="cartes">
-    <section id="relie" class="carte" hidden>
-      <span class="disque" id="disque" data-ic="Telephone"></span>
-      <h2 id="tel-nom"></h2>
-      <p id="etat" class="discret" role="status"></p>
-      <button id="retirer" class="lien touche">Retirer ce téléphone</button>
-    </section>
-    <section id="associer" class="carte" hidden>
-      <div class="qr" id="qr"><img id="qr-lien" alt="QR code à scanner avec l'appli Echo-system"><img id="qr-apk" alt="QR code pour télécharger l'appli Android"></div>
-      <h2 id="qr-titre"></h2>
-      <p id="qr-aide" class="discret"></p>
-      <button class="lien touche" id="retourner"></button>
-    </section>
-  </div>
-  <div class="applis"><button id="ouvrir-messages" class="touche"><img src="messages.png" alt="">Messages</button></div>
+  <section id="relie" class="absent">
+    <div class="scene" id="scene">
+      <div class="dedans" id="d-pc" data-ic="Ordinateur"><strong id="pc"></strong></div>
+      <div class="dedans" id="d-tel" data-ic="Telephone"><strong id="tel-nom"></strong></div>
+    </div>
+    <p id="etat" role="status"></p>
+    <button id="retirer" class="lien touche">Retirer ce téléphone</button>
+  </section>
+  <section id="associer" class="verre" hidden>
+    <div class="qr" id="qr"><img id="qr-lien" alt="QR code à scanner avec l'appli Echo-system"><img id="qr-apk" alt="QR code pour télécharger l'appli Android"></div>
+    <h2 id="qr-titre"></h2>
+    <p id="qr-aide" class="discret"></p>
+    <button class="lien touche" id="retourner"></button>
+  </section>
 </main>
-<dialog id="fiche">
+<button id="ouvrir-messages" class="verre touche"><img src="messages.png" alt="">Messages</button>
+<dialog id="fiche" class="verre">
   <form method="dialog">
     <h2 id="fiche-nom"></h2>
-    <p class="discret">Ce PC n'aura plus accès à ses messages. Pour le relier à nouveau, il faudra scanner un code.</p>
-    <div class="choix"><button class="bouton doux touche" value="non" autofocus>Annuler</button><button class="bouton danger touche" value="oui">Retirer</button></div>
+    <p>Ce PC n'aura plus accès à ses messages. Pour le relier à nouveau, il faudra scanner un code.</p>
+    <div class="choix"><button class="bouton verre touche" value="non" autofocus>Annuler</button><button class="bouton danger verre touche" value="oui">Retirer</button></div>
   </form>
 </dialog>
+<script type="module" src="verre.js"></script>
 <script type="module" src="echo.js"></script>

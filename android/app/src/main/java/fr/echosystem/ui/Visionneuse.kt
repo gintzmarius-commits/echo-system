@@ -5,7 +5,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -43,7 +41,6 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.IntOffset
@@ -52,11 +49,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import fr.echosystem.Medias
 import fr.echosystem.Piece
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * La photo en grand. Elle part de sa place dans la conversation ([depart]) et y retourne.
@@ -74,6 +71,7 @@ fun Visionneuse(p: Piece, depart: Rect?, fermer: () -> Unit) {
     var glisse by remember { mutableStateOf(Offset.Zero) }
     var part by remember { mutableStateOf(false) }
     val trace = remember { Path() }
+    val d = rememberDecor()
 
     LaunchedEffect(Unit) { t.animateTo(1f, spring(.78f, 420f, .001f)) }
     DisposableEffect(Unit) {
@@ -102,7 +100,7 @@ fun Visionneuse(p: Piece, depart: Rect?, fermer: () -> Unit) {
 
     Box(Modifier.fillMaxSize()) {
         Canvas(
-            Modifier.fillMaxSize()
+            Modifier.fillMaxSize().decor(d)
                 .pointerInput(Unit) {
                     detectTapGestures(onDoubleTap = { ou ->
                         val centre = Offset(size.width / 2f, size.height / 2f)
@@ -165,16 +163,15 @@ fun Visionneuse(p: Piece, depart: Rect?, fermer: () -> Unit) {
                 drawImage(i, dstOffset = IntOffset((c.x - l / 2).roundToInt(), (c.y - h / 2).roundToInt()), dstSize = IntSize(l.roundToInt(), h.roundToInt()), filterQuality = FilterQuality.High)
             }
         }
-        val boutons = Modifier.graphicsLayer { ((t.value - .6f) / .4f).coerceAtLeast(0f).let { scaleX = it; scaleY = it } }
-        Rond(Icones.Croix, "Fermer", Modifier.align(Alignment.TopStart).statusBarsPadding().then(boutons)) { quitter() }
-        Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding(), Arrangement.spacedBy(14.dp)) {
-            fun agir(f: suspend () -> Unit) = portee.launch { runCatching { f() }.onFailure { a.dire(it.message ?: "Cette image n'est plus lisible.") } }
-            Rond(Icones.Partager, "Partager", boutons) { agir { a.lancer(withContext(Dispatchers.IO) { Medias.partager(a, p) }) } }
-            if (Build.VERSION.SDK_INT >= 29) Rond(Icones.Enregistrer, "Enregistrer dans la galerie", boutons) { agir { withContext(Dispatchers.IO) { Medias.enregistrer(a, p) }; a.dire("Enregistrée dans la galerie") } }
+        // Les boutons laissent voir la photo à travers eux.
+        val boutons = Modifier.graphicsLayer { ((t.value - .6f) / .4f).coerceAtLeast(0f).let { scaleX = it; scaleY = it } }.padding(12.dp)
+        Theme(true) {
+            BoutonVerre(d, Icones.Croix, "Fermer", Modifier.align(Alignment.TopStart).statusBarsPadding().then(boutons), 54.dp) { quitter() }
+            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding(), Arrangement.spacedBy(14.dp)) {
+                fun agir(f: suspend () -> Unit) = portee.launch { runCatching { f() }.onFailure { a.dire(it.message ?: "Cette image n'est plus lisible.") } }
+                BoutonVerre(d, Icones.Partager, "Partager", boutons, 54.dp) { agir { a.lancer(withContext(Dispatchers.IO) { Medias.partager(a, p) }) } }
+                if (Build.VERSION.SDK_INT >= 29) BoutonVerre(d, Icones.Enregistrer, "Enregistrer dans la galerie", boutons, 54.dp) { agir { withContext(Dispatchers.IO) { Medias.enregistrer(a, p) }; a.dire("Enregistrée dans la galerie") } }
+            }
         }
     }
 }
-
-@Composable
-private fun Rond(icone: ImageVector, nom: String, modifier: Modifier, clic: () -> Unit) =
-    Box(modifier.padding(12.dp).touche(enfonce = 1.12f, clic = clic).size(52.dp).background(Color(0xCC2A2E36), CircleShape), Alignment.Center) { Icone(icone, nom, couleur = Color.White, taille = 23.dp) }

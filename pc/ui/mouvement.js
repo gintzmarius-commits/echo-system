@@ -13,6 +13,7 @@ function ressort(raideur, amorti) {
 export const VIF = ressort(640, 36); // petits éléments
 export const DOUX = ressort(330, 26); // grands déplacements : dépasse de 4 %, puis se pose
 export const REBOND = ressort(400, 23); // ce qui surgit
+const GELEE = ressort(460, 15); // une goutte qu'on lâche : elle tremble avant de s'arrêter
 export const SORTIE = { duration: 220, easing: "cubic-bezier(.5,0,.9,.5)" };
 
 document.documentElement.style.setProperty("--ressort", REBOND.easing);
@@ -42,6 +43,10 @@ export async function basculer(e, visible, cache, r = DOUX) {
   await partir(e, cache, SORTIE);
   if (!e.voulu) e.hidden = true;
 }
+// Le verre s'étire dans le sens du mouvement, puis reprend sa forme.
+export function etirer(e, forme = "1.08 .9", r = DOUX) {
+  if (!reduit.matches && e) e.animate([{ scale: "1" }, { scale: forme, offset: 0.25 }, { scale: "1" }], { duration: r.duration * 0.8, easing: "ease-in-out" });
+}
 // Déplace un élément depuis l'endroit où on le voyait.
 export function glisser(e, avant, r = DOUX, plus = {}) {
   if (!avant || !e) return null;
@@ -50,3 +55,40 @@ export function glisser(e, avant, r = DOUX, plus = {}) {
   return dx || dy || Object.keys(plus).length ? venir(e, { translate: `${dx}px ${dy}px`, ...plus }, r) : null;
 }
 export const cadre = (e) => e?.getBoundingClientRect();
+// Une petite cascade : chaque élément part un peu après le précédent.
+export function cascade(liste, depuis, pas = 24, r = DOUX) {
+  liste.forEach((e, i) => venir(e, depuis, r, { delay: i * pas }));
+}
+
+// Le verre sous la souris : une lueur la suit. Quand on appuie, il gonfle, s'étire vers elle comme une goutte, puis tremble en reprenant sa forme.
+addEventListener("pointermove", (ev) => {
+  const v = ev.target.closest?.(".verre");
+  if (!v) return;
+  const b = v.getBoundingClientRect();
+  v.style.setProperty("--mx", ev.clientX - b.x + "px");
+  v.style.setProperty("--my", ev.clientY - b.y + "px");
+}, { passive: true });
+addEventListener("pointerdown", (ev) => {
+  const v = ev.target.closest?.(".verre");
+  if (!v || !v.matches(".touche, label, :has(> textarea)") || reduit.matches) return;
+  const l = v.offsetWidth, h = v.offsetHeight;
+  let forme;
+  const tirer = (e) => {
+    const x = e.clientX - ev.clientX, y = e.clientY - ev.clientY, n = Math.hypot(x, y) || 1;
+    const k = 13 * Math.tanh(n / 80), ux = x / n, uy = y / n, sens = ux * ux - uy * uy;
+    // il s'allonge dans le sens où on tire et s'amincit de l'autre, d'autant de points quelle que soit sa taille
+    forme = { translate: `${ux * k}px ${uy * k}px`, scale: `${1 + (7 + k * (sens > 0 ? sens : sens * 0.6)) / l} ${1 + (7 - k * (sens > 0 ? sens * 0.6 : sens)) / h}` };
+    Object.assign(v.style, forme);
+  };
+  const lacher = () => {
+    removeEventListener("pointermove", tirer);
+    removeEventListener("pointerup", lacher);
+    removeEventListener("pointercancel", lacher);
+    v.style.translate = v.style.scale = "";
+    venir(v, forme, GELEE);
+  };
+  tirer(ev);
+  addEventListener("pointermove", tirer, { passive: true });
+  addEventListener("pointerup", lacher);
+  addEventListener("pointercancel", lacher);
+}, { passive: true });

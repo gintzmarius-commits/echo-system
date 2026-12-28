@@ -13,6 +13,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -37,18 +38,20 @@ class Couleurs(
     val accent: Color,
     /** Le même bleu quand c'est lui qui est écrit sur le fond. */
     val lien: Color,
-    val vert: Color, val rouge: Color, val verre: Color, val reflet: Color, val ombre: Color,
+    val vert: Color, val rouge: Color,
+    /** Le verre d'un bouton, celui d'un champ où on lit du texte, et celui d'une carte. */
+    val verre: Color, val verreChamp: Color, val verreCarte: Color, val reflet: Color, val ombre: Color,
 )
 
 private val JOUR = Couleurs(
     nuit = false, fond = Color.White, texte = Color(0xFF12151B), doux = Color(0xFF626A79), carte = Color(0xFFF1F3F7), appui = Color(0xFFE7EAF0), trait = Color(0xFFE4E7ED),
     accent = Color(0xFF0B63E5), lien = Color(0xFF0B5BD3), vert = Color(0xFF0E9F4B), rouge = Color(0xFFDE2F2A),
-    verre = Color(0x85FFFFFF), reflet = Color(0xF2FFFFFF), ombre = Color(0xFF1B2A44),
+    verre = Color(0x3DFFFFFF), verreChamp = Color(0x8CFFFFFF), verreCarte = Color(0x57FFFFFF), reflet = Color(0xF2FFFFFF), ombre = Color(0xFF1B2A44),
 )
 private val NUIT = Couleurs(
     nuit = true, fond = Color(0xFF0B0D11), texte = Color(0xFFF1F3F7), doux = Color(0xFF9BA3B2), carte = Color(0xFF1A1D24), appui = Color(0xFF242832), trait = Color(0xFF262A33),
     accent = Color(0xFF2468E4), lien = Color(0xFF7FB2FF), vert = Color(0xFF16A853), rouge = Color(0xFFE5443E),
-    verre = Color(0x9E232832), reflet = Color(0x66FFFFFF), ombre = Color.Black,
+    verre = Color(0x57232832), verreChamp = Color(0x8C232832), verreCarte = Color(0x66262B36), reflet = Color(0x66FFFFFF), ombre = Color.Black,
 )
 
 private val LocalCouleurs = staticCompositionLocalOf { JOUR }
@@ -98,6 +101,12 @@ private val TEINTES = arrayOf(
 fun teintes(nom: String, nuit: Boolean): Pair<Color, Color> {
     val (pale, vif) = TEINTES[(nom.hashCode() and 0x7fffffff) % TEINTES.size]
     return if (nuit) lerp(vif, Color(0xFF0B0D11), .42f) to pale else pale to vif
+}
+
+/** Sa couleur en plus franc, pour les courbes du fond de sa fiche et de ses appels. */
+fun ambiance(nom: String): Color {
+    val tsl = FloatArray(3).also { android.graphics.Color.colorToHSV(teintes(nom, false).second.toArgb(), it) }
+    return Color.hsv(tsl[0], .92f, .9f)
 }
 
 fun initiale(nom: String): String? = nom.firstOrNull { it.isLetter() }?.takeIf { nom.trimStart().firstOrNull()?.isLetter() == true }?.uppercase()

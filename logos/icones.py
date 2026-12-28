@@ -12,7 +12,7 @@ NOMS = dict(
     MicroCoupe="mic-off", HautParleur="volume-2", Pause="pause", Reprendre="play", Fusion="merge", Bluetooth="bluetooth", Personne="user",
     AjouterPersonne="user-plus", Partager="share-2", Enregistrer="download", Lieu="map-pin", Gateau="cake", Travail="briefcase", Note="notebook-pen",
     Valider="check", Ordinateur="laptop", QR="qr-code", Cloche="bell", Batterie="battery-charging", Info="info", Permuter="arrow-left-right",
-    Copier="copy", Bouclier="shield-check", Messagerie="voicemail", Trombone="paperclip")
+    Copier="copy", Bouclier="shield-check", Messagerie="voicemail", Trombone="paperclip", Telephone="smartphone")
 
 
 def n(x):
@@ -73,7 +73,6 @@ object Icones {{
 }}''')
 
 PC = "Chercher Crayon Croix Retour Appeler Plus Envoyer Personne Gens Bulle Mail Lieu Gateau Travail Note Valider Etoile EtoilePleine Enregistrer Fichier Reprendre Micro Ordinateur Telephone Bas".split()
-NOMS["Telephone"] = "smartphone"
 l = []
 for nom in PC:
     racine = ET.parse(SRC / f"{ {**NOMS, **PLEINES}[nom] }.svg").getroot()

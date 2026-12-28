@@ -1,7 +1,7 @@
 """Parcourt les applis Android sur un émulateur rempli, comme le ferait un doigt, et photographie chaque page."""
 import pathlib, sys, time
 
-from android import Film, adb, capture, ecrire, fluidite, ouvrir, retour, toucher, voir
+from android import Film, adb, capture, ecrire, elements, fluidite, ouvrir, retour, toucher, voir
 from pc import attendre
 
 
@@ -148,23 +148,42 @@ def appels(d):
 
 
 def films(d):
+    """Les animations au ralenti, six fois plus lentes : l'émulateur montre trop peu d'images par seconde pour les juger en vrai."""
+    def filmer(nom, secondes, *geste):
+        time.sleep(1.5)
+        with Film(d, nom):
+            adb("shell", *geste)
+            time.sleep(secondes)
+
+    place = lambda texte: [str(v) for v in voir(texte)[1:3]]
+    adb("shell", "settings", "put", "global", "animator_duration_scale", "6")
     ouvrir("MessagesActivity")
-    voir("Messages")
-    toucher("Inès Martin")
-    _, x, y, *_ = voir("Photo")
-    with Film(d, "f1-photo"):
-        adb("shell", "input", "tap", str(x), str(y))
-        time.sleep(2)
-        adb("shell", "input", "swipe", "540", "1100", "560", "1600", "400")
-        time.sleep(2)
+    filmer("f1-ouvrir", 4, "input", "tap", *place("Inès Martin"))
+    x, y = place("Inès Martin")
+    filmer("f2-tirer", 3, "input", "swipe", x, y, str(int(x) + 260), str(int(y) + 90), "1500")
+    if any(e[0] == "Modifier" for e in elements()):
+        retour()
+        time.sleep(4)
+    filmer("f3-menu", 4, "input", "tap", *place("Ajouter une pièce jointe"))
+    retour()
+    time.sleep(3)
     toucher("SMS")
     ecrire("Coucou")
-    _, x, y, *_ = voir("Envoyer")
-    with Film(d, "f2-envoi"):
-        adb("shell", "input", "tap", str(x), str(y))
-        time.sleep(3)
+    filmer("f4-envoi", 6, "input", "tap", *place("Envoyer"))
+    retour()
+    time.sleep(3)
+    filmer("f5-retour", 4, "input", "keyevent", "BACK")
+    filmer("f9-bout", 3, "input", "swipe", "540", "700", "540", "1500", "250")
+    filmer("f6-nouveau", 4, "input", "tap", *place("Nouveau message"))
     retour()
     retour()
+    ouvrir("TelephoneActivity")
+    toucher("Clavier")
+    time.sleep(3)
+    filmer("f7-onglets", 4, "input", "tap", *place("Récents"))
+    adb("shell", "am", "force-stop", "fr.echosystem")
+    filmer("f8-echo", 14, "am", "start", "-n", "fr.echosystem/.EchoActivity")
+    adb("shell", "settings", "put", "global", "animator_duration_scale", "1")
 
 
 if __name__ == "__main__":

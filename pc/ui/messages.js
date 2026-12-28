@@ -1,5 +1,5 @@
 import { $, el, api, ecouter, icone, image, pastille, synchroniser } from "./base.js";
-import { VIF, DOUX, REBOND, venir, partir, glisser, cadre, basculer } from "./mouvement.js";
+import { VIF, DOUX, REBOND, SORTIE, venir, partir, glisser, cadre, cascade, basculer, etirer } from "./mouvement.js";
 import { ouvrirContact, fermerContact } from "./contact.js";
 import { ouvrirPhoto } from "./photo.js";
 
@@ -22,6 +22,7 @@ const etroit = matchMedia("(max-width: 720px)");
 const minuit = (d) => new Date(d).setHours(0, 0, 0, 0);
 const sansAccent = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const chiffres = (s) => s.replace(/\D/g, "");
+const SUR_PLACE = { preventScroll: true }; // ce qui arrive en glissant est encore hors de l'écran : ne pas faire défiler la page vers lui
 const estNumero = (s) => /^\+?[\d\s().-]{3,}$/.test(s);
 export const joliNumero = (n) => {
   const d = n.replace(/[^\d+]/g, "").replace(/^\+33/, "0");
@@ -74,7 +75,8 @@ function dessinerFils() {
     remplir(li, f, f.extrait, f.date, f.nonlus > 0 && !(f.id === actif?.id && document.hasFocus()), () => ouvrir(f));
     li.firstChild.ariaCurrent = String(f.id === actif?.id);
   });
-  if (!premiere) {
+  if (premiere) cascade(neufs.slice(0, 12), DE_GAUCHE, 32);
+  else {
     for (const [e, b] of avant) if (e.isConnected) glisser(e, b); // la conversation qui remonte pousse les autres
     if (!q) for (const e of neufs) venir(e, DE_GAUCHE);
   }
@@ -149,10 +151,11 @@ function montrerPanneau() {
   document.body.classList.toggle("ouvert", !!actif);
   $("#destinataire").hidden = !nouveau;
   if (!nouveau) synchroniser($("#propositions"), []);
-  const h = $("#entete"), cachee = h.hidden;
-  h.hidden = !actif || nouveau;
+  $("#entete").hidden = !actif || nouveau;
   const direct = !!actif && !nouveau && actif.nums.length === 1 && !actif.app && estNumero(actif.nums[0]);
+  const seul = $("#appeler").hidden;
   $("#appeler").hidden = !direct;
+  if (seul && direct) venir($("#appeler"), { translate: "80px 0" }, REBOND, { delay: 120 });
   $("#joindre").hidden = !!actif?.app;
   if (!actif) return void [$("#ecrire"), $("#lecture-seule")].forEach((e) => basculer(e, false, EN_BAS));
   const muet = !nouveau && !actif.rep && !actif.nums.some(estNumero);
@@ -162,9 +165,11 @@ function montrerPanneau() {
   $("#titre").textContent = actif.nom;
   $("#texte").placeholder = actif.app ? `Répondre sur ${actif.app}` : actif.nums.length > 1 ? "Message au groupe" : "Message";
   pastille($("#entete-pastille"), actif.nom, actif.photo, actif.nums.length > 1);
-  if (cachee && !h.hidden) { venir(h, { translate: "0 -80px" }, REBOND); if (direct) venir($("#appeler"), { translate: "80px 0" }, REBOND, { delay: 60 }); }
 }
 
+// Les bulles partent et arrivent chacune par son bord.
+const versBord = (e) => ({ translate: `${e.matches(".moi, .etat") ? "" : "-"}104vw 0` });
+const visibles = (fil) => { const m = cadre($("main")); return [...fil.children].filter((e) => { const r = cadre(e); return r.bottom > m.y && r.y < m.bottom; }); };
 function changer(cible) {
   garderBrouillon();
   fermerContact();
@@ -173,16 +178,15 @@ function changer(cible) {
   locaux = [];
   suite = false;
   vueDe.clear();
-  // La nouvelle conversation pousse l'ancienne vers la gauche.
   const vieux = $("#fil"), m = cadre($("main")), b = cadre(vieux);
   const neuf = el("div", { id: "fil", className: "fil" });
   vieux.replaceWith(neuf);
-  if (cible && vieux.children.length && !etroit.matches) {
+  if (vieux.children.length && !etroit.matches) {
     vieux.id = "";
     vieux.style.cssText = `left:${b.x - m.x}px;top:${b.y - m.y}px;width:${b.width}px`;
     const sortie = el("div", { className: "sortie" }, vieux);
     $("main").prepend(sortie);
-    partir(sortie, { translate: "-100% 0" }, DOUX, { fill: "forwards" }).then(() => sortie.remove());
+    Promise.all(visibles(vieux).map((e) => partir(e, versBord(e), SORTIE, { fill: "forwards" }))).then(() => sortie.remove());
   }
   const d = brouillons.get(cible?.id ?? "nouveau");
   $("#texte").value = d?.texte ?? "";
@@ -195,14 +199,45 @@ function garderBrouillon() {
   if (actif) brouillons.set(actif.id ?? "nouveau", { texte: $("#texte").value, joints });
 }
 async function ouvrir(f) {
-  if (f.id === actif?.id) return $("#texte").focus();
+  if (f.id === actif?.id) return $("#texte").focus(SUR_PLACE);
+  const photo = $("#fils").connus?.get(f.id)?.querySelector(".pastille");
+  const depart = photo && cadre(photo);
   changer({ ...f });
+  envol(photo, depart, 1);
   marquerVu();
   dessinerFils();
-  $("#texte").focus();
+  $("#texte").focus(SUR_PLACE);
   await charger(true);
 }
-$("#retour").onclick = () => { garderBrouillon(); fermerContact(); actif = null; montrerPanneau(); dessinerFils(); };
+// La photo quitte sa ligne et s'ouvre en pastille de verre dans l'en-tête (sens 1), ou l'inverse (sens -1).
+async function envol(ligne, place, sens) {
+  const h = $("#entete"), e = cadre(h), p = cadre($("#entete-pastille"));
+  if (!place?.width) return void venir(h, { translate: "0 -90px" }, REBOND);
+  const zoom = place.width / p.width;
+  const axe = (o, t) => place[o] + place[t] / 2 - (e[o] + e[t] / 2) - (p[o] + p[t] / 2 - e[o] - e[t] / 2) * zoom;
+  const photo = {
+    transform: `translate(${axe("x", "width")}px, ${axe("y", "height")}px) scale(${zoom})`,
+    clipPath: `inset(${p.y - e.y}px ${e.right - p.right}px ${e.bottom - p.bottom}px ${p.x - e.x}px round 60px)`,
+  };
+  ligne.style.visibility = "hidden"; // une seule photo à l'écran
+  if (sens > 0) {
+    etirer(h, ".94 1.1");
+    await venir(h, photo)?.finished.catch(() => {});
+  } else await partir(h, photo, DOUX);
+  ligne.style.visibility = "";
+}
+$("#retour").onclick = async () => {
+  const photo = $("#fils").connus.get(actif.id)?.querySelector(".pastille"), h = $("#entete");
+  garderBrouillon();
+  fermerContact();
+  actif = null;
+  montrerPanneau();
+  dessinerFils();
+  if (!photo) return;
+  h.hidden = false;
+  await envol(photo, cadre(photo), -1);
+  h.hidden = !actif;
+};
 
 // Recharge les derniers messages, ou la page d'avant si plusAncien.
 async function charger(auBout, plusAncien = false) {
@@ -279,21 +314,29 @@ function dessiner(auBout) {
   c.scrollTop = colle ? c.scrollHeight : c.scrollHeight - distance;
   enBas = colle;
 
-  if (premiere) return void (etroit.matches || venir(fil, { translate: "100% 0" }, DOUX));
+  if (premiere) {
+    // la plus récente d'abord, puis chacune un peu après sa voisine
+    const vues = etroit.matches ? [] : visibles(fil).reverse();
+    vues.forEach((e, i) => venir(e, e.matches(".heure") ? { scale: "0" } : versBord(e), DOUX, { delay: i * 22 }));
+    return;
+  }
   if (!colle || !ancre) return;
   // Le fil monte d'un bloc, la nouvelle bulle le rejoint avec son propre élan.
   const monte = avant - cadre(ancre).y;
-  if (monte > 0) venir(fil, { translate: `0 ${monte}px` });
+  if (monte > 0) venir(fil, { translate: `0 ${monte}px` }, DOUX, { delay: neufs.some((e) => e.matches(".moi")) ? ELAN : 0 });
   for (const e of neufs) {
     if (e.matches(".moi")) decoller(e);
     else if (e.matches(".recu")) venir(e, { scale: "0" }, REBOND, { delay: 30 });
-    else if (!e.matches(".heure")) venir(e, { scale: "0" }, VIF, { delay: 200 });
+    else venir(e, { scale: "0" }, REBOND, { delay: 200 });
   }
 }
-// La bulle envoyée sort du champ de texte et file à sa place.
+const ELAN = 70; // elle file d'abord sur le côté, puis monte
+// La bulle envoyée sort du champ de texte, passe sous le verre et file à sa place en courbe.
 function decoller(e) {
   const b = cadre(e), champ = cadre($("#champ"));
-  venir(e, { translate: `${champ.x + 6 - b.x}px ${champ.y + (champ.height - b.height) / 2 - b.y}px` }, DOUX);
+  venir(e, { transform: `translateY(${champ.y + (champ.height - b.height) / 2 - b.y}px)` }, DOUX, { delay: ELAN });
+  venir(e, { translate: `${champ.x + 6 - b.x}px 0` }, VIF);
+  etirer($("#champ"), "1.014 .86"); // le champ se tasse sous l'élan
 }
 
 const LIENS = /https?:\/\/[^\s<>"]+|www\.[^\s<>"]+\.[^\s<>"]+|[\w.+-]+@[\w-]+\.[\w.-]+/g;
@@ -351,7 +394,7 @@ async function joindre(liste) {
     joints.push(j);
   }
   dessinerJoints();
-  $("#texte").focus();
+  $("#texte").focus(SUR_PLACE);
 }
 $("#joindre").onclick = () => $("#fichiers").click();
 $("#fichiers").onchange = (e) => { joindre([...e.target.files]); e.target.value = ""; };
@@ -394,7 +437,7 @@ $("#ecrire").onsubmit = (e) => {
   if (!texte && !joints.length) return;
   if (!actif.nums.length) {
     const v = $("#a").value.trim();
-    if (!estNumero(v)) return $("#a").focus();
+    if (!estNumero(v)) return $("#a").focus(SUR_PLACE);
     choisir({ nom: joliNumero(v), num: v });
   }
   const pieces = joints;
@@ -427,14 +470,18 @@ $("#entete").onclick = () => actif.nums.length === 1 && !actif.app && ouvrirCont
 /* ---- Nouveau message */
 
 async function nouveau() {
-  if (actif?.id === null && !actif.nums.length) return $("#a").focus();
+  if (actif?.id === null && !actif.nums.length) return $("#a").focus(SUR_PLACE);
+  const crayon = cadre($("#nouveau"));
   changer({ id: null, nums: [], nom: "" });
   dessinerFils();
-  venir($("#destinataire"), { translate: "0 -80px" }, REBOND);
+  // le bouton s'ouvre et devient le champ « À »
+  const d = $("#destinataire"), b = cadre(d);
+  venir(d, { translate: `${crayon.x - b.x}px ${crayon.y - b.y}px`, clipPath: `inset(0 ${b.width - crayon.width}px 0 0 round 25px)` });
+  venir($("#nouveau"), { scale: "0" }, REBOND, { delay: 260 });
   $("#a").value = "";
   choix = 0;
   proposer();
-  $("#a").focus();
+  $("#a").focus(SUR_PLACE);
   contacts ??= await tel("contacts").catch(() => null);
   proposer();
 }
@@ -455,10 +502,11 @@ function proposer() {
   const l = propositions();
   choix = Math.min(choix, Math.max(0, l.length - 1));
   $("#a").ariaExpanded = String(l.length > 0);
-  synchroniser($("#propositions"), l.map((c, i) => ({ k: c.nom + c.num, c, i })),
+  const neufs = synchroniser($("#propositions"), l.map((c, i) => ({ k: c.nom + c.num, c, i })),
     ({ c }) => el("li", { role: "option", onpointerdown: (e) => e.preventDefault(), onclick: () => choisir(c) },
       pastille(el("span", { className: "pastille" }), c.nom, c.photo), el("span", { textContent: c.nom }), el("span", { className: "discret", textContent: joliNumero(c.num) === c.nom ? "" : joliNumero(c.num) })),
     (li, { i }) => (li.ariaSelected = String(i === choix)));
+  cascade(neufs.slice(0, 12), DE_GAUCHE, 26);
   $("#propositions [aria-selected=true]")?.scrollIntoView({ block: "nearest" });
 }
 function choisir(c) {
@@ -467,9 +515,9 @@ function choisir(c) {
   const f = fils.find((f) => f.nums.length === 1 && !f.app && memeNumero(f.nums[0], c.num));
   if (deja) { $("#texte").value = ""; joints = []; }
   if (f) ouvrir(f);
-  else changer({ id: null, nums: [c.num], nom: c.nom, photo: c.photo });
+  else { changer({ id: null, nums: [c.num], nom: c.nom, photo: c.photo }); envol(); }
   if (deja && (texte || pieces.length)) { $("#texte").value = texte; joints = pieces; dessinerJoints(); }
-  $("#texte").focus();
+  $("#texte").focus(SUR_PLACE);
 }
 $("#a").oninput = () => { choix = 0; proposer(); };
 $("#a").onkeydown = (e) => {

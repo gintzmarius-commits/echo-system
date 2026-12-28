@@ -1,5 +1,6 @@
 import { $, api, ecouter } from "./base.js";
-import { DOUX, REBOND, SORTIE, venir, partir } from "./mouvement.js";
+import { DOUX, REBOND, venir, partir } from "./mouvement.js";
+import { cacher, goutteDuPC, naitre, passerGoutte, rapprocher, rentrer } from "./gouttes.js";
 
 let codes = null;
 let minuteur = 0;
@@ -23,35 +24,69 @@ function tourner(apk) {
   $("#qr-aide").textContent = apk ? "Scanne ce code avec l'appareil photo du téléphone." : "Ouvre Echo-system sur ton téléphone et scanne ce code.";
   $("#retourner").textContent = apk ? "C'est fait, relier le téléphone" : "Je n'ai pas encore l'appli";
 }
-$("#retourner").onclick = () => tourner(!$("#qr").classList.contains("dos"));
+$("#retourner").onclick = () => {
+  tourner(!$("#qr").classList.contains("dos"));
+  for (const e of [$("#qr-titre"), $("#qr-aide")]) venir(e, { scale: ".7" }, REBOND);
+};
 
-// L'une des deux cartes s'en va d'un côté, l'autre arrive par l'autre.
-async function montrer(carte, autre, premiere) {
-  if (!autre.hidden) { await partir(autre, { translate: "-120vw 0" }, SORTIE); autre.hidden = true; }
-  if (!carte.hidden) return;
+// La carte rétrécie, exactement de la taille et à la place de la goutte du PC.
+function enGoutte() {
+  const carte = $("#associer"), cachee = carte.hidden, { x, y, r } = goutteDuPC();
   carte.hidden = false;
-  venir(carte, premiere ? { scale: ".8" } : { translate: "110vw 0" }, premiere ? REBOND : DOUX);
+  const c = carte.getBoundingClientRect();
+  carte.hidden = cachee;
+  const [h, l] = [c.height / 2 - r, c.width / 2 - r];
+  return { translate: `${x - c.x - c.width / 2}px ${y - c.y - c.height / 2}px`, clipPath: `inset(${h}px ${l}px ${h}px ${l}px round ${r}px)` };
+}
+// La carte se resserre en goutte, qui devient le PC, puis le téléphone s'en détache.
+async function relier() {
+  const carte = $("#associer"), ouverte = !carte.hidden;
+  if (ouverte) {
+    await partir(carte, enGoutte(), { duration: 340, easing: "cubic-bezier(.6,0,.8,.6)" });
+    carte.hidden = true;
+  }
+  $("#relie").classList.remove("absent");
+  naitre(ouverte);
+  venir($("#retirer"), { translate: "0 60vh" }, DOUX, { delay: 500 });
+}
+// Le téléphone est réabsorbé, puis la goutte du PC s'ouvre et redevient la carte.
+async function separer() {
+  const carte = $("#associer"), relie = !$("#relie").matches(".absent");
+  if (relie) {
+    $("#etat").textContent = "";
+    await rentrer();
+    cacher();
+    $("#relie").classList.add("absent");
+  }
+  carte.hidden = false;
+  venir(carte, relie ? enGoutte() : { scale: "0" }, relie ? DOUX : REBOND);
 }
 async function afficher(e) {
   const avant = precedent;
   precedent = e;
-  document.body.classList.toggle("connecte", e.relie && e.connecte);
+  $("#pc").textContent = e.pc;
   if (e.relie) {
     $("#tel-nom").textContent = e.nom;
     $("#fiche-nom").textContent = `Retirer ${e.nom} ?`;
-    $("#etat").textContent = e.connecte ? "Relié. Tes messages arrivent ici en direct." : "Téléphone introuvable. Est-il sur le même Wi-Fi ?";
     clearTimeout(minuteur);
     codes = null;
-    montrer($("#relie"), $("#associer"), !avant);
+    if (!avant?.relie) await relier();
   } else {
     if (!codes) nouveauQR();
-    montrer($("#associer"), $("#relie"), !avant);
+    if (avant?.relie !== false) await separer();
   }
+  if (precedent !== e) return; // l'état a encore changé pendant l'animation
+  document.body.classList.toggle("connecte", e.relie && e.connecte);
+  rapprocher(e.relie && e.connecte);
+  const texte = !e.relie ? "" : e.connecte ? "Relié. Tes messages arrivent ici en direct." : "Téléphone introuvable. Est-il sur le même Wi-Fi ?";
+  if ($("#etat").textContent === texte) return;
+  $("#etat").textContent = texte;
+  venir($("#etat"), { scale: "0" }, REBOND, { delay: avant?.relie ? 0 : 400 });
 }
-// Un message arrive : le téléphone et l'icône tressautent.
+// Un message arrive : une goutte passe du téléphone au PC, puis l'icône sursaute.
 function passerMessage() {
-  venir($("#disque"), { rotate: "-10deg" }, REBOND);
-  venir($("#ouvrir-messages img"), { translate: "0 -12px" }, REBOND, { delay: 160, fill: "none" });
+  passerGoutte();
+  venir($("#ouvrir-messages img"), { translate: "0 -13px", rotate: "-9deg" }, REBOND, { delay: 560, fill: "none" });
 }
 
 $("#ouvrir-messages").onclick = () => api("ouvrir").catch((e) => ($("#etat").textContent = e.message));
@@ -59,7 +94,7 @@ $("#retirer").onclick = () => {
   const d = $("#fiche");
   d.returnValue = "non";
   d.showModal();
-  venir(d, { scale: ".6" }, REBOND);
+  venir(d, { scale: "0" }, REBOND);
   d.onclose = () => d.returnValue === "oui" && api("oublier");
 };
 

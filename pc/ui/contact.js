@@ -1,13 +1,14 @@
 // Le contact en entier, à droite de la conversation. Tout est lu et écrit dans le téléphone.
 import { $, el, icone, pastille } from "./base.js";
-import { DOUX, REBOND, SORTIE, venir, partir } from "./mouvement.js";
+import { DOUX, REBOND, SORTIE, venir, partir, cascade, etirer } from "./mouvement.js";
+import { vitrer } from "./verre.js";
 import { appeler, bandeau, ecrireA, joliNumero, tel } from "./messages.js";
 import { ouvrirPhoto } from "./photo.js";
 
-const volet = $("#contact");
+const volet = $("#contact"), page = volet.firstElementChild;
 let ouvert = null; // le numéro affiché
 
-const rond = (ic, nom, clic, bleu = false) => el("button", { className: "rond verre touche" + (bleu ? " bleu" : ""), title: nom, ariaLabel: nom, onclick: clic }, icone(ic));
+const rond = (ic, nom, clic, bleu = false) => vitrer(el("button", { className: "rond verre touche" + (bleu ? " bleu" : ""), title: nom, ariaLabel: nom, onclick: clic }, icone(ic)));
 const carte = (...l) => el("div", { className: "carte" }, ...l);
 const lien = (ic, texte, clic) => el("button", { className: "lien touche", onclick: clic }, icone(ic), texte);
 
@@ -17,6 +18,9 @@ export async function ouvrirContact(num, nom, photo) {
   montrer({ id: 0, nom, photo, nums: [{ valeur: num, etiquette: "" }], mails: [], adresses: [] });
   volet.hidden = false;
   venir(volet, { translate: "110% 0" }, DOUX);
+  etirer(volet, "1.03 .985");
+  venir(page.querySelector(".grand"), { scale: "0" }, REBOND, { delay: 90 });
+  cascade([...page.querySelectorAll("h2, .actions button, .carte")], { translate: "110% 0" }, 28);
   const f = await tel("fiche", { num }).catch((e) => void bandeau(e.message, 6000));
   if (ouvert === num && f?.id) montrer(f);
 }
@@ -37,8 +41,8 @@ function montrer(f) {
   const num = f.nums[0]?.valeur ?? ouvert;
   const p = pastille(el(f.photo ? "button" : "span", { className: "pastille grand" }), f.nom, f.photo);
   if (f.photo) p.onclick = () => p.querySelector("img") && ouvrirPhoto(p.querySelector("img"), f.nom + ".jpg");
-  const action = (ic, nom, clic) => el("button", { className: "touche", onclick: clic }, el("span", { className: "rond bleu" }, icone(ic)), nom);
-  volet.replaceChildren(...[
+  const action = (ic, nom, clic) => el("button", { className: "touche", onclick: clic }, vitrer(el("span", { className: "rond verre bleu touche" }, icone(ic))), nom);
+  page.replaceChildren(...[
     el("header", {}, rond("Croix", "Fermer", fermerContact), f.id > 0 && f.modifiable && rond("Crayon", "Modifier", () => modifier(f))),
     p, el("h2", { textContent: f.nom }),
     [f.poste, f.entreprise].some(Boolean) && el("p", { className: "sous discret", textContent: [f.poste, f.entreprise].filter(Boolean).join(", ") }),
@@ -64,7 +68,7 @@ function modifier(f) {
   const note = saisie("Note", "Note", f.note, { lignes: true });
   // Un groupe garde l'identifiant de chaque ligne : le téléphone ne touche qu'à ce qui a changé.
   function groupe(ic, indice, ajout, l, type) {
-    const c = carte(), plus = lien("Plus", ajout, () => { const x = ligne({ id: 0, valeur: "", modifiable: true }); plus.before(x); venir(x, { scale: "1 0" }, REBOND); x.champ.focus(); });
+    const c = carte(), plus = lien("Plus", ajout, () => { const x = ligne({ id: 0, valeur: "", modifiable: true }); plus.before(x); venir(x, { scale: "1 0" }, REBOND); x.champ.focus({ preventScroll: true }); });
     const ligne = (n) => {
       const x = saisie(c.children.length > 1 ? null : ic, indice, n.valeur, { type, boutons: n.modifiable ? [el("button", { type: "button", title: "Retirer", ariaLabel: "Retirer", onclick: () => x.remove() }, icone("Croix"))] : [] });
       x.champ.disabled = !n.modifiable;
@@ -88,9 +92,9 @@ function modifier(f) {
       bandeau(e.message, 6000);
     }
   }, true);
-  volet.replaceChildren(
+  page.replaceChildren(
     el("header", {}, rond("Croix", "Annuler", () => montrer(f.id ? f : { ...f, nom: joliNumero(f.nums[0].valeur) })), valider),
     pastille(el("span", { className: "pastille grand" }), f.nom, f.photo),
     carte(prenom, famille, entreprise), nums, mails, adresses, carte(note));
-  prenom.champ.focus();
+  prenom.champ.focus({ preventScroll: true });
 }

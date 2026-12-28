@@ -1,33 +1,35 @@
-// Vrai verre : les bords du panneau dévient l'image derrière lui, comme une lentille.
-// Fonctionne dans Chrome et WebView2 (Windows). Ailleurs, le CSS garde un flou simple.
+// Vrai verre : une lentille. Les bords du panneau courbent l'image derrière lui, nets et un peu irisés ; le milieu s'adoucit
+// à peine, pour que le texte se lise. Même optique que sur Android (Verre.kt).
+// Fonctionne dans Chrome et WebView2 (Windows). Ailleurs, le CSS garde un flou léger.
 const NS = "http://www.w3.org/2000/svg";
 const svg = document.createElementNS(NS, "svg");
 svg.setAttribute("width", 0);
 svg.setAttribute("height", 0);
 svg.style.position = "absolute";
 let numero = 0;
+// 2 : bords irisés. 1 : bords courbés seulement. 0 : verre plein, sans rien derrière.
+let niveau = Number(localStorage.getItem("verre") ?? 2);
 
-function carte(l, h, rayon, bord) {
-  const c = document.createElement("canvas");
-  c.width = l;
-  c.height = h;
+// Pour chaque point : d'où vient l'image (rouge, vert) et si elle doit rester nette (bleu).
+function carte(l, h, rayon, force, bord, portee) {
+  const c = Object.assign(document.createElement("canvas"), { width: l, height: h });
   const x = c.getContext("2d");
   const im = x.createImageData(l, h);
   const d = im.data;
   const r = Math.min(rayon, l / 2, h / 2);
+  const g = Math.min(rayon * 1.5, l / 2, h / 2); // les angles tournent un peu avant l'arrondi : pas de pli dans le reflet
   for (let j = 0, k = 0; j < h; j++) {
     for (let i = 0; i < l; i++, k += 4) {
-      // distance au bord d'un rectangle arrondi, et direction vers l'extérieur
       const px = i + 0.5 - l / 2, py = j + 0.5 - h / 2;
       const qx = Math.abs(px) - l / 2 + r, qy = Math.abs(py) - h / 2 + r;
-      let nx = 0, ny = 0, dist;
-      if (qx > 0 && qy > 0) { const g = Math.hypot(qx, qy); dist = r - g; nx = (qx / g) * Math.sign(px); ny = (qy / g) * Math.sign(py); }
-      else if (qx > qy) { dist = r - qx; nx = Math.sign(px); }
-      else { dist = r - qy; ny = Math.sign(py); }
-      const f = dist < bord && dist > 0 ? (1 - dist / bord) ** 2 : 0;
-      d[k] = 128 - nx * f * 127;
-      d[k + 1] = 128 - ny * f * 127;
-      d[k + 2] = 128;
+      const dist = r - Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - Math.min(Math.max(qx, qy), 0);
+      const t = Math.min(1, Math.max(0, 1 - Math.max(dist, 0) / bord));
+      const f = (0.55 * t * t + 0.45 * (1 - Math.sqrt(1 - t * t))) * force;
+      const gx = Math.max(Math.abs(px) - l / 2 + g, 0), gy = Math.max(Math.abs(py) - h / 2 + g, 0), n = Math.hypot(gx, gy) || 1;
+      const s = Math.min(1, Math.max(0, (t - 0.2) / 0.4));
+      d[k] = 127.5 - (Math.sign(px) * (gx / n) * f + px * 0.03) / portee * 127.5;
+      d[k + 1] = 127.5 - (Math.sign(py) * (gy / n) * f + py * 0.03) / portee * 127.5;
+      d[k + 2] = s * s * (3 - 2 * s) * 255;
       d[k + 3] = 255;
     }
   }
@@ -35,41 +37,66 @@ function carte(l, h, rayon, bord) {
   return c.toDataURL();
 }
 
+const devier = (de, k, nom) => `<feDisplacementMap in="${de}" in2="c" scale="${k}" xChannelSelector="R" yChannelSelector="G" result="${nom}"/>`;
+// Le rouge et le bleu se courbent un peu différemment du vert : c'est ce qui irise les bords.
+const irise = (k) => [["r", 1.035, "1 0 0 0 0 0 0 0 0 0 0 0 0 0 0"], ["v", 1, "0 0 0 0 0 0 1 0 0 0 0 0 0 0 0"], ["b", 0.965, "0 0 0 0 0 0 0 0 0 0 0 0 1 0 0"]]
+  .map(([nom, ecart, seul]) => devier("s", k * ecart, nom) + `<feColorMatrix values="${seul} 0 0 0 1 0" result="${nom}"/>`).join("") +
+  `<feBlend in="r" in2="v" mode="screen" result="rv"/><feBlend in="rv" in2="b" mode="screen"/>`;
+
 function poser(e) {
   const l = Math.round(e.offsetWidth), h = Math.round(e.offsetHeight);
-  if (!l || !h || e.dataset.taille === l + "x" + h) return;
-  e.dataset.taille = l + "x" + h;
+  if (!niveau || !l || !h || e.dataset.taille === [l, h, niveau].join()) return;
+  e.dataset.taille = [l, h, niveau].join();
   const st = getComputedStyle(e);
   const rond = st.borderTopLeftRadius;
-  const rayon = rond.endsWith("%") ? l / 2 : parseFloat(rond) || 0;
-  const bord = Math.min(18, h / 2.6, l / 2.6);
+  const petit = Math.min(l, h) / 2;
+  const force = Math.min(30, 1.24 * petit);
+  const portee = force + Math.max(l, h) * 0.015; // le plus grand écart possible
   const id = (e.dataset.verre ||= "v" + numero++);
   svg.querySelector("#" + id)?.remove();
   svg.insertAdjacentHTML("beforeend",
     `<filter id="${id}" x="0" y="0" width="${l}" height="${h}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-      <feImage href="${carte(l, h, rayon, bord)}" x="0" y="0" width="${l}" height="${h}" result="c"/>
-      <feGaussianBlur in="SourceGraphic" stdDeviation="${st.getPropertyValue("--flou") || 6}" result="f"/>
-      <feDisplacementMap in="f" in2="c" scale="40" xChannelSelector="R" yChannelSelector="G"/></filter>`);
-  e.style.backdropFilter = `url(#${id}) saturate(1.5)`;
+      <feImage href="${carte(l, h, rond.endsWith("%") ? petit : parseFloat(rond) || 0, force, Math.min(25, petit), portee)}" x="0" y="0" width="${l}" height="${h}" result="c"/>
+      <feColorMatrix in="c" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0" result="nets"/>
+      <feFlood style="flood-color:var(--fond)"/><feComposite in="SourceGraphic" result="s"/>
+      <feGaussianBlur in="s" stdDeviation="${st.getPropertyValue("--flou") || 2.4}" result="f"/>
+      ${devier("f", portee * 2, "milieu")}
+      ${niveau > 1 ? irise(portee * 2) : devier("s", portee * 2, "v")}
+      <feComposite in2="nets" operator="in" result="bords"/>
+      <feMerge><feMergeNode in="milieu"/><feMergeNode in="bords"/></feMerge></filter>`);
+  e.style.backdropFilter = `url(#${id}) saturate(1.35)`;
 }
 
-// Un petit ordinateur peut peiner avec ce verre quand une liste défile. On le mesure, et on passe s'il le faut au verre simple.
-const simple = () => document.documentElement.classList.add("leger");
+const actif = CSS.supports("backdrop-filter", "url(#a)") && /Chrome/.test(navigator.userAgent);
+const taille = new ResizeObserver((l) => {
+  for (const { target: e } of l) {
+    if (e.isConnected) { poser(e); continue; }
+    taille.unobserve(e); // retirée de la page : sa lentille aussi
+    svg.querySelector("#" + e.dataset.verre)?.remove();
+  }
+});
+/** Pose la lentille sur une pièce de verre créée après l'ouverture de la page. */
+export function vitrer(e) {
+  if (actif) taille.observe(e);
+  return e;
+}
+if (actif) document.body.append(svg);
+for (const e of document.querySelectorAll(".verre")) vitrer(e);
+
+// Un petit ordinateur peut peiner avec ce verre quand une liste défile. On le mesure, et on simplifie s'il le faut, un cran à la fois.
+function regler(n) {
+  niveau = n;
+  document.documentElement.classList.toggle("leger", !n);
+  if (actif) document.querySelectorAll(".verre").forEach(poser);
+}
 let precedente = 0, durees = null;
 function mesurer(t) {
   if (precedente) durees.push(t - precedente);
   precedente = t;
   if (durees.length < 45) return requestAnimationFrame(mesurer);
   const mediane = durees.sort((a, b) => a - b)[22];
-  if (mediane > 21) { simple(); localStorage.setItem("leger", "1"); } // moins de 48 images par seconde
+  if (mediane > 21) { regler(niveau - 1); localStorage.setItem("verre", niveau); } // moins de 48 images par seconde
   durees = null;
 }
-if (localStorage.getItem("leger")) simple();
-else {
-  addEventListener("scroll", () => { if (!durees && !document.documentElement.matches(".leger")) { durees = []; precedente = 0; requestAnimationFrame(mesurer); } }, { capture: true, passive: true });
-  if (CSS.supports("backdrop-filter", "url(#a)") && /Chrome/.test(navigator.userAgent)) {
-    document.body.append(svg);
-    const taille = new ResizeObserver((l) => l.forEach((x) => poser(x.target)));
-    for (const e of document.querySelectorAll(".verre")) taille.observe(e);
-  }
-}
+regler(niveau);
+addEventListener("scroll", () => { if (!durees && niveau) { durees = []; precedente = 0; requestAnimationFrame(mesurer); } }, { capture: true, passive: true });

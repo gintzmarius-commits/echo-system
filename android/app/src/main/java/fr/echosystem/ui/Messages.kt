@@ -18,7 +18,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
@@ -45,6 +44,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,9 +65,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
@@ -106,7 +111,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val PLACE = spring(.72f, 420f, IntOffset.VisibilityThreshold)
+private val PLACE = spring(.715f, 330f, IntOffset.VisibilityThreshold) // le même élan que DOUX
+private val LANCER = spring<Float>(.71f, 640f, .001f)
 
 // ---- La liste
 
@@ -133,10 +139,13 @@ fun AccueilMessages() {
     val tete = l.firstOrNull()?.id
     LaunchedEffect(tete) { if (etat.firstVisibleItemIndex <= 1) etat.animateScrollToItem(0) }
     val marges = margesPage(86.dp)
+    // À l'ouverture de l'appli, les conversations arrivent du bord l'une après l'autre.
+    var ouverture by remember { mutableStateOf(true) }
+    LaunchedEffect(fils != null) { if (fils != null) { delay(500); ouverture = false } }
 
     Ecran({ d ->
         Voile()
-        if (autorise) BarreRecherche(d, q, { q = it }, "Chercher", Icones.Crayon, "Nouveau message") { a.pile.ouvrir(Route.Nouveau()) }
+        if (autorise) BarreRecherche(d, q, { q = it }, "Chercher", Icones.Crayon, "Nouveau message", Modifier.envolable("nouveau")) { a.pile.ouvrir(Route.Nouveau(), "nouveau") }
         var garde by remember { mutableStateOf<Fil?>(null) }
         menu?.let { garde = it }
         Feuille(d, menu != null, { menu = null }) {
@@ -155,12 +164,13 @@ fun AccueilMessages() {
         else if (fils != null) {
             LazyColumn(Modifier.fillMaxSize(), etat, marges) {
                 item("titre", 0) { Texte("Messages", Modifier.padding(start = 24.dp, top = 22.dp, bottom = 10.dp), Style.titre) }
-                items(l, { it.id }, { 1 }) { f ->
-                    LigneFil(f, f.extrait, f.date, Modifier.animateItem(null, PLACE, null), { menu = f }) { a.pile.ouvrir(Route.Conversation(f)) }
+                itemsIndexed(l, { _, f -> f.id }, { _, _ -> 1 }) { i, f ->
+                    val arrive = remember { if (ouverture) i < 12 else i == 0 && q.isEmpty() && System.currentTimeMillis() - f.date < 8000 }
+                    LigneFil(f, f.extrait, f.date, Modifier.animateItem(null, PLACE, null).then(if (arrive) Modifier.cascade(i) else Modifier), "f${f.id}", { menu = f }) { a.pile.ouvrir(Route.Conversation(f), "f${f.id}") }
                 }
                 if (trouves.isNotEmpty()) {
                     item("dans", 2) { Texte("Dans les messages", Modifier.padding(start = 24.dp, top = 18.dp, bottom = 6.dp), Style.petit, couleurs.doux, graisse = FontWeight.SemiBold) }
-                    items(trouves, { it.second.cle }, { 1 }) { (f, m) -> LigneFil(f, autour(m.texte, q.trim()), m.date, Modifier, null) { a.pile.ouvrir(Route.Conversation(f)) } }
+                    items(trouves, { it.second.cle }, { 1 }) { (f, m) -> LigneFil(f, autour(m.texte, q.trim()), m.date, Modifier, m.cle, null) { a.pile.ouvrir(Route.Conversation(f), m.cle) } }
                 }
             }
             if (l.isEmpty() && trouves.isEmpty()) Invitation(Icones.Chercher, if (q.isEmpty()) "Aucun message" else "Rien trouvé", if (q.isEmpty()) "Écris le premier avec le bouton en bas à droite." else "Essaie un autre mot, un prénom ou un numéro.")
@@ -174,10 +184,21 @@ private fun autour(texte: String, q: String): String {
     return if (i < 28) texte.replace('\n', ' ') else "…" + texte.substring(texte.lastIndexOf(' ', i - 14).coerceAtLeast(0)).replace('\n', ' ')
 }
 
+/** Arrive du bord gauche, un peu après la ligne du dessus. */
 @Composable
-private fun LigneFil(f: Fil, extrait: String, date: Long, modifier: Modifier, tenir: (() -> Unit)?, clic: () -> Unit) =
-    Rangee(clic, modifier.padding(horizontal = 6.dp), tenir = tenir) {
-        Avatar(f.nom, f.photo, Medias.VISAGE.dp, Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp), f.groupe)
+private fun Modifier.cascade(rang: Int): Modifier {
+    val x = remember { Animatable(-1f) }
+    LaunchedEffect(Unit) { delay(rang * 26L); x.animateTo(0f, DOUX) }
+    return graphicsLayer { translationX = x.value * size.width * 1.05f }
+}
+
+@Composable
+private fun LigneFil(f: Fil, extrait: String, date: Long, modifier: Modifier, vol: String, tenir: (() -> Unit)?, clic: () -> Unit) {
+    val boite = LocalActivite.current.app.boite
+    val portee = rememberCoroutineScope()
+    // La conversation se lit dès que le doigt se pose : elle est prête quand il se lève.
+    Rangee(clic, modifier.padding(horizontal = 6.dp), tenir = tenir, toucher = { portee.launch(Dispatchers.IO) { if (boite.enMemoire(f.id) == null) boite.page(f.id) } }) {
+        Avatar(f.nom, f.photo, Medias.VISAGE.dp, Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp), f.groupe, vol)
         Column(Modifier.padding(horizontal = 14.dp).weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Texte(f.nom, Modifier.weight(1f), Style.nom, graisse = if (f.nonlu) FontWeight.Bold else null, lignes = 1)
@@ -185,10 +206,11 @@ private fun LigneFil(f: Fil, extrait: String, date: Long, modifier: Modifier, te
             }
             Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Texte(if (f.app.isEmpty()) extrait else "${f.app} : $extrait", Modifier.weight(1f), Style.petit, if (f.nonlu) couleurs.texte else couleurs.doux, 1, graisse = if (f.nonlu) FontWeight.SemiBold else null)
-                if (f.nonlu) Box(Modifier.padding(start = 10.dp).size(10.dp).background(couleurs.accent, CircleShape))
+                if (f.nonlu) Box(Modifier.padding(start = 10.dp).arrivee(echelle = 0f).size(10.dp).background(couleurs.accent, CircleShape))
             }
         }
     }
+}
 
 // ---- À qui écrire
 
@@ -206,11 +228,20 @@ fun PageNouveau(texte: String, ids: List<String>) {
     LaunchedEffect(Unit) { delay(260); vise.requestFocus() }
     LaunchedEffect(q) { etat.scrollToItem(0) }
     fun ecrire(num: String) { a.avec(*Activite.SMS) { a.pile.remplacer(Route.Conversation(a.app.boite.filPour(listOf(num)), texte, ids)) } }
+    val page = LocalEntree.current
+    // le bouton du crayon s'envole et s'ouvre en champ « À »
+    val vol = rememberVol { t -> Rect(t.width - t.height, 0f, t.width, t.height) }
+    val g = rememberGoutte()
     Ecran({ d ->
         Voile(88.dp)
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), Arrangement.spacedBy(10.dp)) {
-            BoutonVerre(d, Icones.Retour, "Retour") { a.pile.fermer() }
-            Row(Modifier.weight(1f).height(50.dp).verre(d).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            BoutonVerre(d, Icones.Retour, "Retour", Modifier.duBord(page, x = (-80).dp)) { a.pile.fermer() }
+            val accent = couleurs.accent
+            Row(
+                Modifier.weight(1f).then(vol.modifier()).elastique(g).height(50.dp).verre(d, teinte = couleurs.verreChamp, flou = 4.5.dp, goutte = g, cadre = vol.cadre)
+                    .drawBehind { if (vol.ferme > 0f) drawRect(accent, alpha = vol.ferme) }.padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Texte("À", Modifier.padding(end = 10.dp), Style.nom, couleurs.doux)
                 Champ(q, { q = it }, "Nom ou numéro", Modifier.weight(1f).focusRequester(vise), Style.nom)
                 if (q.isNotEmpty()) Icone(Icones.Croix, "Effacer", Modifier.touche { q = "" }.padding(vertical = 12.dp), couleurs.doux, 20.dp)
@@ -222,7 +253,7 @@ fun PageNouveau(texte: String, ids: List<String>) {
     }) {
         ListeContacts(l, etat, margesPage(20.dp, 80.dp), q.isEmpty(), if (saisi != null) 1 else 0, {
             if (saisi != null) item(contentType = 0) { Choix(Icones.Envoyer, "Écrire au ${joliNumero(saisi)}", couleur = couleurs.lien) { ecrire(saisi) } }
-        }) { p -> if (p.nums.size == 1) ecrire(p.nums[0]) else lequel = p }
+        }) { p, _ -> if (p.nums.size == 1) ecrire(p.nums[0]) else lequel = p }
     }
 }
 
@@ -266,6 +297,8 @@ private class EtatConversation(private val boite: Boite, private val fil: Long) 
         private set
     var lue by mutableStateOf(false)
         private set
+    /** Les bulles du début sont arrivées : celles qu'on fait défiler ensuite sont déjà à leur place. */
+    var posee = false
     /** Ceux qui viennent d'arriver : ils entrent en rebondissant, une seule fois. */
     val neufs = HashSet<String>()
     private var messages = emptyList<Message>()
@@ -337,30 +370,43 @@ fun PageConversation(depart: Fil, texte: String = "", ids: List<String> = emptyL
     val clavier = WindowInsets.ime
     val navigation = WindowInsets.navigationBars
     val clavierVise = with(densite) { WindowInsets.imeAnimationTarget.getBottom(this).toDp() }
+    val page = LocalEntree.current
+    LaunchedEffect(etat.lue) { if (etat.lue) { delay(80); etat.posee = true } }
+    // la photo de la liste s'envole et s'ouvre en en-tête
+    val vol = rememberVol { Rect(6.dp.toPx(), 6.dp.toPx(), 44.dp.toPx(), 44.dp.toPx()) }
+    val gEntete = rememberGoutte()
+    val gChamp = rememberGoutte()
+    val champ = remember { arrayOfNulls<LayoutCoordinates>(1) }
     // Toute la page monte avec le clavier, sans rien remesurer.
     val monte = Modifier.offset { IntOffset(0, -maxOf(0, clavier.getBottom(this) - navigation.getBottom(this))) }
 
     Ecran({ d ->
         Voile(88.dp)
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            BoutonVerre(d, Icones.Retour, "Retour", Modifier.arrivee(x = 40.dp)) { a.pile.fermer() }
+            BoutonVerre(d, Icones.Retour, "Retour", Modifier.duBord(page, x = (-80).dp)) { a.pile.fermer() }
             Box(Modifier.weight(1f), Alignment.Center) {
-                Row(Modifier.arrivee(x = 70.dp).touche(!f.groupe && f.app.isEmpty(), 1.06f) { a.fiche(f.nums[0]) }.height(50.dp).verre(d).padding(start = 6.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(f.nom, f.photo, 38.dp, groupe = f.groupe)
+                Row(
+                    vol.modifier().fluide(gEntete, !f.groupe && f.app.isEmpty()) { a.fiche(f.nums[0], "e${f.id}") }.height(50.dp).verre(d, goutte = gEntete, cadre = vol.cadre).padding(start = 6.dp, end = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Avatar(f.nom, f.photo, 38.dp, groupe = f.groupe, vol = "e${f.id}")
                     Texte(f.nom, Modifier.padding(start = 10.dp), Style.nom, graisse = FontWeight.SemiBold, lignes = 1)
                 }
             }
-            if (!f.groupe && f.app.isEmpty() && estNumero(f.nums[0])) BoutonVerre(d, Icones.Appeler, "Appeler", Modifier.arrivee(x = 100.dp)) { a.appeler(f.nums[0]) }
+            if (!f.groupe && f.app.isEmpty() && estNumero(f.nums[0])) BoutonVerre(d, Icones.Appeler, "Appeler", Modifier.duBord(page, x = 80.dp)) { a.appeler(f.nums[0]) }
             else Spacer(Modifier.width(50.dp))
         }
         val remonte by remember { derivedStateOf { liste.firstVisibleItemIndex > 6 } }
         val bas = animateFloatAsState(if (remonte) 1f else 0f, REBOND, label = "bas")
         BoutonVerre(d, Icones.Bas, "Revenir en bas", Modifier.align(Alignment.BottomEnd).navigationBarsPadding().then(monte).padding(end = 14.dp, bottom = with(densite) { basH.toDp() } + 8.dp)
-            .graphicsLayer { scaleX = bas.value; scaleY = bas.value }, 44.dp, actif = remonte) { portee.launch { liste.animateScrollToItem(0) } }
+            .graphicsLayer { bas.value.coerceAtLeast(0f).let { scaleX = it; scaleY = it } }, 44.dp, actif = remonte) { portee.launch { liste.animateScrollToItem(0) } }
         Redaction(
             d, f, if (rcs) if (f.app.isEmpty()) "Message RCS" else "Répondre sur ${f.app}" else if (f.groupe) "MMS au groupe" else "SMS", f.app.isEmpty(), texte, ids,
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().then(monte), { basH = it },
-        ) { t, p -> portee.launch(Dispatchers.IO) { boite.ecrire(f, t, p) } }
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().then(monte).duBord(page, y = 150.dp), gChamp, { champ[0] = it }, { basH = it },
+        ) { t, p ->
+            portee.launch(Dispatchers.IO) { boite.ecrire(f, t, p) }
+            gChamp.secouer(0f, 3800f) // le champ recule sous l'élan de la bulle
+        }
         var garde by remember { mutableStateOf<Message?>(null) }
         echec?.let { garde = it }
         Feuille(d, echec != null, { echec = null }) {
@@ -377,8 +423,9 @@ fun PageConversation(depart: Fil, texte: String = "", ids: List<String> = emptyL
             Modifier.fillMaxSize().then(monte), liste, reverseLayout = true,
             contentPadding = PaddingValues(10.dp, barres.calculateTopPadding() + 78.dp + clavierVise, 10.dp, barres.calculateBottomPadding() + with(densite) { basH.toDp() } + 6.dp),
         ) {
-            items(etat.rangs, { it.m.cle }, { if (it.m.pieces.isEmpty()) 0 else 1 }) { r ->
-                LigneMessage(r, remember { etat.neufs.remove(r.m.cle) }, { p, ou ->
+            itemsIndexed(etat.rangs, { _, r -> r.m.cle }, { _, r -> if (r.m.pieces.isEmpty()) 0 else 1 }) { i, r ->
+                val neuf = remember { etat.neufs.remove(r.m.cle) }
+                LigneMessage(r, neuf, Modifier.vague(page, i, remember { !etat.posee && !neuf }) { i - liste.firstVisibleItemIndex }, { champ[0] }, { p, ou ->
                     if (p.image) ouverte = p to ou else portee.launch { runCatching { withContext(Dispatchers.IO) { Medias.ouvrir(a, p) } }.onSuccess { a.lancer(it, "Aucune appli n'ouvre ce type de fichier.") }.onFailure { a.dire("Ce fichier n'est plus lisible.") } }
                 }) { echec = r.m }
             }
@@ -394,24 +441,53 @@ private fun forme(moi: Boolean, haut: Boolean, bas: Boolean): Shape {
 }
 private val FORMES = Array(8) { forme(it and 1 != 0, it and 2 != 0, it and 4 != 0) }
 
+/**
+ * Les bulles suivent la page chacune avec un peu de retard sur celle du dessous, à l'arrivée comme au départ.
+ * [visible] : combien de bulles la séparent du bas de l'écran.
+ */
 @Composable
-private fun LazyItemScope.LigneMessage(r: Rang, neuf: Boolean, ouvrir: (Piece, Rect?) -> Unit, echec: () -> Unit) {
+private fun Modifier.vague(page: Entree<*>?, rang: Int, arrive: Boolean, visible: () -> Int): Modifier {
+    if (page == null) return this
+    val x = remember { Animatable(if (arrive) 1f else 0f) }
+    LaunchedEffect(page.part) {
+        if (page.part) { delay(visible().coerceIn(0, 14) * 16L); x.animateTo(1f, DOUX) }
+        else if (x.value != 0f) { delay(30 + rang.coerceAtMost(14) * 22L); x.animateTo(0f, DOUX) }
+    }
+    return graphicsLayer { translationX = (x.value - page.x.value) * page.largeur }
+}
+
+@Composable
+private fun LazyItemScope.LigneMessage(r: Rang, neuf: Boolean, modifier: Modifier, champ: () -> LayoutCoordinates?, ouvrir: (Piece, Rect?) -> Unit, echec: () -> Unit) {
     val a = LocalActivite.current
     val m = r.m
-    val entree = remember { Animatable(if (neuf) 1f else 0f) }
-    if (neuf) LaunchedEffect(Unit) { entree.animateTo(0f, REBOND) }
+    // Un nouveau message : le mien part du champ, sous le verre, et rejoint sa place en courbe ; celui de l'autre surgit de son coin.
+    val ex = remember { Animatable(if (neuf) 1f else 0f) }
+    val ey = remember { Animatable(if (neuf) 1f else 0f) }
+    var ici: LayoutCoordinates? by remember { mutableStateOf(null) }
+    if (neuf) LaunchedEffect(Unit) {
+        if (m.moi) { launch { ex.animateTo(0f, LANCER) }; delay(60); ey.animateTo(0f, DOUX) }
+        else { delay(40); ex.animateTo(0f, REBOND) }
+    }
     val f = FORMES[(if (m.moi) 1 else 0) or (if (r.colleHaut) 2 else 0) or (if (r.colleBas) 4 else 0)]
     Column(
-        Modifier.animateItem(null, PLACE, null).fillMaxWidth().padding(top = if (r.colleHaut) 2.dp else 9.dp),
+        Modifier.animateItem(null, PLACE, null).then(modifier).fillMaxWidth().padding(top = if (r.colleHaut) 2.dp else 9.dp),
         horizontalAlignment = if (m.moi) Alignment.End else Alignment.Start,
     ) {
         if (r.moment != null) Texte(r.moment, Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp, bottom = 9.dp), Style.mini, couleurs.doux)
         if (r.auteur) Texte(m.de, Modifier.padding(start = 14.dp, bottom = 3.dp), Style.mini, teintes(m.de, couleurs.nuit).second)
         Column(
-            Modifier.graphicsLayer {
-                translationY = entree.value * 64.dp.toPx()
-                (1f - .22f * entree.value).let { scaleX = it; scaleY = it }
-                transformOrigin = TransformOrigin(if (m.moi) 1f else 0f, 1f)
+            (if (neuf) Modifier.onGloballyPositioned { ici = it } else Modifier).graphicsLayer {
+                if (ex.value == 0f && ey.value == 0f) return@graphicsLayer
+                val c = champ()?.takeIf { it.isAttached }
+                val moi = ici?.takeIf { it.isAttached }
+                if (!m.moi) {
+                    transformOrigin = TransformOrigin(0f, 1f)
+                    (1f - ex.value).coerceAtLeast(0f).let { scaleX = it; scaleY = it }
+                } else if (c != null && moi != null) {
+                    val d = moi.localPositionOf(c, Offset.Zero)
+                    translationX = (d.x + 6.dp.toPx()) * ex.value
+                    translationY = (d.y + (c.size.height - size.height) / 2) * ey.value
+                } else alpha = 0f // pas encore mesuré
             },
             Arrangement.spacedBy(2.dp), if (m.moi) Alignment.End else Alignment.Start,
         ) {
@@ -426,7 +502,7 @@ private fun LazyItemScope.LigneMessage(r: Rang, neuf: Boolean, ouvrir: (Piece, R
             }
         }
         when (m.sens) {
-            Sens.ENCOURS -> Texte("Envoi…", Modifier.padding(end = 6.dp, top = 3.dp), Style.mini, couleurs.doux)
+            Sens.ENCOURS -> Texte("Envoi…", Modifier.arrivee(echelle = 0f, retard = 200).padding(end = 6.dp, top = 3.dp), Style.mini, couleurs.doux)
             Sens.ECHEC -> Texte("Non envoyé. Appuie pour réessayer.", Modifier.touche(clic = echec).padding(6.dp, 4.dp), Style.mini, couleurs.rouge)
             else -> Unit
         }
@@ -490,7 +566,10 @@ private fun Fichier(p: Piece, moi: Boolean, f: Shape, clic: () -> Unit) {
 // ---- Écrire
 
 @Composable
-private fun Redaction(d: Decor, f: Fil, indice: String, pieces: Boolean, depart: String, ids: List<String>, modifier: Modifier, mesurer: (Int) -> Unit, envoyer: (String, List<String>) -> Unit) {
+private fun Redaction(
+    d: Decor, f: Fil, indice: String, pieces: Boolean, depart: String, ids: List<String>, modifier: Modifier, g: Goutte, placer: (LayoutCoordinates) -> Unit, mesurer: (Int) -> Unit,
+    envoyer: (String, List<String>) -> Unit,
+) {
     val a = LocalActivite.current
     var t by remember { mutableStateOf(depart.ifEmpty { BROUILLONS[f.id] ?: "" }) }
     val joints = remember { mutableStateListOf<String>().apply { addAll(ids) } }
@@ -508,9 +587,15 @@ private fun Redaction(d: Decor, f: Fil, indice: String, pieces: Boolean, depart:
     BackHandler(menu) { menu = false }
 
     Box(modifier.fillMaxWidth()) {
+        // Le panneau sort du bouton + comme une goutte qui s'étire.
         if (menu || menuLa) Column(
-            Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 74.dp).graphicsLayer { scaleX = tourne.value; scaleY = tourne.value; transformOrigin = TransformOrigin(.1f, 1f) }
-                .width(250.dp).verre(d, RoundedCornerShape(30.dp), couleurs.fond.copy(alpha = .74f), 16.dp, 18.dp).padding(8.dp),
+            Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 10.dp)
+                .graphicsLayer { (1f + (tourne.value - 1f).coerceAtLeast(0f)).let { scaleX = it; scaleY = it }; transformOrigin = TransformOrigin(.1f, .9f) }
+                .width(250.dp).verre(d, teinte = couleurs.fond.copy(alpha = .5f), flou = 8.dp, ombre = 16.dp, cadre = { t ->
+                    val v = tourne.value.coerceIn(0f, 1f)
+                    RoundRect(lerp(Rect(0f, t.height - 52.dp.toPx(), 52.dp.toPx(), t.height), Rect(0f, 0f, t.width, t.height - 62.dp.toPx()), v), CornerRadius((26 + 4 * v).dp.toPx()))
+                })
+                .padding(8.dp).padding(bottom = 62.dp).graphicsLayer { (.5f + .5f * tourne.value).let { scaleX = it; scaleY = it }; transformOrigin = TransformOrigin(0f, 1f) },
         ) {
             Choix(Icones.Image, "Photos et vidéos") { menu = false; photos.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)) }
             Choix(Icones.Photo, "Appareil photo") {
@@ -538,12 +623,15 @@ private fun Redaction(d: Decor, f: Fil, indice: String, pieces: Boolean, depart:
                 }
             }
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                if (pieces) BoutonVerre(d, Icones.Plus, "Ajouter une pièce jointe", Modifier.arrivee(y = 70.dp), 52.dp, dessin = Modifier.graphicsLayer { rotationZ = tourne.value * 45f }) { menu = !menu }
-                Row(Modifier.arrivee(y = 90.dp).weight(1f).heightIn(min = 52.dp).verre(d, RoundedCornerShape(26.dp)).padding(start = 19.dp, end = 6.dp), verticalAlignment = Alignment.Bottom) {
+                if (pieces) BoutonVerre(d, Icones.Plus, "Ajouter une pièce jointe", taille = 52.dp, dessin = Modifier.graphicsLayer { rotationZ = tourne.value * 45f }) { menu = !menu }
+                Row(
+                    Modifier.weight(1f).onGloballyPositioned(placer).elastique(g).heightIn(min = 52.dp).verre(d, RoundedCornerShape(26.dp), couleurs.verreChamp, 4.5.dp, goutte = g).padding(start = 19.dp, end = 6.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
                     Champ(t, { t = it }, if (joints.isEmpty()) indice else "MMS", Modifier.weight(1f).padding(vertical = 14.5.dp), lignes = 6, options = KeyboardOptions(KeyboardCapitalization.Sentences))
                     Box(
-                        Modifier.padding(bottom = 6.dp).graphicsLayer { scaleX = envoi.value; scaleY = envoi.value }
-                            .touche(plein) { envoyer(t.trim(), joints.toList()); t = ""; joints.clear(); menu = false }.size(40.dp).background(couleurs.accent, CircleShape),
+                        Modifier.padding(bottom = 6.dp).graphicsLayer { envoi.value.coerceAtLeast(0f).let { scaleX = it; scaleY = it } }
+                            .touche(plein) { envoyer(t.trim(), joints.toList()); t = ""; joints.clear(); menu = false }.size(40.dp).gel(couleurs.accent),
                         Alignment.Center,
                     ) { Icone(Icones.Envoyer, "Envoyer", couleur = Color.White, taille = 22.dp) }
                 }

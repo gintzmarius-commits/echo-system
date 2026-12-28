@@ -11,7 +11,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,7 +41,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -58,13 +56,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -84,10 +87,11 @@ import fr.echosystem.etiquetteNumero
 import fr.echosystem.joliNumero
 import fr.echosystem.permis
 import fr.echosystem.sansAccent
+import java.util.Calendar
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Calendar
 
 /** Cherche au début de chaque mot du nom, sans tenir compte des accents, ou dans les numéros. */
 fun chercherPersonnes(l: List<Personne>, q: String): List<Personne> {
@@ -102,15 +106,15 @@ fun chercherPersonnes(l: List<Personne>, q: String): List<Personne> {
 
 /** Le répertoire rangé par lettre. [entete] : ce qui défile avec la liste, au-dessus des noms. */
 @Composable
-fun BoxScope.ListeContacts(l: List<Personne>, etat: LazyListState, marges: PaddingValues, trie: Boolean = true, nEntete: Int = 0, entete: LazyListScope.() -> Unit = {}, clic: (Personne) -> Unit) {
+fun BoxScope.ListeContacts(l: List<Personne>, etat: LazyListState, marges: PaddingValues, trie: Boolean = true, nEntete: Int = 0, entete: LazyListScope.() -> Unit = {}, clic: (Personne, String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), etat, marges) {
         entete()
         itemsIndexed(l, key = { _, p -> p.id }, contentType = { _, _ -> 1 }) { i, p ->
-            Rangee({ clic(p) }, Modifier.padding(end = if (trie) 18.dp else 6.dp, start = 6.dp)) {
+            Rangee({ clic(p, "c${p.id}") }, Modifier.padding(end = if (trie) 18.dp else 6.dp, start = 6.dp)) {
                 Box(Modifier.width(38.dp), Alignment.Center) {
                     if (trie && (i == 0 || l[i - 1].lettre != p.lettre)) Texte("${p.lettre}", style = Style.nom, couleur = couleurs.lien, graisse = FontWeight.Bold)
                 }
-                Avatar(p.nom, p.photo, 46.dp, Modifier.padding(vertical = 7.dp))
+                Avatar(p.nom, p.photo, 46.dp, Modifier.padding(vertical = 7.dp), vol = "c${p.id}")
                 Texte(p.nom, Modifier.padding(horizontal = 14.dp).weight(1f), Style.nom, lignes = 1)
             }
         }
@@ -141,7 +145,7 @@ private fun BoxScope.Alphabet(l: List<Personne>, etat: LazyListState, decalage: 
     ) {
         lettres.forEachIndexed { i, c -> Texte("$c", Modifier.weight(1f, false), Style.mini, if (i == ici) couleurs.lien else couleurs.doux, graisse = if (i == ici) FontWeight.Bold else null) }
     }
-    if (ici >= 0) Box(Modifier.align(Alignment.CenterEnd).padding(end = 44.dp).arrivee(echelle = .3f).size(72.dp).background(couleurs.accent, CircleShape), Alignment.Center) {
+    if (ici >= 0) Box(Modifier.align(Alignment.CenterEnd).padding(end = 44.dp).arrivee(echelle = .3f).size(72.dp).gel(couleurs.accent), Alignment.Center) {
         Texte("${lettres.getOrElse(ici) { ' ' }}", style = Style.titre, couleur = Color.White)
     }
 }
@@ -170,14 +174,14 @@ fun AccueilContacts() {
                 if (favoris.isNotEmpty() && q.isEmpty()) item(contentType = 2) {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), modifier = Modifier.padding(bottom = 12.dp)) {
                         items(favoris, key = { it.id }) { p ->
-                            Column(Modifier.touche { a.pile.ouvrir(Route.Contact(p.id)) }.width(82.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Avatar(p.nom, p.photo, 62.dp)
+                            Column(Modifier.touche { a.pile.ouvrir(Route.Contact(p.id), "v${p.id}") }.width(82.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Avatar(p.nom, p.photo, 62.dp, vol = "v${p.id}")
                                 Texte(p.nom.substringBefore(' '), Modifier.padding(top = 7.dp), Style.petit, lignes = 1)
                             }
                         }
                     }
                 }
-            }) { a.pile.ouvrir(Route.Contact(it.id)) }
+            }) { p, vol -> a.pile.ouvrir(Route.Contact(p.id), vol) }
             if (l.isEmpty()) Invitation(Icones.Chercher, if (q.isEmpty()) "Aucun contact" else "Personne à ce nom", if (q.isEmpty()) "Ajoute le premier avec le bouton en bas à droite." else "Vérifie l'orthographe, ou essaie avec son numéro.")
         }
     }
@@ -185,21 +189,23 @@ fun AccueilContacts() {
 
 /** Recherche et bouton principal, en verre, au bas de l'écran. */
 @Composable
-fun BoxScope.BarreRecherche(d: Decor, q: String, changer: (String) -> Unit, indice: String, icone: ImageVector, nom: String, clic: () -> Unit) =
+fun BoxScope.BarreRecherche(d: Decor, q: String, changer: (String) -> Unit, indice: String, icone: ImageVector, nom: String, bouton: Modifier = Modifier, clic: () -> Unit) {
+    val g = rememberGoutte()
     Row(Modifier.align(Alignment.BottomCenter).arrivee(y = 90.dp).imePadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.weight(1f).height(54.dp).verre(d).padding(start = 17.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).elastique(g).height(54.dp).verre(d, teinte = couleurs.verreChamp, flou = 4.5.dp, goutte = g).padding(start = 17.dp), verticalAlignment = Alignment.CenterVertically) {
             Icone(Icones.Chercher, null, couleur = couleurs.doux, taille = 21.dp)
             Champ(q, changer, indice, Modifier.weight(1f).padding(horizontal = 11.dp))
             if (q.isNotEmpty()) Icone(Icones.Croix, "Effacer la recherche", Modifier.touche { changer("") }.padding(15.dp), couleurs.doux, 21.dp)
         }
-        BoutonVerre(d, icone, nom, taille = 54.dp, couleur = Color.White, teinte = couleurs.accent.copy(alpha = .88f), clic = clic)
+        BoutonVerre(d, icone, nom, bouton, 54.dp, Color.White, couleurs.accent.copy(alpha = .78f), clic = clic)
     }
+}
 
 // ---- La fiche
 
 @Composable
 private fun Carte(contenu: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp).fillMaxWidth().background(couleurs.carte, RoundedCornerShape(26.dp)).padding(4.dp), content = contenu)
+    Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp).fillMaxWidth().carte().padding(4.dp), content = contenu)
 
 @Composable
 private fun Donnee(icone: ImageVector?, valeur: String, detail: String, clic: () -> Unit, tenir: () -> Unit, bout: @Composable () -> Unit = {}) = Rangee(clic, tenir = tenir) {
@@ -214,9 +220,30 @@ private fun Donnee(icone: ImageVector?, valeur: String, detail: String, clic: ()
 @Composable
 private fun Action(icone: ImageVector, nom: String, actif: Boolean, clic: () -> Unit) =
     Column(Modifier.width(92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.touche(actif, 1.1f, clic = clic).size(62.dp).clip(CircleShape).background(if (actif) couleurs.accent else couleurs.appui), Alignment.Center) { Icone(icone, nom, couleur = if (actif) Color.White else couleurs.doux, taille = 25.dp) }
+        BoutonVerre(LocalFond.current, icone, nom, taille = 64.dp, couleur = if (actif) Color.White else couleurs.doux, teinte = if (actif) couleurs.accent.copy(alpha = .8f) else couleurs.verre, actif = actif, clic = clic)
         Texte(nom, Modifier.padding(top = 8.dp), Style.petit, couleurs.doux)
     }
+
+private val GRANDE = 128.dp
+
+/** La photo touchée grandit jusqu'à la fiche, et retourne d'où elle vient. */
+@Composable
+private fun PhotoEnVol(page: Entree<*>, nom: String, photo: String?, arrivee: () -> LayoutCoordinates?) {
+    val pile = LocalActivite.current.pile
+    Avatar(nom, photo, GRANDE, Modifier.graphicsLayer {
+        val v = page.place
+        val la = arrivee()?.takeIf { it.isAttached }?.let { page.coin?.localBoundingBoxOf(it, false) }
+        val de = pile.depart(page)
+        if (v == 0f || la == null || de == null) { alpha = 0f; return@graphicsLayer }
+        val z = 1f + (de.width / la.width - 1f) * v
+        val s = (abs(page.x.velocity) * .01f).coerceAtMost(.1f)
+        transformOrigin = TransformOrigin(.5f, .5f)
+        scaleX = z * (1f - s * .5f)
+        scaleY = z * (1f + s)
+        translationX = la.center.x + (de.center.x - la.center.x) * v - size.width / 2 - page.largeur * v
+        translationY = la.center.y + (de.center.y - la.center.y) * v - size.height / 2
+    })
+}
 
 @Composable
 fun PageContact(connu: Long, num: String) {
@@ -233,6 +260,8 @@ fun PageContact(connu: Long, num: String) {
     var choix by remember { mutableStateOf<Pair<String, List<Ligne>>?>(null) }
     var grande by remember { mutableStateOf(false) }
     val numeros = f.nums.filter { estNumero(it.valeur) }
+    val page = LocalEntree.current
+    val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
     /** Agit avec le numéro s'il n'y en a qu'un, sinon demande lequel. */
     fun avecNumero(quoi: String, action: (String) -> Unit) { if (numeros.size == 1) action(numeros[0].valeur) else choix = quoi to numeros }
@@ -241,7 +270,7 @@ fun PageContact(connu: Long, num: String) {
     Ecran({ d ->
         Voile(40.dp)
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), Arrangement.spacedBy(10.dp)) {
-            BoutonVerre(d, Icones.Retour, "Retour") { a.pile.fermer() }
+            BoutonVerre(d, Icones.Retour, "Retour", Modifier.duBord(page, x = (-80).dp)) { a.pile.fermer() }
             Spacer(Modifier.weight(1f))
             if (f.existe) {
                 BoutonVerre(d, if (f.favori) Icones.EtoilePleine else Icones.Etoile, if (f.favori) "Retirer des favoris" else "Mettre en favori", couleur = if (f.favori) Color(0xFFF2A100) else couleurs.texte) {
@@ -262,10 +291,11 @@ fun PageContact(connu: Long, num: String) {
                 for (n in l) Choix(if (quoi == "Appeler") Icones.Appeler else Icones.Bulle, joliNumero(n.valeur), etiquetteNumero(n)) { choix = null; if (quoi == "Appeler") a.appeler(n.valeur) else a.ecrire(listOf(n.valeur)) }
             }
         }
-        if (grande) f.photo?.let { Visionneuse(Piece(it, "image/jpeg", "${f.nom}.jpg", 1, 1), null) { grande = false } }
-    }) {
+        if (page?.vol != null) PhotoEnVol(page, f.nom, f.photo) { place[0] }
+        if (grande) f.photo?.let { p -> Visionneuse(Piece(p, "image/jpeg", "${f.nom}.jpg", 1, 1), place[0]?.takeIf { it.isAttached }?.boundsInRoot()) { grande = false } }
+    }, ambiance(f.nom)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(top = 58.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Avatar(f.nom, f.photo, 128.dp, Modifier.arrivee(echelle = .7f).touche(f.photo != null) { grande = true })
+            Avatar(f.nom, f.photo, GRANDE, Modifier.onGloballyPositioned { place[0] = it; if (page != null) page.enVol = a.pile.depart(page) != null }.graphicsLayer { alpha = if (page != null && page.enVol && page.place != 0f) 0f else 1f }.touche(f.photo != null) { grande = true })
             Texte(f.nom, Modifier.padding(top = 16.dp, start = 24.dp, end = 24.dp), Style.titre.copy(fontSize = Style.titre.fontSize * .85f), align = TextAlign.Center)
             listOf(f.poste, f.entreprise).filter(String::isNotEmpty).joinToString(", ").let { if (it.isNotEmpty()) Texte(it, Modifier.padding(top = 2.dp), couleur = couleurs.doux, align = TextAlign.Center) }
             Row(Modifier.padding(vertical = 20.dp)) {
@@ -306,7 +336,7 @@ private fun Saisie(icone: ImageVector?, indice: String, valeur: String, options:
 private fun Groupe(icone: ImageVector, nom: String, ajouter: String, l: List<Ligne>, type: Int, clavier: KeyboardOptions, etiquette: (Ligne) -> String, choisir: (Int) -> Unit, changer: (List<Ligne>) -> Unit) = Carte {
     l.forEachIndexed { i, x ->
         if (x.modifiable) Saisie(if (i == 0) icone else null, nom, x.valeur, clavier, bout = {
-            Box(Modifier.touche { choisir(i) }.clip(CircleShape).background(couleurs.appui).padding(horizontal = 12.dp, vertical = 7.dp)) { Texte(etiquette(x), style = Style.petit, couleur = couleurs.lien, lignes = 1) }
+            Box(Modifier.touche { choisir(i) }.gel(couleurs.lien.copy(alpha = .13f)).padding(horizontal = 12.dp, vertical = 7.dp)) { Texte(etiquette(x), style = Style.petit, couleur = couleurs.lien, lignes = 1) }
             Icone(Icones.Croix, "Retirer", Modifier.touche { changer(l - x) }.padding(13.dp), couleurs.doux, 20.dp)
         }) { v -> changer(l.toMutableList().also { it[i] = x.copy(valeur = v) }) }
         else Donnee(if (i == 0) icone else null, x.valeur, "D'une autre appli", {}, {})
@@ -349,7 +379,7 @@ fun PageEdition(id: Long, num: String) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             BoutonVerre(d, Icones.Croix, "Annuler") { if (change) quitter = true else a.pile.fermer() }
             Box(Modifier.weight(1f), Alignment.Center) { Box(Modifier.height(44.dp).verre(d).padding(horizontal = 20.dp), Alignment.Center) { Texte(if (id == 0L) "Nouveau contact" else "Modifier", style = Style.nom, graisse = FontWeight.SemiBold) } }
-            BoutonVerre(d, Icones.Valider, "Enregistrer", couleur = Color.White, teinte = couleurs.accent.copy(alpha = .9f), clic = ::enregistrer)
+            BoutonVerre(d, Icones.Valider, "Enregistrer", couleur = Color.White, teinte = couleurs.accent.copy(alpha = .8f), clic = ::enregistrer)
         }
         Feuille(d, quitter, { quitter = false }) { Question("Abandonner les changements ?", "Ce que tu viens d'écrire ne sera pas enregistré.", "Abandonner", { quitter = false }, true) { a.pile.fermer() } }
         var garde by remember { mutableStateOf(0 to 0) }
@@ -362,7 +392,7 @@ fun PageEdition(id: Long, num: String) {
                 f = when (g) { 0 -> f.copy(nums = avec(f.nums)); 1 -> f.copy(mails = avec(f.mails)); else -> f.copy(adresses = avec(f.adresses)) }
             }
         }
-    }) {
+    }, ambiance(avant?.nom ?: "")) {
         Column(
             Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).statusBarsPadding().padding(top = 72.dp, bottom = 40.dp).padding(WindowInsets.navigationBars.asPaddingValues()),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -371,7 +401,7 @@ fun PageEdition(id: Long, num: String) {
                 val p = remember(photo) { photo?.takeIf { it.isNotEmpty() }?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
                 if (p != null) Image(p, "Photo du contact", Modifier.size(116.dp).clip(CircleShape), contentScale = ContentScale.Crop)
                 else Avatar("${f.prenom} ${f.famille}".trim(), f.photo.takeIf { photo == null }, 116.dp)
-                Box(Modifier.align(Alignment.BottomEnd).size(38.dp).background(couleurs.fond, CircleShape).padding(3.dp).background(couleurs.accent, CircleShape), Alignment.Center) { Icone(Icones.Photo, "Changer la photo", couleur = Color.White, taille = 17.dp) }
+                Box(Modifier.align(Alignment.BottomEnd).size(36.dp).gel(couleurs.accent), Alignment.Center) { Icone(Icones.Photo, "Changer la photo", couleur = Color.White, taille = 17.dp) }
             }
             if (photo?.isEmpty() != true && (photo != null || f.photo != null)) Texte("Retirer la photo", Modifier.touche { photo = ByteArray(0) }.padding(bottom = 14.dp), Style.petit, couleurs.rouge)
             Carte {

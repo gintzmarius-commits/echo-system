@@ -8,7 +8,9 @@ import android.provider.CallLog.Calls
 import android.provider.Settings
 import android.telecom.TelecomManager
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -27,7 +29,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -37,13 +38,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -56,52 +58,80 @@ import fr.echosystem.TelephoneActivity
 import fr.echosystem.joliNumero
 import fr.echosystem.permis
 import fr.echosystem.sansAccent
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.abs
 
 private val ONGLETS = listOf(Icones.Horloge to "Récents", Icones.Gens to "Contacts", Icones.Clavier to "Clavier")
 
 @Composable
 fun AccueilTelephone() {
     val a = LocalActivite.current as TelephoneActivity
-    val x = remember { Animatable(a.onglet.toFloat()) }
-    LaunchedEffect(a.onglet) { x.animateTo(a.onglet.toFloat(), REBOND) }
     val page = remember { Animatable(a.onglet.toFloat()) }
-    LaunchedEffect(a.onglet) { page.animateTo(a.onglet.toFloat(), GLISSE) }
+    LaunchedEffect(a.onglet) { page.animateTo(a.onglet.toFloat(), DOUX) }
     // Les autres onglets se préparent une fois le premier affiché : passer de l'un à l'autre est alors immédiat.
     var tout by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(500); tout = true; withContext(Dispatchers.IO) { a.app.repertoire.assurer() } }
 
     Ecran({ d ->
         if (a.onglet != 2) Voile()
-        Row(Modifier.align(Alignment.BottomCenter).arrivee(y = 90.dp).navigationBarsPadding().padding(12.dp).height(64.dp).verre(d).padding(6.dp)) {
-            Box {
-                Box(
-                    Modifier.graphicsLayer {
-                        translationX = x.value * 98.dp.toPx()
-                        scaleX = 1f + (abs(x.velocity) * .035f).coerceAtMost(.4f)
-                    }.width(98.dp).fillMaxHeight().background(couleurs.lien.copy(alpha = if (couleurs.nuit) .24f else .13f), CircleShape),
-                )
-                Row {
-                    ONGLETS.forEachIndexed { i, (icone, nom) ->
-                        val c = if (i == a.onglet) couleurs.lien else couleurs.texte
-                        Column(Modifier.touche { a.onglet = i }.width(98.dp).fillMaxHeight(), Arrangement.Center, Alignment.CenterHorizontally) {
-                            Icone(icone, null, couleur = c, taille = 22.dp)
-                            Texte(nom, style = Style.mini, couleur = c, graisse = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            }
-        }
-    }) {
+        Onglets(d, a)
+    }, couleurs.vert, { page.value - 1f }) { // les courbes du fond viennent avec le clavier
         for (i in 0..2) if (tout || i == a.onglet) key(i) {
             val la by remember { derivedStateOf { abs(i - page.value) < .999f } }
             Box(Modifier.fillMaxSize().layout { m, c -> val p = m.measure(c); layout(p.width, p.height) { if (la) p.placeWithLayer(0, 0) { translationX = (i - page.value) * p.width } } }) {
                 when (i) { 0 -> Recents(); 1 -> OngletContacts(); else -> Clavier() }
             }
         }
+    }
+}
+
+private val PAS = 98.dp
+
+/** La barre du bas. Une loupe de verre passe d'un onglet à l'autre, et suit le doigt si on la tire. Posée, elle est plate : le nom de l'onglet se lit. */
+@Composable
+private fun BoxScope.Onglets(d: Decor, a: TelephoneActivity) {
+    val portee = rememberCoroutineScope()
+    val g = rememberGoutte()
+    val barre = rememberDecor(d)
+    val x = remember { Animatable(a.onglet.toFloat()) }
+    var tiree by remember { mutableStateOf(false) }
+    val grosse = animateFloatAsState(if (tiree) 1f else 0f, REBOND, label = "loupe")
+    LaunchedEffect(a.onglet, tiree) { if (!tiree) x.animateTo(a.onglet.toFloat(), REBOND) }
+    val bleu = couleurs.lien.copy(alpha = if (couleurs.nuit) .2f else .1f)
+    fun lacher() { a.onglet = x.value.roundToInt().coerceIn(0, 2); tiree = false }
+    Box(
+        Modifier.align(Alignment.BottomCenter).arrivee(y = 90.dp).navigationBarsPadding().padding(12.dp).elastique(g)
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures({ tiree = true }, { lacher() }, { lacher() }) { c, dx ->
+                    c.consume()
+                    portee.launch { x.snapTo((x.value + dx / PAS.toPx()).coerceIn(-.12f, 2.12f)) }
+                }
+            },
+    ) {
+        Row(Modifier.decor(barre).height(64.dp).verre(d, goutte = g).padding(6.dp)) {
+            ONGLETS.forEachIndexed { i, (icone, nom) ->
+                val c = if (i == a.onglet) couleurs.lien else couleurs.texte
+                Column(Modifier.touche { a.onglet = i }.width(PAS).fillMaxHeight(), Arrangement.Center, Alignment.CenterHorizontally) {
+                    Icone(icone, null, couleur = c, taille = 22.dp)
+                    Texte(nom, style = Style.mini, couleur = c, graisse = FontWeight.SemiBold)
+                }
+            }
+        }
+        Box(
+            Modifier.padding(6.dp).graphicsLayer {
+                val e = (abs(x.velocity) * .03f).coerceAtMost(.3f) // elle s'étire en route
+                translationX = x.value * PAS.toPx()
+                scaleX = 1f + e + .1f * grosse.value
+                scaleY = 1f - e * .35f + .16f * grosse.value
+            }.size(PAS, 52.dp).then(
+                if (FLOU) Modifier.verre(barre, teinte = bleu, flou = 0.dp, ombre = 2.dp, courbe = { maxOf(abs(x.velocity) * .16f, grosse.value).coerceIn(0f, 1f) })
+                else Modifier.background(bleu, CircleShape), // le verre y serait plein et cacherait le nom de l'onglet
+            ),
+        )
     }
 }
 
@@ -138,9 +168,9 @@ private fun BoxScope.Recents() {
                     if (defaut && !verrou && Build.MANUFACTURER.equals("xiaomi", true)) Conseil(
                         "Voir les appels, écran verrouillé", "Xiaomi le bloque au départ. Dans « Autres autorisations », accepte « Afficher sur l'écran de verrouillage » et « Ouvrir de nouvelles fenêtres en arrière-plan ».", "Ouvrir les réglages", { a.reglagesXiaomi() }, "C'est fait",
                     ) { verrou = true; a.reglages.edit().putBoolean("verrou", true).apply() }
-                    Row(Modifier.padding(start = 18.dp, bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.padding(start = 18.dp, bottom = 10.dp), Arrangement.spacedBy(8.dp)) {
                         for ((nom, v) in listOf("Tous" to false, "Manqués" to true))
-                            Box(Modifier.touche { manques = v }.clip(CircleShape).background(if (manques == v) couleurs.accent else couleurs.carte).padding(horizontal = 16.dp, vertical = 8.dp)) { Texte(nom, style = Style.petit, couleur = if (manques == v) Color.White else couleurs.texte, graisse = FontWeight.SemiBold) }
+                            Box(Modifier.touche { manques = v }.verre(LocalFond.current, teinte = if (manques == v) couleurs.accent.copy(alpha = .84f) else couleurs.verreCarte, flou = 0.dp, ombre = 3.dp).padding(horizontal = 16.dp, vertical = 8.dp)) { Texte(nom, style = Style.petit, couleur = if (manques == v) Color.White else couleurs.texte, graisse = FontWeight.SemiBold) }
                     }
                 }
             }
@@ -152,7 +182,7 @@ private fun BoxScope.Recents() {
 
 @Composable
 private fun Conseil(titre: String, texte: String, oui: String, action: () -> Unit, non: String, fermer: () -> Unit) =
-    Column(Modifier.padding(horizontal = 14.dp).padding(bottom = 14.dp).fillMaxWidth().background(couleurs.carte, RoundedCornerShape(26.dp)).padding(18.dp, 16.dp)) {
+    Column(Modifier.padding(horizontal = 14.dp).padding(bottom = 14.dp).fillMaxWidth().carte().padding(18.dp, 16.dp)) {
         Texte(titre, style = Style.nom, graisse = FontWeight.SemiBold)
         Texte(texte, Modifier.padding(top = 3.dp), Style.petit, couleurs.doux)
         Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(20.dp)) {
@@ -166,8 +196,8 @@ private fun LigneAppel(c: Appel) {
     val a = LocalActivite.current
     val nom = if (c.num.isEmpty()) "Numéro masqué" else a.app.repertoire.nom(c.num)
     val manque = c.type == Calls.MISSED_TYPE
-    Rangee({ if (c.num.isNotEmpty()) a.fiche(c.num) }, Modifier.padding(horizontal = 6.dp)) {
-        Avatar(nom, a.app.repertoire.qui(c.num)?.photo, 48.dp, Modifier.padding(start = 12.dp, top = 9.dp, bottom = 9.dp))
+    Rangee({ if (c.num.isNotEmpty()) a.fiche(c.num, "a${c.id}") }, Modifier.padding(horizontal = 6.dp)) {
+        Avatar(nom, a.app.repertoire.qui(c.num)?.photo, 48.dp, Modifier.padding(start = 12.dp, top = 9.dp, bottom = 9.dp), vol = "a${c.id}")
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Texte(if (c.nombre > 1) "$nom (${c.nombre})" else nom, style = Style.nom, couleur = if (manque) couleurs.rouge else couleurs.texte, lignes = 1)
             Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -193,14 +223,14 @@ private fun BoxScope.OngletContacts() {
         item(contentType = 0) {
             Column {
                 Texte("Contacts", Modifier.padding(start = 24.dp, top = 22.dp, bottom = 12.dp), Style.titre)
-                Row(Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp).fillMaxWidth().height(50.dp).background(couleurs.carte, CircleShape).padding(horizontal = 17.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp).fillMaxWidth().height(50.dp).verre(LocalFond.current, teinte = couleurs.verreCarte, flou = 0.dp, ombre = 3.dp).padding(horizontal = 17.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icone(Icones.Chercher, null, couleur = couleurs.doux, taille = 21.dp)
                     Champ(q, { q = it }, "Chercher un contact", Modifier.weight(1f).padding(start = 11.dp))
                     if (q.isNotEmpty()) Icone(Icones.Croix, "Effacer la recherche", Modifier.touche { q = "" }.padding(vertical = 13.dp), couleurs.doux, 20.dp)
                 }
             }
         }
-    }) { a.pile.ouvrir(Route.Contact(it.id)) }
+    }) { p, vol -> a.pile.ouvrir(Route.Contact(p.id), vol) }
 }
 
 // ---- Clavier
@@ -219,18 +249,21 @@ class Sons(ctx: Context) {
     fun fermer() { g?.release() }
 }
 
-/** Les douze touches. Sert aussi pendant un appel. */
+/** Les douze touches, en verre. Servent aussi pendant un appel. */
 @Composable
-fun Touches(fond: Color, encre: Color, doux: Color, tenir: (Char) -> Unit = {}, clic: (Char) -> Unit) {
+fun Touches(d: Decor?, tenir: (Char) -> Unit = {}, clic: (Char) -> Unit) {
     val vibre = LocalHapticFeedback.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (r in TOUCHES.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            for ((c, l) in r) Column(
-                Modifier.touche(enfonce = .88f, tenir = { tenir(c[0]) }) { vibre.performHapticFeedback(HapticFeedbackType.TextHandleMove); clic(c[0]) }.size(76.dp).background(fond, CircleShape),
-                Arrangement.Center, Alignment.CenterHorizontally,
-            ) {
-                Texte(c, style = Style.page, couleur = encre, taille = 30.sp)
-                if (l.isNotEmpty()) Texte(l, style = Style.mini, couleur = doux, taille = 10.5.sp)
+            for ((c, l) in r) {
+                val g = rememberGoutte()
+                Column(
+                    Modifier.fluide(g, tenir = { tenir(c[0]) }) { vibre.performHapticFeedback(HapticFeedbackType.TextHandleMove); clic(c[0]) }.size(76.dp).verre(d, flou = 0.dp, ombre = 4.dp, goutte = g),
+                    Arrangement.Center, Alignment.CenterHorizontally,
+                ) {
+                    Texte(c, style = Style.page, taille = 30.sp)
+                    if (l.isNotEmpty()) Texte(l, style = Style.mini, couleur = couleurs.doux, taille = 10.5.sp)
+                }
             }
         }
     }
@@ -264,7 +297,7 @@ private fun BoxScope.Clavier() {
         }
         Texte(joliNumero(n), Modifier.height(56.dp).padding(horizontal = 24.dp), Style.titre, lignes = 1, taille = if (n.length > 16) 26.sp else 36.sp, graisse = FontWeight.Medium)
         Spacer(Modifier.height(6.dp))
-        Touches(couleurs.carte, couleurs.texte, couleurs.doux, { c ->
+        Touches(LocalFond.current, { c ->
             if (c == '0') a.numero += "+" else if (c == '1' && n.isEmpty()) a.appeler("messagerie")
         }) { c ->
             sons.jouer(c)
@@ -274,10 +307,10 @@ private fun BoxScope.Clavier() {
         }
         Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(22.dp), Alignment.CenterVertically) {
             Spacer(Modifier.size(76.dp))
-            Box(Modifier.touche(enfonce = 1.1f) {
+            BoutonVerre(LocalFond.current, Icones.Appeler, "Appeler", taille = 76.dp, couleur = Color.White, teinte = couleurs.vert.copy(alpha = .8f)) {
                 // sans numéro, le bouton rappelle le dernier, comme partout
                 if (n.isEmpty()) a.numero = a.app.journal.liste.value?.firstOrNull { it.type == Calls.OUTGOING_TYPE }?.num ?: "" else { a.appeler(n); a.numero = "" }
-            }.size(76.dp).background(couleurs.vert, CircleShape), Alignment.Center) { Icone(Icones.Appeler, "Appeler", couleur = Color.White, taille = 31.dp) }
+            }
             Box(Modifier.size(76.dp), Alignment.Center) {
                 if (n.isNotEmpty()) Icone(Icones.Effacer, "Effacer", Modifier.touche(tenir = { a.numero = "" }) { a.numero = n.dropLast(1) }.padding(20.dp), couleurs.doux, 28.dp)
             }

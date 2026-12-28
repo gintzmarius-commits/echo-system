@@ -6,11 +6,8 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,10 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -72,31 +68,27 @@ fun AccueilEcho(pc: String?, connecte: Boolean) {
         }
         Feuille(d, mauvais, { mauvais = false }) { Question("Ce n'est pas le bon code", "Scanne celui qu'affiche Echo-system sur ton PC.", "Réessayer", { mauvais = false }) { scanner.launch(options()) } }
         Feuille(d, retirer, { retirer = false }) { Question("Retirer $pc ?", "Ce PC n'aura plus accès à tes messages.", "Retirer", { retirer = false }, true) { a.app.relier(null) } }
-    }) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(16.dp, 22.dp), Arrangement.spacedBy(14.dp)) {
-            Texte("Echo-system", Modifier.padding(start = 8.dp), Style.titre)
-            Column(Modifier.fillMaxWidth().background(couleurs.carte, RoundedCornerShape(32.dp)).padding(20.dp, 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                val k = animateFloatAsState(if (connecte) 1f else .86f, REBOND, label = "liaison")
-                Box(Modifier.graphicsLayer { scaleX = k.value; scaleY = k.value }.size(92.dp).background(if (connecte) couleurs.accent else couleurs.appui, CircleShape), Alignment.Center) {
-                    Icone(Icones.Ordinateur, null, couleur = if (connecte) androidx.compose.ui.graphics.Color.White else couleurs.doux, taille = 42.dp)
-                }
-                Texte(pc ?: "Aucun PC relié", Modifier.padding(top = 16.dp), Style.page, align = TextAlign.Center)
-                Texte(
-                    when { pc == null -> "Ouvre Echo-system sur ton PC et scanne le code affiché."; connecte -> "Relié. Tes messages sont sur ton PC."; else -> "En attente du PC. La liaison revient toute seule sur le même Wi-Fi." },
-                    Modifier.padding(top = 4.dp), Style.petit, couleurs.doux, align = TextAlign.Center,
-                )
-                if (pc == null) BoutonPlein("Scanner le code", Modifier.padding(top = 20.dp), actif = sms) { scanner.launch(options()) }
-                else Texte("Retirer ce PC", Modifier.touche { retirer = true }.padding(top = 14.dp).padding(8.dp), Style.petit, couleurs.rouge)
-            }
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.SpaceEvenly) {
+    }, couleurs.accent) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(top = 22.dp, bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Texte("Echo-system", Modifier.padding(horizontal = 24.dp).fillMaxWidth(), Style.titre)
+            val messages by a.app.boite.version.collectAsState()
+            Gouttes(pc != null, connecte, messages, Modifier.padding(top = 10.dp))
+            Texte(pc ?: "Aucun PC relié", Modifier.padding(horizontal = 24.dp), Style.page, align = TextAlign.Center)
+            Texte(
+                when { pc == null -> "Ouvre Echo-system sur ton PC et scanne le code affiché."; connecte -> "Relié. Tes messages sont sur ton PC."; else -> "En attente du PC. La liaison revient toute seule sur le même Wi-Fi." },
+                Modifier.padding(horizontal = 40.dp).padding(top = 4.dp), Style.petit, couleurs.doux, align = TextAlign.Center,
+            )
+            if (pc == null) BoutonPlein("Scanner le code", Modifier.padding(top = 18.dp), actif = sms) { scanner.launch(options()) }
+            else Texte("Retirer ce PC", Modifier.touche { retirer = true }.padding(top = 8.dp).padding(10.dp), Style.petit, couleurs.rouge)
+            Row(Modifier.padding(16.dp).padding(top = 6.dp).fillMaxWidth().carte(36.dp).padding(vertical = 12.dp), Arrangement.SpaceEvenly) {
                 Raccourci(MessagesActivity::class.java, "Messages")
                 Raccourci(TelephoneActivity::class.java, "Téléphone")
                 Raccourci(ContactsActivity::class.java, "Contacts")
             }
             if (etapes.isNotEmpty()) {
-                Texte("À activer", Modifier.padding(start = 8.dp, top = 6.dp), Style.petit, couleurs.doux, graisse = FontWeight.SemiBold)
-                Column(Modifier.background(couleurs.carte, RoundedCornerShape(28.dp)).padding(5.dp)) {
-                    for (e in etapes) Rangee(e.action, forme = RoundedCornerShape(24.dp)) {
+                Texte("À activer", Modifier.padding(start = 28.dp, top = 8.dp, bottom = 8.dp).fillMaxWidth(), Style.petit, couleurs.doux, graisse = FontWeight.SemiBold)
+                Column(Modifier.padding(horizontal = 16.dp).carte(30.dp).padding(5.dp)) {
+                    for (e in etapes) Rangee(e.action, forme = RoundedCornerShape(25.dp)) {
                         Icone(e.icone, null, Modifier.padding(horizontal = 15.dp), couleurs.lien)
                         Column(Modifier.weight(1f).padding(vertical = 13.dp)) {
                             Texte(e.titre, style = Style.nom, graisse = FontWeight.SemiBold)

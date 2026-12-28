@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.tappableElement
@@ -78,7 +79,7 @@ abstract class Activite : ComponentActivity() {
             if (Build.VERSION.SDK_INT >= 29) LaunchedEffect(boutons) { window.isNavigationBarContrastEnforced = boutons }
             LaunchedEffect(nuit) { WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = !nuit; isAppearanceLightNavigationBars = !nuit } }
             Theme(nuit) {
-                CompositionLocalProvider(LocalActivite provides this) {
+                CompositionLocalProvider(LocalActivite provides this, LocalOverscrollFactory provides Rebonds) {
                     Pages(pile) { r ->
                         when (r) {
                             Route.Accueil -> Accueil()
@@ -142,8 +143,8 @@ abstract class Activite : ComponentActivity() {
         if ((pile.dessous as? Route.Conversation)?.fil?.id == f.id) pile.fermer() else pile.ouvrir(Route.Conversation(f))
     }
 
-    /** La fiche de cette personne, ou du numéro s'il n'est pas dans le répertoire. */
-    fun fiche(num: String) = pile.ouvrir(Route.Contact(app.repertoire.qui(num)?.id ?: 0, num))
+    /** La fiche de cette personne, ou du numéro s'il n'est pas dans le répertoire. [vol] : la photo touchée, qui s'y envole. */
+    fun fiche(num: String, vol: Any? = null) = pile.ouvrir(Route.Contact(app.repertoire.qui(num)?.id ?: 0, num), vol)
 
     companion object {
         val SMS = arrayOf(Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS)
