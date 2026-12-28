@@ -40,6 +40,7 @@ var (
 	pReleaseCapture   = user32.NewProc("ReleaseCapture")
 	pParametres       = user32.NewProc("SystemParametersInfoW")
 	pLoadCursor       = user32.NewProc("LoadCursorW")
+	pAffinite         = user32.NewProc("SetWindowDisplayAffinity")
 	pCreateDC         = gdi32.NewProc("CreateCompatibleDC")
 	pDeleteDC         = gdi32.NewProc("DeleteDC")
 	pCreateDIB        = gdi32.NewProc("CreateDIBSection")
@@ -226,12 +227,13 @@ func (p *plume) ecrire(s, police string, taille float64, couleur uint32, l, h in
 
 // vitrine montre les notifications l'une après l'autre dans une seule goutte.
 type vitrine struct {
-	plume   *plume
-	arrivee chan avis
-	ouvrir  func(fil int64)
-	inst    uintptr
-	courant atomic.Pointer[goutte]
-	origine int32 // où la souris a appuyé
+	plume    *plume
+	arrivee  chan avis
+	ouvrir   func(fil int64)
+	inst     uintptr
+	courant  atomic.Pointer[goutte]
+	origine  int32 // où la souris a appuyé
+	immobile bool  // pour l'essai : le bureau ne bouge pas, et la goutte se laisse photographier
 }
 
 func nouvelleVitrine(inst uintptr, ouvrir func(int64)) (*vitrine, error) {
@@ -336,7 +338,14 @@ func (v *vitrine) montrer(m avis) error {
 	v.courant.Store(g)
 	defer v.courant.Store(nil)
 
-	fond, stop := regarderBureau(coin, l, h)
+	// Les captures d'écran ne voient pas la goutte, sinon elle se courberait elle-même. Un Windows trop ancien ne sait pas le
+	// faire : le bureau est alors photographié une fois, avant qu'elle arrive.
+	exclue, _, _ := pAffinite.Call(fen, 0x11)
+	if v.immobile {
+		pAffinite.Call(fen, 0)
+		exclue = 0
+	}
+	fond, stop := regarderBureau(coin, l, h, exclue != 0)
 	defer stop()
 	alias := unsafe.Pointer(u16("Notification.SMS"))
 	pPlaySound.Call(uintptr(alias), 0, 0x10000|0x1|0x2) // le son des messages de Windows, sans bip s'il n'y en a pas
@@ -391,9 +400,9 @@ func (v *vitrine) montrer(m avis) error {
 	return nil
 }
 
-// regarderBureau relit sans arrêt ce que la goutte recouvre, pour le courber. Une fenêtre comme la nôtre n'est pas dans cette
-// lecture. Rien n'est gardé ni envoyé : chaque image remplace la précédente.
-func regarderBureau(coin point, l, h int) (derniere func() *[]byte, stop func()) {
+// regarderBureau relit sans arrêt ce que la goutte recouvre, pour le courber. Rien n'est gardé ni envoyé : chaque image remplace
+// la précédente. Si la goutte ne peut pas être vivante, une seule lecture.
+func regarderBureau(coin point, l, h int, vivant bool) (derniere func() *[]byte, stop func()) {
 	var image atomic.Pointer[[]byte]
 	fin, prete := make(chan struct{}), make(chan struct{})
 	go func() {
@@ -418,6 +427,9 @@ func regarderBureau(coin point, l, h int) (derniere func() *[]byte, stop func())
 			}
 			if premier {
 				close(prete)
+				if !vivant {
+					return
+				}
 			}
 			select {
 			case <-fin:

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"image"
 	"image/color"
 	"image/png"
@@ -23,13 +24,13 @@ func TestGoutte(t *testing.T) {
 	var bureau [4]int32
 	pParametres.Call(0x30, 0, uintptr(unsafe.Pointer(&bureau)), 0)
 	l, h := int(largeurFenetre()), int(hauteurFenetre())
-	photographier := func(nom string) *toile {
+	photographier := func(nom string) []byte {
 		e, err := nouvelleToile(l, h)
 		if err != nil {
 			t.Fatal(err)
 		}
+		defer e.liberer()
 		ecran, _, _ := pGetDC.Call(0)
-		// CAPTUREBLT : avec les fenêtres transparentes, donc la goutte
 		pBitBlt.Call(e.dc, 0, 0, uintptr(l), uintptr(h), ecran, uintptr(bureau[2])-uintptr(l), uintptr(bureau[3])-uintptr(h), 0x40000000|0x00cc0020)
 		pReleaseDC.Call(0, ecran)
 		if d := os.Getenv("ECHO_IMAGES"); d != "" {
@@ -41,30 +42,48 @@ func TestGoutte(t *testing.T) {
 			png.Encode(f, im)
 			f.Close()
 		}
-		return e
+		return bytes.Clone(e.px)
 	}
-	photographier("0-avant")
+	fenetre := func() uintptr {
+		f, _, _ := pFindWindow.Call(uintptr(unsafe.Pointer(u16("EchoGoutte"))), 0)
+		return f
+	}
+
+	// La goutte ne se voit pas elle-même : une photo de l'écran montre le bureau comme si elle n'était pas là.
+	avant := photographier("0-avant")
+	v.arrivee <- avis{Fil: 5, Nom: "Zoé", Texte: "Coucou"}
+	time.Sleep(1500 * time.Millisecond)
+	if fenetre() == 0 {
+		t.Fatal("la goutte n'a pas de fenêtre")
+	}
+	if n := differences(avant, photographier("0-invisible")); n > l*h/20 {
+		t.Errorf("la goutte est dans la photo de l'écran : %d points sur %d ont changé", n, l*h)
+	}
+	envoyer := user32.NewProc("PostMessageW")
+	envoyer.Call(fenetre(), 0x205, 0, 0)
+	time.Sleep(1500 * time.Millisecond)
+	if fenetre() != 0 {
+		t.Fatal("la fenêtre de la goutte est restée après sa fermeture")
+	}
+
+	v.immobile = true
 	v.arrivee <- avis{Fil: 7, Nom: "Maman", Texte: "Tu passes prendre le pain ? 🥖😄"}
 	for _, n := range []string{"1", "2", "3", "4", "5", "6"} {
-		time.Sleep(70 * time.Millisecond)
+		time.Sleep(60 * time.Millisecond)
 		photographier(n)
 	}
 	time.Sleep(900 * time.Millisecond)
-	photographier("7-ouverte")
+	if n := differences(avant, photographier("7-ouverte")); n < l*h/8 {
+		t.Errorf("la goutte n'est pas à l'écran : %d points sur %d ont changé", n, l*h)
+	}
 	v.arrivee <- avis{Fil: 9, Nom: "Hugo, Léa, Sam", Texte: "On se retrouve devant le cinéma à 20 h 15, et pensez à prendre les billets avant de partir"}
 	time.Sleep(150 * time.Millisecond)
 	photographier("8-pousse")
 	time.Sleep(900 * time.Millisecond)
 	photographier("9-deux-lignes")
-
-	fen, _, _ := pFindWindow.Call(uintptr(unsafe.Pointer(u16("EchoGoutte"))), 0)
-	if fen == 0 {
-		t.Fatal("la goutte n'a pas de fenêtre")
-	}
-	envoyer := user32.NewProc("PostMessageW")
-	envoyer.Call(fen, 0x201, 1, uintptr(80<<16|200))
+	envoyer.Call(fenetre(), 0x201, 1, uintptr(80<<16|200))
 	time.Sleep(80 * time.Millisecond)
-	envoyer.Call(fen, 0x202, 0, uintptr(80<<16|200))
+	envoyer.Call(fenetre(), 0x202, 0, uintptr(80<<16|200))
 	select {
 	case f := <-ouvert:
 		if f != 9 {
@@ -77,7 +96,16 @@ func TestGoutte(t *testing.T) {
 	photographier("10-repart")
 	time.Sleep(1500 * time.Millisecond)
 	photographier("11-apres")
-	if fen, _, _ = pFindWindow.Call(uintptr(unsafe.Pointer(u16("EchoGoutte"))), 0); fen != 0 {
+	if fenetre() != 0 {
 		t.Fatal("la fenêtre de la goutte est restée")
 	}
+}
+
+func differences(a, b []byte) (n int) {
+	for i := 0; i < len(a); i += 4 {
+		if max(a[i], b[i])-min(a[i], b[i]) > 24 || max(a[i+1], b[i+1])-min(a[i+1], b[i+1]) > 24 {
+			n++
+		}
+	}
+	return
 }
