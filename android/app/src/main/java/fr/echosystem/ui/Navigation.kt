@@ -35,6 +35,7 @@ import androidx.core.view.WindowCompat
 import com.google.zxing.BarcodeFormat
 import fr.echosystem.Annonce
 import fr.echosystem.Echo
+import fr.echosystem.EchoActivity
 import fr.echosystem.Fil
 import fr.echosystem.Journal
 import fr.echosystem.Piece
