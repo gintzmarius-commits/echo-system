@@ -1,0 +1,5 @@
+capture 1-avant
+capture 2-messages
+ok : touché Ines RCS
+capture 9-fin
+ÉCHEC : « Coucou en RCS » n'est pas à l'écran. Il y a : ['Internet, AndroidWifi', 'Internet,AndroidWifi', 'Internet', 'Bluetooth.', 'Bluetooth, On', 'Bluetooth', 'Flashlight, Camera in use', 'Flashlight', 'Do Not Disturb, Off', 'Do Not Disturb.', 'Do Not Disturb', '0639981204', '•', 'now', 'Alerted', 'Avant la mise a jour', 'Reply', 'Send', 'Mark as read', 'Reply', 'Show bubble']
