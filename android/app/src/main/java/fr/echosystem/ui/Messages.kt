@@ -368,7 +368,7 @@ private fun Discussion(depart: Fil, texte: String, ids: List<String>, allure: Ap
     var echec by remember { mutableStateOf<Message?>(null) }
     var plus by remember { mutableStateOf<Piece?>(null) }
     var habiller by remember { mutableStateOf(false) }
-    LaunchedEffect(a.aHabiller) { if (a.aHabiller == depart.id) { a.aHabiller = null; delay(300); habiller = true } }
+    LaunchedEffect(a.aHabiller) { if (a.aHabiller == depart.id) { delay(300); habiller = true; a.aHabiller = null } } // null en dernier : il relance cet effet
     val lecture = rememberLecture()
     /** Agit sur une pièce jointe en arrière-plan, et dit ce qui n'a pas marché. */
     fun agir(f: suspend () -> Unit) = portee.launch { runCatching { f() }.onFailure { a.dire(it.message ?: "Ce fichier n'est plus lisible.") } }

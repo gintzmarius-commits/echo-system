@@ -154,6 +154,7 @@ private fun BoxScope.Chute(a: Annonce, etat: Annonces, fond: Decor?, heure: Dp, 
     val glisse = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
     var tenue by remember { mutableStateOf(false) }
     var part by remember { mutableStateOf(false) }
+    var vole by remember { mutableStateOf(false) }
     // La place du texte une fois la goutte ouverte : c'est elle qui donne sa taille au verre.
     var boite: LayoutCoordinates? by remember { mutableStateOf(null, neverEqualPolicy()) }
     var texte: LayoutCoordinates? by remember { mutableStateOf(null, neverEqualPolicy()) }
@@ -239,8 +240,9 @@ private fun BoxScope.Chute(a: Annonce, etat: Annonces, fond: Decor?, heure: Dp, 
                     ouvrir(a)
                     if (vol == null) portee.launch { remonter() }
                     else if (!part) {
-                        // sa photo s'envole vers la page : le reste sort par le haut, d'un seul mouvement
+                        // sa photo s'envole de là où elle est vers la page ; le reste sort par le haut, d'un seul mouvement
                         part = true
+                        vole = true
                         portee.launch { glisse.animateTo(Offset(glisse.value.x, -(boite?.size?.height ?: 0).toFloat()), spring(1f, 300f, Offset(4f, 4f))); etat.suite() }
                     }
                 }
@@ -248,7 +250,7 @@ private fun BoxScope.Chute(a: Annonce, etat: Annonces, fond: Decor?, heure: Dp, 
                 .heightIn(min = 72.dp).padding(horizontal = 13.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Avatar(a.nom, a.photo, 46.dp, Modifier.graphicsLayer { translationX = -7.dp.toPx() * (1f - ouvre.value) }, a.groupe, vol)
+            Avatar(a.nom, a.photo, 46.dp, Modifier.graphicsLayer { translationX = -7.dp.toPx() * (1f - ouvre.value); if (vole) translationY = -glisse.value.y }, a.groupe, vol)
             Column(Modifier.padding(start = 13.dp).weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Texte(a.nom, Modifier.weight(1f), Style.nom, graisse = FontWeight.SemiBold, lignes = 1)

@@ -28,7 +28,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 33, vers: vues, faire: "nouveautes films parcourir" }
+          - { api: 33, vers: vues, faire: "parcourir films" }
           - { api: 34, vers: vues-34, faire: "nouveautes" }
           - { api: 36, vers: vues-36, faire: "nouveautes appels" }
           - { api: 29, vers: vues-29, faire: "nouveautes" }
