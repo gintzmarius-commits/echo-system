@@ -70,7 +70,6 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import fr.echosystem.Annonce
 import kotlin.math.abs
 import kotlin.math.tanh
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -127,8 +126,10 @@ private fun chute(shader: Any, r: Rect, rayon: Float, lien: Float, montre: Boole
     s.setFloatUniform("rayon", rayon)
     s.setFloatUniform("lien", lien)
     s.setFloatUniform("corps", if (montre) 1f else if (c.nuit) .9f else .86f)
-    s.eclairer(c.verreChamp.auNiveau(Fluidite.niveau, 6 * dp), if (Fluidite.niveau == 0) 0f else 6 * dp, c.fond, c.nuit, Offset.Zero, 0f, dp)
-    return RenderEffect.createRuntimeShaderEffect(s, "content").asComposeRenderEffect()
+    val flou = if (Fluidite.niveau == 0) 0f else 9 * dp
+    s.eclairer(c.fond.copy(alpha = .62f).auNiveau(Fluidite.niveau, 9 * dp), flou, c.fond, c.nuit, Offset.Zero, 0f, dp) // assez de teinte pour lire deux lignes sur n'importe quoi
+    val e = RenderEffect.createRuntimeShaderEffect(s, "content")
+    return (if (flou > 0f) RenderEffect.createChainEffect(e, flouter(flou * .4f)) else e).asComposeRenderEffect()
 }
 
 private val TOMBE = spring<Float>(.62f, 210f, .001f)
@@ -177,13 +178,13 @@ private fun BoxScope.Chute(a: Annonce, etat: Annonces, fond: Decor?, heure: Dp, 
         part = true
         portee.launch { glisse.animateTo(Offset.Zero, spring(1f, 500f, Offset(1f, 1f))) }
         portee.launch { ouvre.animateTo(0f, spring(.85f, 620f, .002f)) }
-        delay(130)
+        attendre(130)
         tombe.animateTo(0f, spring(1f, 260f, .003f))
         etat.suite()
     }
     LaunchedEffect(Unit) {
         portee.launch { tombe.animateTo(1f, TOMBE) }
-        delay(230)
+        attendre(230)
         portee.launch { ouvre.animateTo(1f, OUVRE) }
         withTimeoutOrNull(5600) { snapshotFlow { etat.suivante }.first { it != null } }
         snapshotFlow { tenue }.first { !it }
@@ -203,7 +204,7 @@ private fun BoxScope.Chute(a: Annonce, etat: Annonces, fond: Decor?, heure: Dp, 
             drawLayer(calque)
         },
     ) {
-        if (!LENTILLE) Box(Modifier.matchParentSize().verre(fond, teinte = c.verreChamp, flou = 6.dp, cadre = {
+        if (!LENTILLE) Box(Modifier.matchParentSize().verre(fond, teinte = c.fond.copy(alpha = .62f), flou = 9.dp, cadre = {
             val r = pose()?.let { cadre(it) } ?: Rect.Zero
             RoundRect(r, CornerRadius(rayon(r)))
         }))
@@ -236,7 +237,7 @@ private fun BoxScope.Chute(a: Annonce, etat: Annonces, fond: Decor?, heure: Dp, 
                 }
                 .clickable(null, null, !part, "Ouvrir la conversation", Role.Button) {
                     ouvrir(a)
-                    portee.launch { delay(if (vol == null) 0 else 160); remonter() }
+                    portee.launch { attendre(if (vol == null) 0 else 160); remonter() }
                 }
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .heightIn(min = 72.dp).padding(horizontal = 13.dp, vertical = 11.dp),

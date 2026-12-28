@@ -78,8 +78,8 @@ fun accentDorigine() = if (couleurs.nuit) NUIT.accent else JOUR.accent
 
 /** L'appli dans la couleur [rang] d'une conversation (0 : la sienne). [motif] : un fond est dessiné derrière les bulles reçues, qui deviennent blanches. */
 @Composable
-fun Teinte(rang: Int, motif: Boolean, contenu: @Composable () -> Unit) {
-    val c = couleurs
+fun Teinte(rang: Int, motif: Boolean, nuit: Boolean = couleurs.nuit, contenu: @Composable () -> Unit) {
+    val c = if (nuit) NUIT else JOUR
     val (pale, vive) = TEINTES.getOrElse(rang) { TEINTES[0] }
     val vise = if (rang == 0) c else c.copy(accent = vive, lien = if (c.nuit) pale else vive, carte = lerp(c.carte, vive, if (c.nuit) .12f else .07f))
     val accent by animateColorAsState(vise.accent, spring(1f, 300f), label = "accent")

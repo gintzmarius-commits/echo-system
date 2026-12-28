@@ -67,6 +67,8 @@ data class Annonce(val fil: Long, val nom: String, val texte: String, val photo:
  */
 data class Apparence(val couleur: Int = 0, val fond: String = "") {
     val photo get() = if (fond.startsWith("photo:")) fond.substring(6) else null
+    /** Une photo impose ses couleurs : sur une photo sombre, la conversation passe en mode nuit. Null si ce n'est pas une photo. */
+    val sombre get() = photo?.endsWith(".1")
 }
 
 data class Message(

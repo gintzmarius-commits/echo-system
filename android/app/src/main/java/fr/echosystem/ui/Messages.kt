@@ -49,6 +49,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -94,6 +95,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import fr.echosystem.Apparence
 import fr.echosystem.Boite
@@ -188,7 +190,7 @@ private fun autour(texte: String, q: String): String {
 @Composable
 private fun Modifier.cascade(rang: Int): Modifier {
     val x = remember { Animatable(-1f) }
-    LaunchedEffect(Unit) { delay(rang * 26L); x.animateTo(0f, DOUX) }
+    LaunchedEffect(Unit) { attendre(rang * 26L); x.animateTo(0f, DOUX) }
     return graphicsLayer { translationX = x.value * size.width * 1.05f }
 }
 
@@ -350,7 +352,7 @@ private class EtatConversation(private val boite: Boite, private val fil: Long) 
 fun PageConversation(depart: Fil, texte: String = "", ids: List<String> = emptyList()) {
     val apparences by LocalActivite.current.app.boite.apparences.collectAsState()
     val allure = apparences[depart.id] ?: Apparence()
-    Teinte(allure.couleur, allure.fond.isNotEmpty()) { Discussion(depart, texte, ids, allure) }
+    Teinte(allure.couleur, allure.fond.isNotEmpty(), allure.sombre ?: couleurs.nuit) { Discussion(depart, texte, ids, allure) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -396,6 +398,17 @@ private fun Discussion(depart: Fil, texte: String, ids: List<String>, allure: Ap
     val gEntete = rememberGoutte()
     val gChamp = rememberGoutte()
     val champ = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    // l'heure et la batterie restent lisibles sur une photo, tant qu'aucune page ne la recouvre
+    if (allure.photo != null && (a.pile.page as? Route.Conversation)?.fil?.id == depart.id) {
+        val clair = !couleurs.nuit
+        DisposableEffect(clair) {
+            val barres = WindowCompat.getInsetsController(a.window, a.window.decorView)
+            val avant = barres.isAppearanceLightStatusBars
+            barres.isAppearanceLightStatusBars = clair
+            barres.isAppearanceLightNavigationBars = clair
+            onDispose { barres.isAppearanceLightStatusBars = avant; barres.isAppearanceLightNavigationBars = avant }
+        }
+    }
     // le fond choisi, que le haut de l'écran et le verre montrent à leur tour
     val papier = rememberDecor(LocalFond.current)
     var touche by remember { mutableStateOf(Offset(300f, 0f)) }
@@ -488,8 +501,8 @@ private fun Modifier.vague(page: Entree<*>?, rang: Int, arrive: Boolean, visible
     if (page == null) return this
     val x = remember { Animatable(if (arrive) 1f else 0f) }
     LaunchedEffect(page.part) {
-        if (page.part) { delay(visible().coerceIn(0, 14) * 16L); x.animateTo(1f, DOUX) }
-        else if (x.value != 0f) { delay(30 + rang.coerceAtMost(14) * 22L); x.animateTo(0f, DOUX) }
+        if (page.part) { attendre(visible().coerceIn(0, 14) * 16L); x.animateTo(1f, DOUX) }
+        else if (x.value != 0f) { attendre(30 + rang.coerceAtMost(14) * 22L); x.animateTo(0f, DOUX) }
     }
     return graphicsLayer { translationX = (x.value - page.x.value) * page.largeur }
 }
@@ -505,8 +518,8 @@ private fun LazyItemScope.LigneMessage(
     val ey = remember { Animatable(if (neuf) 1f else 0f) }
     var ici: LayoutCoordinates? by remember { mutableStateOf(null) }
     if (neuf) LaunchedEffect(Unit) {
-        if (m.moi) { launch { ex.animateTo(0f, LANCER) }; delay(60); ey.animateTo(0f, DOUX) }
-        else { delay(40); ex.animateTo(0f, REBOND) }
+        if (m.moi) { launch { ex.animateTo(0f, LANCER) }; attendre(60); ey.animateTo(0f, DOUX) }
+        else { attendre(40); ex.animateTo(0f, REBOND) }
     }
     val f = FORMES[(if (m.moi) 1 else 0) or (if (r.colleHaut) 2 else 0) or (if (r.colleBas) 4 else 0)]
     Column(

@@ -66,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -106,6 +107,7 @@ import kotlin.math.tanh
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -120,6 +122,9 @@ val VIF = spring<Float>(.5f, 900f, .001f)
 /** Une goutte qu'on vient de lâcher : elle tremble avant de s'arrêter. */
 val GELEE = spring<Float>(.36f, 460f, .002f)
 internal val GELEE_2D = spring(.36f, 460f, Offset(.4f, .4f))
+
+/** Une attente entre deux mouvements. Elle suit la vitesse d'animation réglée dans Android. */
+suspend fun attendre(ms: Long) = delay((ms * (currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f)).toLong())
 
 private val lecteurs = Dispatchers.IO.limitedParallelism(4)
 
@@ -324,7 +329,7 @@ fun Ecran(dessus: @Composable BoxScope.(Decor) -> Unit, ambiance: Color? = null,
 @Composable
 fun Modifier.arrivee(x: Dp = 0.dp, y: Dp = 0.dp, echelle: Float = 1f, retard: Long = 0): Modifier {
     val a = remember { Animatable(1f) }
-    LaunchedEffect(Unit) { delay(retard); a.animateTo(0f, REBOND) }
+    LaunchedEffect(Unit) { attendre(retard); a.animateTo(0f, REBOND) }
     return graphicsLayer {
         translationX = x.toPx() * a.value
         translationY = y.toPx() * a.value

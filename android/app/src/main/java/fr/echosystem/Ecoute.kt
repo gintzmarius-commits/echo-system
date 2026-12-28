@@ -75,8 +75,12 @@ class Ecoute : NotificationListenerService() {
         }, 2500)
     }
 
-    private fun annonce(c: Conversation, de: String, texte: String) =
-        Annonce(boite.filDe(c), if (c.groupe) "$de (${c.nom})" else c.nom, texte, if (c.num.isEmpty()) null else boite.repertoire.qui(c.num)?.photo, c.groupe, c.app)
+    private fun annonce(c: Conversation, de: String, texte: String): Annonce {
+        val fil = boite.filDe(c)
+        // Google Messages ne donne pas toujours le numéro : la photo vient alors de la conversation
+        val photo = if (c.num.isEmpty()) boite.fils.value?.firstOrNull { it.id == fil }?.photo else boite.repertoire.qui(c.num)?.photo
+        return Annonce(fil, if (c.groupe) "$de (${c.nom})" else c.nom, texte, photo, c.groupe, c.app)
+    }
 
     /** Ce message est-il un SMS ou un MMS déjà rangé par Android ? */
     private fun dansAndroid(texte: String, date: Long): Boolean {

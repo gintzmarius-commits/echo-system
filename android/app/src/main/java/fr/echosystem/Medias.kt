@@ -72,9 +72,15 @@ object Medias {
     fun ranger(ctx: Context, note: Long, b: ByteArray) = note(ctx, note).writeBytes(b)
 
     private fun papier(ctx: Context, n: Long) = File(File(ctx.filesDir, "fonds").apply { mkdirs() }, "$n")
-    /** Garde cette photo comme fond d'écran, réduite à la taille d'un écran. Renvoie son identifiant. */
-    fun rangerFond(ctx: Context, b: ByteArray): String = System.currentTimeMillis().let { papier(ctx, it).writeBytes(jpeg(b, ECRAN, 88)); "f$it" }
-    fun oublierFond(ctx: Context, id: String) { papier(ctx, id.drop(1).toLong()).delete() }
+    /** Garde cette photo comme fond d'écran, réduite à la taille d'un écran. Renvoie son identifiant, qui finit par .1 si elle est sombre et .0 sinon. */
+    fun rangerFond(ctx: Context, b: ByteArray): String {
+        val n = System.currentTimeMillis()
+        papier(ctx, n).writeBytes(jpeg(b, ECRAN, 88))
+        val i = decoder(b, 24, true)
+        val p = IntArray(i.width * i.height).also { i.getPixels(it, 0, i.width, 0, 0, i.width, i.height) }
+        return "f$n." + if (p.sumOf { android.graphics.Color.luminance(it).toDouble() } / p.size < .3) 1 else 0
+    }
+    fun oublierFond(ctx: Context, id: String) { papier(ctx, id.drop(1).substringBefore('.').toLong()).delete() }
 
     /** Où lire cette pièce quand on ne veut pas la charger d'un bloc. */
     fun adresse(ctx: Context, id: String): Uri {

@@ -97,7 +97,7 @@ fun Visionneuse(p: Piece, depart: Rect?, outils: Boolean = true, fermer: () -> U
         // pendant la lecture, les boutons se retirent d'eux-mêmes
         LaunchedEffect(boutons, film.joue, film.saut) { if (boutons && film.joue) { delay(3200); boutons = false } }
     }
-    LaunchedEffect(boutons, part) { if (barre.value == 0f && !part) delay(150); barre.animateTo(if (boutons && !part) 1f else 0f, if (part) spring(1f, 900f) else REBOND) }
+    LaunchedEffect(boutons, part) { if (barre.value == 0f && !part) attendre(150); barre.animateTo(if (boutons && !part) 1f else 0f, if (part) spring(1f, 900f) else REBOND) }
     DisposableEffect(Unit) {
         val barres = WindowCompat.getInsetsController(a.window, a.window.decorView)
         val clair = barres.isAppearanceLightStatusBars
