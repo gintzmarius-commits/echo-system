@@ -203,7 +203,7 @@ fun BoxScope.BarreRecherche(d: Decor, q: String, changer: (String) -> Unit, indi
 // ---- La fiche
 
 @Composable
-private fun Carte(contenu: @Composable ColumnScope.() -> Unit) =
+internal fun Carte(contenu: @Composable ColumnScope.() -> Unit) =
     Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp).fillMaxWidth().carte().padding(4.dp), content = contenu)
 
 @Composable
@@ -233,7 +233,7 @@ private fun PhotoEnVol(page: Entree<*>, nom: String, photo: String?, arrivee: ()
         val v = page.place
         val la = arrivee()?.takeIf { it.isAttached }?.let { page.coin?.localBoundingBoxOf(it, false) }
         val de = pile.depart(page)
-        if (v == 0f || la == null || de == null) { alpha = 0f; return@graphicsLayer }
+        if (!page.enVol || v == 0f || la == null || de == null) { alpha = 0f; return@graphicsLayer }
         val z = 1f + (de.width / la.width - 1f) * v
         val s = (abs(page.x.velocity) * .01f).coerceAtMost(.1f)
         transformOrigin = TransformOrigin(.5f, .5f)
@@ -325,7 +325,7 @@ fun PageContact(connu: Long, num: String) {
 // ---- Modifier ou créer
 
 @Composable
-private fun Saisie(icone: ImageVector?, indice: String, valeur: String, options: KeyboardOptions = KeyboardOptions(KeyboardCapitalization.Words), lignes: Int = 1, bout: @Composable () -> Unit = {}, changer: (String) -> Unit) =
+internal fun Saisie(icone: ImageVector?, indice: String, valeur: String, options: KeyboardOptions = KeyboardOptions(KeyboardCapitalization.Words), lignes: Int = 1, bout: @Composable () -> Unit = {}, changer: (String) -> Unit) =
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.padding(start = 16.dp).width(36.dp)) { if (icone != null) Icone(icone, null, couleur = couleurs.doux, taille = 21.dp) }
         Champ(valeur, changer, indice, Modifier.weight(1f).padding(end = 10.dp).padding(vertical = 16.dp), Style.nom, lignes, options)

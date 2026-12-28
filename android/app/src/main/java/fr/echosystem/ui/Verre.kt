@@ -138,15 +138,17 @@ float3 verre(float2 c, float d, float2 n, float petit, float2 p) {
     float face = max(s, 0.0);
     float dos = max(-s, 0.0);
     float lum = 0.0;
+    // Un verre coloré se détache tout seul : son bord n'a qu'une arête, sans rien qui fonce ni qui pâlisse à l'intérieur.
+    float clair = 1.0 - smoothstep(0.1, 0.3, (max(max(teinte.r, teinte.g), teinte.b) - min(min(teinte.r, teinte.g), teinte.b)) * teinte.a);
     if (nuit < 0.5) {
-        float a = (x - 2.6) / 2.4;
-        v = mix(v, float3(0.17, 0.26, 0.38), exp(-a * a) * (0.05 + 0.07 * face + 0.03 * dos));
+        float a = (x - 0.5) / 0.7;
+        v = mix(v, float3(0.17, 0.26, 0.38), exp(-a * a) * 0.09 * clair);
         float b = (x - 5.5) / 4.0;
         float h = (x - 5.0) / 3.5;
-        lum = clamp(1.6 - x, 0.0, 1.0) * (0.55 + 0.45 * max(face, dos * dos)) + exp(-b * b) * dos * sqrt(dos) * 0.35 + exp(-h * h) * face * face * 0.25;
+        lum = clamp(1.6 - x, 0.0, 1.0) * (0.55 + 0.45 * max(face, dos * dos)) * 0.5 + (exp(-b * b) * dos * sqrt(dos) * 0.35 + exp(-h * h) * face * face * 0.25) * clair;
     } else {
         float b = (x - 2.0) / 4.0;
-        lum = clamp(1.3 - x, 0.0, 1.0) * (0.13 + 0.55 * face * sqrt(face) + 0.34 * dos * dos) + exp(-b * b) * (face * face * 0.1 + dos * dos * 0.06);
+        lum = clamp(1.3 - x, 0.0, 1.0) * (0.13 + 0.55 * face * sqrt(face) + 0.34 * dos * dos) + exp(-b * b) * (face * face * 0.1 + dos * dos * 0.06) * clair;
     }
     float2 m = (c - doigt.xy) / (34.0 * dp);
     lum += exp(-dot(m, m)) * doigt.z;
@@ -285,7 +287,7 @@ fun Modifier.verre(
 private fun DrawScope.arete(r: RoundRect, c: Couleurs, force: Float = 1f) {
     drawRect(Brush.verticalGradient(listOf(c.reflet.copy(alpha = c.reflet.alpha * .26f * force), Color.Transparent), 0f, size.height * .6f))
     val l = 1.2.dp.toPx()
-    val milieu = if (c.nuit) c.reflet.copy(alpha = c.reflet.alpha * .12f) else c.ombre.copy(alpha = .1f)
+    val milieu = if (c.nuit) c.reflet.copy(alpha = c.reflet.alpha * .12f) else c.ombre.copy(alpha = .05f)
     val o = r.topLeftCornerRadius.x
     drawRoundRect(
         Brush.linearGradient(listOf(c.reflet, milieu, milieu, c.reflet.copy(alpha = c.reflet.alpha * .7f))),

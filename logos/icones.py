@@ -13,7 +13,8 @@ NOMS = dict(
     AjouterPersonne="user-plus", Partager="share-2", Enregistrer="download", Lieu="map-pin", Gateau="cake", Travail="briefcase", Note="notebook-pen",
     Valider="check", Ordinateur="laptop", QR="qr-code", Cloche="bell", Batterie="battery-charging", Info="info", Permuter="arrow-left-right",
     Copier="copy", Bouclier="shield-check", Messagerie="voicemail", Trombone="paperclip", Telephone="smartphone",
-    Palette="palette", Papier="wallpaper", Muet="volume-x", Texte="file-text", Goutte="droplet", Ailleurs="external-link", Eclair="zap")
+    Palette="palette", Papier="wallpaper", Muet="volume-x", Texte="file-text", Goutte="droplet", Ailleurs="external-link", Eclair="zap",
+    Carte="credit-card", Barres="barcode", Scanner="scan-barcode", SansContact="nfc")
 
 
 def n(x):

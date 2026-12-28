@@ -149,6 +149,22 @@ fun Papier(a: Apparence, depuis: () -> Offset) {
     }
 }
 
+/** Les couleurs sur une ligne. L'anneau glisse de l'une à l'autre. */
+@Composable
+fun ChoixCouleur(actuelle: Int, choisir: (Int) -> Unit) {
+    val c = couleurs
+    val rang = animateFloatAsState(actuelle.toFloat(), REBOND, label = "couleur")
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp).drawBehind {
+            drawCircle(c.texte, 23.dp.toPx(), Offset((24 + 52 * rang.value).dp.toPx(), center.y), style = Stroke(2.4.dp.toPx()))
+        },
+    ) {
+        for (i in TEINTES.indices) Box(Modifier.size(52.dp, 56.dp).touche { choisir(i) }.semantics { contentDescription = "Couleur ${i + 1}"; selected = i == actuelle }, Alignment.CenterStart) {
+            Box(Modifier.padding(start = 6.dp).size(36.dp).gel(if (i == 0) accentDorigine() else TEINTES[i].second, CircleShape))
+        }
+    }
+}
+
 /** Le choix de la couleur et du fond. Tout change derrière à chaque appui, ici et sur le PC. [toucher] : l'endroit d'où le nouveau fond s'étale. */
 @Composable
 fun ChoixAllure(f: Fil, actuelle: Apparence, toucher: (Offset) -> Unit) {
@@ -159,17 +175,7 @@ fun ChoixAllure(f: Fil, actuelle: Apparence, toucher: (Offset) -> Unit) {
     val photo = rememberLauncherForActivityResult(PickVisualMedia()) { u -> if (u != null) portee.launch { runCatching { withContext(Dispatchers.IO) { Medias.octets(a, "$u") } }.onSuccess { habiller(actuelle, it) }.onFailure { a.dire("Cette photo n'est pas lisible.") } } }
 
     Texte("Couleur", Modifier.padding(start = 14.dp, top = 10.dp, bottom = 8.dp), Style.nom, graisse = FontWeight.SemiBold)
-    // L'anneau glisse d'une couleur à l'autre.
-    val rang = animateFloatAsState(actuelle.couleur.toFloat(), REBOND, label = "couleur")
-    Row(
-        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp).drawBehind {
-            drawCircle(c.texte, 23.dp.toPx(), Offset((24 + 52 * rang.value).dp.toPx(), center.y), style = Stroke(2.4.dp.toPx()))
-        },
-    ) {
-        for (i in TEINTES.indices) Box(Modifier.size(52.dp, 56.dp).touche { habiller(actuelle.copy(couleur = i)) }.semantics { contentDescription = "Couleur ${i + 1}"; selected = i == actuelle.couleur }, Alignment.CenterStart) {
-            Box(Modifier.padding(start = 6.dp).size(36.dp).gel(if (i == 0) accentDorigine() else TEINTES[i].second, CircleShape))
-        }
-    }
+    ChoixCouleur(actuelle.couleur) { habiller(actuelle.copy(couleur = it)) }
 
     Texte("Fond", Modifier.padding(start = 14.dp, top = 12.dp, bottom = 10.dp), Style.nom, graisse = FontWeight.SemiBold)
     val ici = if (actuelle.photo != null) FONDS.size else FONDS.indexOfFirst { it.first == actuelle.fond }.coerceAtLeast(0)

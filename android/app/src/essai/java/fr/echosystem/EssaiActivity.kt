@@ -31,6 +31,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
+import com.google.zxing.BarcodeFormat
 import fr.echosystem.ui.Fluidite
 import java.io.ByteArrayOutputStream
 import java.nio.ByteOrder
@@ -47,8 +48,9 @@ class EssaiActivity : Activity() {
         intent.getIntExtra("niveau", -1).let { if (it >= 0) Fluidite.niveau = it }
         intent.getStringExtra("rcs")?.let { rcs(it, intent.getStringExtra("num")!!) }
         // On reste à l'écran pendant le travail : Android gèle les applis passées derrière.
-        if (b == null && intent.hasExtra("semer")) thread { // une seule fois, même si Android recrée la page
-            runCatching { semer(e) }.onSuccess { Log.i("Echo", "semis fini") }.onFailure { Log.e("Echo", "semis raté", it) }
+        val pay = intent.hasExtra("cartes")
+        if (b == null && (pay || intent.hasExtra("semer"))) thread { // une seule fois, même si Android recrée la page
+            runCatching { if (pay) cartes(e) else semer(e) }.onSuccess { Log.i("Echo", if (pay) "cartes rangées" else "semis fini") }.onFailure { Log.e("Echo", "semis raté", it) }
             runOnUiThread(::finish)
         } else if (b == null) finish()
     }
@@ -66,6 +68,31 @@ class EssaiActivity : Activity() {
                 .addMessage(texte, System.currentTimeMillis(), lui))
             .addAction(NotificationCompat.Action.Builder(null, "Répondre", rep).addRemoteInput(RemoteInput.Builder("texte").setLabel("Répondre").build()).build())
             .build())
+    }
+
+    /** Des cartes inventées, dont une lue dans une image et un billet lu dans un PDF, comme le ferait « Choisir une image ou un PDF ». */
+    private fun cartes(e: Echo) {
+        fun dessin(c: Canvas, code: String, f: BarcodeFormat, pas: Float) {
+            val m = Codes.dessiner(code, f)
+            for (y in 0 until m.height) for (x in 0 until m.width) if (m[x, y]) c.drawRect(60 + x * pas, 60 + y * pas, 60 + (x + 1) * pas, 60 + (y + 1) * pas, Paint())
+        }
+        val billet = String(CharArray(150) { (it * 11 % 256).toChar() })
+        val (png, lienPng) = Medias.fichier(this, "capture.png")
+        Bitmap.createBitmap(700, 700, Bitmap.Config.ARGB_8888).also { dessin(Canvas(it), "PISCINE-20418", BarcodeFormat.QR_CODE, 12f) }.compress(Bitmap.CompressFormat.PNG, 100, png.outputStream()) // fond transparent
+        val (pdf, lienPdf) = Medias.fichier(this, "billet.pdf")
+        android.graphics.pdf.PdfDocument().run {
+            repeat(2) { n -> startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, n + 1).create()).also { if (n == 1) dessin(it.canvas, billet, BarcodeFormat.AZTEC, 3f) }.let(::finishPage) }
+            pdf.outputStream().use(::writeTo)
+            close()
+        }
+        val lus = listOf(lienPng, lienPdf).map { Medias.code(this, "$it") ?: error("rien lu dans $it") }
+        check(lus[0].text == "PISCINE-20418" && lus[1].text == billet && lus[1].barcodeFormat == BarcodeFormat.AZTEC) { "mal lu" }
+        fun carte(nom: String, note: String, code: String, f: BarcodeFormat, couleur: Int) = e.portefeuille.enregistrer(Carte(0, nom, note, code, f, couleur))
+        carte("Boulangerie du port", "10e baguette offerte", "3017620422003", BarcodeFormat.EAN_13, 4)
+        carte("Médiathèque", "Jusqu'au 30 juin", "20418000731", BarcodeFormat.CODE_128, 7)
+        carte("Piscine", "8 entrées", lus[0].text, lus[0].barcodeFormat, 8)
+        carte("Train pour Montpellier", "Samedi 14 h 12, voiture 4, place 61", lus[1].text, lus[1].barcodeFormat, 1)
+        check(Portefeuille(this).cartes.value == e.portefeuille.cartes.value) { "mal relues" }
     }
 
     private fun image(l: Int, h: Int, a: Int, b: Int): ByteArray {

@@ -152,12 +152,12 @@ def contacts():
 
 
 def pay():
-    """Une carte. Pour Echo-pay, à venir."""
+    """Une carte : un seul fondu, la bande à peine plus foncée que lui."""
     carte = forme(cadre(512, 512, 640, 444, 104))
-    return poser((fondu(0, 0, 0, N, (0, FONCE), (1, FONCE)), carte),
-                 (fondu(0, 290, 0, 390, (0, LILAS), (1, "#b678ff")), carte * (yy < 390)),
-                 (fondu(0, 464, 0, 734, (0, "#d9a2ff"), (.45, "#985aff"), (1, VIOLET)), carte * (yy > 464)),
-                 (BLANC, forme(cadre(340, 612, 150, 52, 26))))
+    couleur = fondu(0, 290, 0, 734, (0, LILAS), (.45, VIF), (.8, "#7d42fb"), (1, VIOLET))
+    return poser((couleur, carte),
+                 (fondu(192, 0, 832, 0, (0, "#a566ff"), (1, "#7d42fb")), carte * ((yy > 392) & (yy < 466))),
+                 (BLANC, forme(cadre(346, 610, 150, 54, 27))))
 
 
 # ---- La tuile et les exports
@@ -179,12 +179,12 @@ def main():
         s = dessin()
         entier = tuile(s)
         entier.resize((512, 512), Image.LANCZOS).save(ICI / f"{nom}.png")
-        if nom == "pay":
-            continue
         # Android : le symbole tient dans la zone sûre (66 des 108 dp) ; le blanc est à part, dans ic_fond.xml.
         calque = Image.new("RGBA", (432, 432))
         calque.alpha_composite(s.resize((290, 290), Image.LANCZOS), (71, 71))
         calque.save(RACINE / f"android/app/src/main/res/drawable-xxxhdpi/ic_{nom}.webp", quality=95, method=6)
+        if nom == "pay":  # Echo-pay n'existe que sur le téléphone
+            continue
         # Windows montre aussi ces logos en tout petit : le symbole y prend plus de place.
         petit = tuile(s, 1.24)
         tailles = [(petit if t <= 32 else entier).resize((t, t), Image.LANCZOS) for t in (256, 128, 64, 48, 32, 24, 16)]

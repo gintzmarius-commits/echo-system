@@ -207,6 +207,66 @@ def mesurer():
     retour()
 
 
+def pay(d):
+    """Echo-pay : la pile de cartes, un code à montrer, une carte tapée à la main."""
+    c = lambda nom: capture(d, nom)
+    ouvrir("PayActivity")
+    voir("Tes cartes, ici")
+    c("60-pay-vide")
+    ouvrir("EssaiActivity", "--ez", "cartes", "true")
+    attendre("une image et un PDF ont donné leur code", lambda: b"cartes rang" in adb("logcat", "-d", "-s", "Echo:I"))
+    ouvrir("PayActivity")
+    voir("Piscine")
+    c("61-pay")
+    lent = lambda k: adb("shell", "settings", "put", "global", "animator_duration_scale", str(k))
+    lent(6)
+    with Film(d, "h1-carte"):
+        toucher("Piscine")
+        time.sleep(5)
+        retour()
+        time.sleep(5)
+    lent(1)
+    for nom, vue in (("Boulangerie du port", "62-barres"), ("Piscine", "63-qr"), ("Train pour Montpellier", "64-aztec")):
+        toucher(nom)
+        voir("Code de " + nom)
+        c(vue)
+        retour()
+    toucher("Ajouter une carte")
+    voir("Taper le numéro")
+    c("65-ajouter")
+    toucher("Taper le numéro")
+    toucher("Nom")
+    ecrire("Cinema")
+    toucher("Numéro sous le code-barres")
+    ecrire("4111111111111111")
+    toucher("Enregistrer")
+    time.sleep(1)
+    c("66-carte-bancaire-refusee")
+    for _ in range(16):
+        adb("shell", "input", "keyevent", "67")
+    ecrire("CINE-00731")
+    adb("shell", "input", "keyevent", "111")  # ferme le clavier
+    toucher("Couleur 3")
+    c("67-nouvelle")
+    toucher("Enregistrer")
+    voir("Code de Cinema")
+    c("68-enregistree")
+    toucher("Supprimer la carte")
+    toucher("Supprimer")
+    voir("Echo-pay")
+    assert not any(e[0] == "Cinema" for e in elements()), "la carte supprimée est encore là"
+    toucher("Payer")
+    voir("Google Wallet n'est pas installé")
+    c("69-payer")
+    retour()
+    adb("shell", "cmd", "uimode", "night", "yes")
+    time.sleep(1)
+    c("70-nuit-pay")
+    toucher("Médiathèque")
+    c("71-nuit-code")
+    adb("shell", "cmd", "uimode", "night", "no")
+
+
 def appels(d):
     """L'émulateur sait se faire appeler. Téléphone devient l'appli d'appel."""
     adb("shell", "cmd", "role", "add-role-holder", "android.app.role.DIALER", "fr.echosystem")
@@ -299,9 +359,10 @@ if __name__ == "__main__":
     d.mkdir(exist_ok=True)
     try:
         preparer(sys.argv[1])
-        quoi = sys.argv[2:] or ["parcourir", "nouveautes", "appels", "films", "mesurer"]
+        quoi = sys.argv[2:] or ["parcourir", "nouveautes", "pay", "appels", "films", "mesurer"]
         if "parcourir" in quoi: parcourir(d)
         if "nouveautes" in quoi: nouveautes(d)
+        if "pay" in quoi: pay(d)
         if "appels" in quoi: appels(d)
         if "films" in quoi: films(d)
         if "mesurer" in quoi: mesurer()

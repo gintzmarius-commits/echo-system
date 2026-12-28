@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 from android import adb, capture, ecrire, ouvrir, toucher, voir
 from operateur import PORT, ouvrir_operateur, recus
 from pc import URL, api, attendre, jeton
-from vues_android import appels, mesurer, parcourir, preparer
+from vues_android import appels, mesurer, parcourir, pay, preparer
 
 SORTIE = pathlib.Path("captures")
 SORTIE.mkdir(exist_ok=True)
@@ -110,6 +110,7 @@ try:
     attendre("la liaison revient toute seule", lambda: api("etat")["connecte"], 90)
 
     parcourir(SORTIE)
+    pay(SORTIE)
     appels(SORTIE)
     mesurer()
 

@@ -44,6 +44,7 @@ import fr.echosystem.BuildConfig
 import fr.echosystem.ContactsActivity
 import fr.echosystem.EchoActivity
 import fr.echosystem.MessagesActivity
+import fr.echosystem.PayActivity
 import fr.echosystem.TelephoneActivity
 import fr.echosystem.permis
 import kotlin.math.roundToInt
@@ -89,6 +90,7 @@ fun AccueilEcho(pc: String?, connecte: Boolean) {
                 Raccourci(MessagesActivity::class.java, "Messages")
                 Raccourci(TelephoneActivity::class.java, "Téléphone")
                 Raccourci(ContactsActivity::class.java, "Contacts")
+                Raccourci(PayActivity::class.java, "Echo-pay")
             }
             if (etapes.isNotEmpty()) {
                 Texte("À activer", Modifier.padding(start = 28.dp, top = 8.dp, bottom = 8.dp).fillMaxWidth(), Style.petit, couleurs.doux, graisse = FontWeight.SemiBold)
@@ -142,10 +144,10 @@ private fun etapes(a: EchoActivity, bride: Boolean): List<Etape> = buildList {
 @Composable
 private fun Raccourci(c: Class<*>, nom: String) {
     val a = LocalActivite.current
-    val cote = with(LocalDensity.current) { 68.dp.roundToPx() }
+    val cote = with(LocalDensity.current) { 64.dp.roundToPx() }
     val i = remember { a.packageManager.getActivityIcon(android.content.ComponentName(a, c)).toBitmap(cote, cote).asImageBitmap() }
-    Column(Modifier.touche { a.startActivity(Intent(a, c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Image(i, null, Modifier.size(68.dp))
-        Texte(nom, Modifier.padding(top = 8.dp), Style.petit)
+    Column(Modifier.touche { a.startActivity(Intent(a, c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.padding(horizontal = 4.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Image(i, null, Modifier.size(64.dp))
+        Texte(nom, Modifier.padding(top = 8.dp), Style.petit, lignes = 1)
     }
 }

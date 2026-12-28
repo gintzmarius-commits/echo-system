@@ -45,6 +45,7 @@ class Echo : Application() {
     val repertoire by lazy { Repertoire(this) }
     val boite by lazy { Boite(this, repertoire) }
     val journal by lazy { Journal(this) }
+    val portefeuille by lazy { Portefeuille(this) }
     /** Celle de nos pages que l'utilisateur regarde. */
     var devant: Activite? = null
 
