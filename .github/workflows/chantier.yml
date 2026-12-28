@@ -28,10 +28,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 33, vers: vues, faire: "parcourir films" }
-          - { api: 34, vers: vues-34, faire: "nouveautes" }
           - { api: 36, vers: vues-36, faire: "nouveautes appels" }
-          - { api: 29, vers: vues-29, faire: "nouveautes" }
+          - { api: 36, vers: vues, faire: "appels" }
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -48,7 +46,7 @@ jobs:
           profile: pixel_7
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
-          script: mkdir -p vues; python3 -u scripts/vues_android.py app-essai.apk ${{ matrix.faire }} 2>&1 | tee vues/vues.txt
+          script: mkdir -p vues; python3 -u scripts/vues_android.py app-essai.apk ${{ matrix.faire }} 2>&1 | tee vues/vues.txt; adb logcat -d | grep -iE "headsup|heads|Interruption|Avalanche|cooldown|fr.echosystem" | tail -500 > vues/systeme.txt; adb shell dumpsys activity service com.android.systemui/.SystemUIService | grep -iE "heads|HUN|suppress|Interrupt|echosystem" | tail -600 > vues/sysui.txt
       - if: always()
         run: |
           cd vues && git init -q -b ${{ matrix.vers }} && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}"
