@@ -1,0 +1,14 @@
+--------- beginning of main
+12-28 02:14:49.401   490  1089 E ActivityManager: Sending non-protected broadcast com.android.systemui.STARTED from system 763:com.android.systemui/u0a157 pkg com.android.systemui
+12-28 02:14:49.401   490  1089 E ActivityManager: java.lang.Throwable
+12-28 02:14:49.401   490  1089 E ActivityManager: 	at com.android.server.am.ActivityManagerService.checkBroadcastFromSystem(ActivityManagerService.java:13644)
+12-28 02:14:49.401   490  1089 E ActivityManager: 	at com.android.server.am.ActivityManagerService.broadcastIntentLocked(ActivityManagerService.java:14366)
+12-28 02:14:49.401   490  1089 E ActivityManager: 	at com.android.server.am.ActivityManagerService.broadcastIntentLocked(ActivityManagerService.java:13662)
+12-28 02:14:49.401   490  1089 E ActivityManager: 	at com.android.server.am.ActivityManagerService.broadcastIntentWithFeature(ActivityManagerService.java:14540)
+12-28 02:14:49.401   490  1089 E ActivityManager: 	at android.app.IActivityManager$Stub.onTransact(IActivityManager.java:2296)
+12-28 02:14:49.401   490  1089 E ActivityManager: 	at com.android.server.am.ActivityManagerService.onTransact(ActivityManagerService.java:2628)
+12-28 02:14:49.401   490  1089 E ActivityManager: 	at android.os.Binder.execTransactInternal(Binder.java:1285)
+12-28 02:14:49.401   490  1089 E ActivityManager: 	at android.os.Binder.execTransact(Binder.java:1244)
+12-28 02:15:18.653  3479  3535 I Echo    : photo : c2.221 puis c2.222
+12-28 02:15:23.397   490  2344 E ActivityManager: Cannot find package for uid: 1013
+12-28 02:15:27.799  3479  3535 I Echo    : semis fini
