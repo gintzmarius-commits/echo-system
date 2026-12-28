@@ -16,8 +16,9 @@ function Essayer($nom, $faire) {
 Essayer 'ancien paquet' { Get-AppxPackage EchoSystem.MainsLibres -AllUsers | Remove-AppxPackage -AllUsers }
 Essayer 'certificat' { $script:certificat = Import-Certificate -FilePath (Join-Path $PSScriptRoot 'mains-libres.cer') -CertStoreLocation Cert:\LocalMachine\TrustedPeople }
 Essayer 'compte' {
-  $bureau = Get-CimInstance Win32_Process -Filter "Name='explorer.exe' AND SessionId=$((Get-Process -Id $PID).SessionId)" | Select-Object -First 1
-  $script:sid = (Invoke-CimMethod $bureau GetOwnerSid).Sid
+  $session = (Get-Process -Id $PID).SessionId
+  $bureau = Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" | Sort-Object { $_.SessionId -ne $session } | Select-Object -First 1
+  $script:sid = (Invoke-CimMethod -InputObject $bureau -MethodName GetOwnerSid).Sid
 }
 if (-not $sid) { $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value }
 if ($sid -ne [Security.Principal.WindowsIdentity]::GetCurrent().User.Value) { $notes += 'installé avec un autre compte que celui du bureau' }

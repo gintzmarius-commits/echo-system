@@ -38,7 +38,10 @@ jobs:
           mkdir C:\essai, captures | Out-Null; Copy-Item Echo-system-Installation.exe C:\essai
           $m = ConvertTo-SecureString 'Essai-2026-xyz!' -AsPlainText -Force
           New-LocalUser autre -Password $m | Out-Null; Add-LocalGroupMember -SID S-1-5-32-544 -Member autre
-          Start-Process C:\essai\Echo-system-Installation.exe /S -Credential (New-Object PSCredential autre, $m) -WorkingDirectory C:\essai -Wait
+          Register-ScheduledTask essai -User autre -Password 'Essai-2026-xyz!' -RunLevel Highest -Action (New-ScheduledTaskAction -Execute C:\essai\Echo-system-Installation.exe -Argument /S) | Out-Null
+          Start-ScheduledTask essai; Start-Sleep 3
+          for ($i = 0; $i -lt 80 -and (Get-ScheduledTask essai).State -eq 'Running'; $i++) { Start-Sleep 2 }
+          (Get-ScheduledTaskInfo essai).LastTaskResult
           & { Get-Content 'C:\Program Files\Echo-system\pose.txt' -Encoding UTF8; whoami; Get-AppxPackage EchoSystem.MainsLibres | Format-List Name, Status; Test-Path $env:LOCALAPPDATA\Microsoft\WindowsApps\echo-mains-libres.exe } *>&1 | Out-String -Width 300 | Tee-Object captures\autre.txt
       - if: always()
         shell: bash
