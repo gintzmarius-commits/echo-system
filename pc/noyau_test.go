@@ -86,7 +86,7 @@ func preparer(t *testing.T) (*noyau, *httptest.Server) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(http.HandlerFunc(n.lien))
+	srv := httptest.NewServer(n.lien(wifi))
 	t.Cleanup(srv.Close)
 	return n, srv
 }

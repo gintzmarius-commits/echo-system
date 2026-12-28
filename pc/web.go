@@ -18,6 +18,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -157,7 +158,7 @@ func (n *noyau) web() http.Handler {
 	})
 
 	piece := func(w http.ResponseWriter, r *http.Request) (typ string, b []byte, ok bool) {
-		p, _ := json.Marshal(map[string]string{"id": r.PathValue("id")})
+		p, _ := json.Marshal(map[string]any{"id": r.PathValue("id"), "entier": strings.HasPrefix(r.URL.Path, "/api/piece/")})
 		res, err := n.appeler(r.Context(), "image", p)
 		var x struct {
 			Type string `json:"type"`
@@ -231,7 +232,7 @@ func (n *noyau) web() http.Handler {
 
 func (n *noyau) appeler(ctx context.Context, m string, p json.RawMessage) (json.RawMessage, error) {
 	n.mu.Lock()
-	s := n.ses
+	s := n.session(m == "image" || len(p) > 20_000)
 	n.mu.Unlock()
 	if s == nil {
 		return nil, errHorsLigne
