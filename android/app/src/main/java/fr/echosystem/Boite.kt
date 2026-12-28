@@ -529,6 +529,7 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
             "repondre" -> { Appels.repondre(ctx, pc = true); true }
             "raccrocher" -> { Appels.raccrocher(ctx); true }
             "reprendre" -> { Appels.reprendre(); true }
+            "pc" -> { Reglages.bt(ctx, p.getString("bt")); annoncer("telephone"); true }
             "micro" -> { Appels.micro(p.getBoolean("coupe")); true }
             "hautparleur" -> { Appels.hautParleur(p.getBoolean("oui")); true }
             "touche" -> { Appels.touche(p.getString("t").single { it in "0123456789*#" }); true }

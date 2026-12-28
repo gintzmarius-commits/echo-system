@@ -471,6 +471,10 @@ func (n *noyau) demarrer() bool {
 		n.radio = a
 		n.mu.Unlock()
 		n.diffuser("etat", n.etat())
+		if a != "" { // un téléphone déjà relié par le Wi-Fi apprend où nous trouver
+			q, _ := json.Marshal(map[string]string{"bt": a})
+			go n.appeler(context.Background(), "pc", q)
+		}
 	})
 	go n.conduireMainsLibres(cheminMainsLibres())
 	return true

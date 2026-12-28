@@ -93,7 +93,7 @@ jobs:
         env: { PYTHONUTF8: 1 }
         run: |
           mkdir -p captures
-          (cd pc && ECHO_IMAGES=../captures go test -run TestGoutte .)
+          (cd pc && ECHO_IMAGES=../captures go test -v -run 'TestGoutte|TestBluetooth' . | tee ../captures/windows-go.txt)
           ./Echo-system-Installation.exe //S
           python -u scripts/essai_windows.py > captures/windows-essai.txt 2>&1 || true # pas de « tee » : après un échec, il attendrait l'appli restée ouverte
           cat captures/windows-essai.txt

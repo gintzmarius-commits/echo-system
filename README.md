@@ -5,13 +5,13 @@ Une suite pour relier ses appareils, quelle que soit leur marque.
 | Dossier | Contenu |
 |---|---|
 | `android/` | Echo-system, Messages, Téléphone, Contacts et Echo-pay pour Android (Kotlin, Jetpack Compose), dans un seul APK |
-| `pc/` | Echo-system, Messages, Téléphone et Contacts for Windows (Go, WebView2) ; l'interface est dans `pc/ui/` |
+| `pc/` | Echo-system, Messages, Téléphone et Contacts for Windows (Go, WebView2) ; l'interface est dans `pc/ui/`. `pc/mainslibres/` (Rust) fait du PC le kit mains libres du téléphone |
 | `logos/` | Les logos et les icônes, avec les programmes qui les produisent |
 | `scripts/` | Essais automatiques sur un vrai Windows et un Android émulé |
 
 Chaque envoi sur `main` lance les essais. La version est ensuite signée hors de GitHub, puis publiée depuis la branche `publication`, si elle s'installe bien par-dessus la précédente.
 
-La liaison est chiffrée de bout en bout (AES-256-GCM) avec une clé qui ne circule que dans le QR code. Le PC ne garde aucun message sur son disque.
+Les appareils se relient en Bluetooth ; le Wi-Fi prend le relais ou accélère les photos. La liaison est chiffrée de bout en bout (AES-256-GCM) avec une clé qui ne circule que dans le QR code. Le PC ne garde aucun message sur son disque.
 
 Echo-pay range des codes de fidélité et de billets, dans le téléphone seulement. Il refuse les numéros de carte bancaire : son écran « Payer » est une façade, et c'est l'appli de paiement par défaut du téléphone (Google Wallet…) qui répond au terminal.
 
