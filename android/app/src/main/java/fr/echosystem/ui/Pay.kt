@@ -90,7 +90,7 @@ fun AccueilPay() {
         if (u != null) portee.launch {
             cherche = true
             runCatching { withContext(Dispatchers.IO) { Medias.code(a, "$u") } }
-                .onSuccess { if (it == null) a.dire("Aucun code trouvé. Recadre l'image autour du code, ou tape son numéro.") else nouvelle(it.text, it.barcodeFormat) }
+                .onSuccess { if (it == null) a.dire("Aucun code trouvé. Recadre l'image, ou tape son numéro.") else nouvelle(it.text, it.barcodeFormat) }
                 .onFailure { a.dire("Ce fichier n'est pas lisible.") }
             cherche = false
         }
@@ -254,7 +254,7 @@ fun PageEditionCarte(id: Long, code: String, forme: BarcodeFormat) {
         when {
             finie.nom.isBlank() -> return a.dire("Donne un nom à cette carte.")
             finie.code.isEmpty() -> return a.dire("Tape le numéro écrit sous le code-barres.")
-            main && Codes.bancaire(finie.code) -> return a.dire("On dirait une carte bancaire : Echo-pay n'en garde jamais. Ajoute-la dans Google Wallet, avec le bouton « Payer ».")
+            main && Codes.bancaire(finie.code) -> return a.dire("Une carte bancaire ? Ajoute-la plutôt dans Google Wallet.")
             runCatching { Codes.dessiner(finie.code, finie.forme) }.isFailure -> return a.dire("Ce numéro est trop long pour un code.")
         }
         enCours = true
