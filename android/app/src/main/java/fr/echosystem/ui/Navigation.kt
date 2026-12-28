@@ -14,6 +14,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -21,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalDensity
 import androidx.core.view.WindowCompat
 import fr.echosystem.Echo
 import fr.echosystem.Fil
@@ -67,10 +70,12 @@ abstract class Activite : ComponentActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         enableEdgeToEdge()
-        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         fluide()
         setContent {
             val nuit = isSystemInDarkTheme()
+            // Les trois boutons d'Android veulent un fond, la barre des gestes non.
+            val boutons = WindowInsets.tappableElement.getBottom(LocalDensity.current) > 0
+            if (Build.VERSION.SDK_INT >= 29) LaunchedEffect(boutons) { window.isNavigationBarContrastEnforced = boutons }
             LaunchedEffect(nuit) { WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = !nuit; isAppearanceLightNavigationBars = !nuit } }
             Theme(nuit) {
                 CompositionLocalProvider(LocalActivite provides this) {

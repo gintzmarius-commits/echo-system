@@ -9,7 +9,7 @@ Une suite pour relier ses appareils, quelle que soit leur marque.
 | `logos/` | Les logos et les icônes, avec les programmes qui les produisent |
 | `scripts/` | Essais automatiques sur un vrai Windows et un Android émulé |
 
-Chaque envoi sur `main` lance les essais. La version est ensuite signée hors de GitHub, puis publiée depuis la branche `publication`.
+Chaque envoi sur `main` lance les essais. La version est ensuite signée hors de GitHub, puis publiée depuis la branche `publication`, si elle s'installe bien par-dessus la précédente.
 
 La liaison est chiffrée de bout en bout (AES-256-GCM) avec une clé qui ne circule que dans le QR code. Le PC ne garde aucun message sur son disque.
 

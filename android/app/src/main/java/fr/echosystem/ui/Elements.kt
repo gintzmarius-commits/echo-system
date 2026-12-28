@@ -176,13 +176,13 @@ fun Interrupteur(oui: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** Rend le haut de l'écran lisible quand la liste passe sous l'heure et la batterie. */
+/** Rend le haut de l'écran lisible quand la liste passe sous l'heure, la batterie et les boutons. */
 @Composable
 fun BoxScope.Voile(hauteur: Dp = 18.dp) {
     val f = couleurs.fond
     Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(f.copy(alpha = .92f)))
-        Box(Modifier.fillMaxWidth().height(hauteur).background(Brush.verticalGradient(listOf(f.copy(alpha = .92f), f.copy(alpha = 0f)))))
+        Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(f.copy(alpha = .94f)))
+        Box(Modifier.fillMaxWidth().height(hauteur).background(Brush.verticalGradient(0f to f.copy(alpha = .94f), .4f to f.copy(alpha = .8f), .72f to f.copy(alpha = .42f), 1f to f.copy(alpha = 0f))))
     }
 }
 

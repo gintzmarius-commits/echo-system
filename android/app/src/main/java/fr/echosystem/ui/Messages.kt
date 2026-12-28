@@ -207,7 +207,7 @@ fun PageNouveau(texte: String, ids: List<String>) {
     LaunchedEffect(q) { etat.scrollToItem(0) }
     fun ecrire(num: String) { a.avec(*Activite.SMS) { a.pile.remplacer(Route.Conversation(a.app.boite.filPour(listOf(num)), texte, ids)) } }
     Ecran({ d ->
-        Voile(70.dp)
+        Voile(88.dp)
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), Arrangement.spacedBy(10.dp)) {
             BoutonVerre(d, Icones.Retour, "Retour") { a.pile.fermer() }
             Row(Modifier.weight(1f).height(50.dp).verre(d).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -341,7 +341,7 @@ fun PageConversation(depart: Fil, texte: String = "", ids: List<String> = emptyL
     val monte = Modifier.offset { IntOffset(0, -maxOf(0, clavier.getBottom(this) - navigation.getBottom(this))) }
 
     Ecran({ d ->
-        Voile(64.dp)
+        Voile(88.dp)
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             BoutonVerre(d, Icones.Retour, "Retour", Modifier.arrivee(x = 40.dp)) { a.pile.fermer() }
             Box(Modifier.weight(1f), Alignment.Center) {
@@ -540,7 +540,7 @@ private fun Redaction(d: Decor, f: Fil, indice: String, pieces: Boolean, depart:
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 if (pieces) BoutonVerre(d, Icones.Plus, "Ajouter une pièce jointe", Modifier.arrivee(y = 70.dp), 52.dp, dessin = Modifier.graphicsLayer { rotationZ = tourne.value * 45f }) { menu = !menu }
                 Row(Modifier.arrivee(y = 90.dp).weight(1f).heightIn(min = 52.dp).verre(d, RoundedCornerShape(26.dp)).padding(start = 19.dp, end = 6.dp), verticalAlignment = Alignment.Bottom) {
-                    Champ(t, { t = it }, indice, Modifier.weight(1f).padding(vertical = 14.5.dp), lignes = 6, options = KeyboardOptions(KeyboardCapitalization.Sentences))
+                    Champ(t, { t = it }, if (joints.isEmpty()) indice else "MMS", Modifier.weight(1f).padding(vertical = 14.5.dp), lignes = 6, options = KeyboardOptions(KeyboardCapitalization.Sentences))
                     Box(
                         Modifier.padding(bottom = 6.dp).graphicsLayer { scaleX = envoi.value; scaleY = envoi.value }
                             .touche(plein) { envoyer(t.trim(), joints.toList()); t = ""; joints.clear(); menu = false }.size(40.dp).background(couleurs.accent, CircleShape),
