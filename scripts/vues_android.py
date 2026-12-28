@@ -1,5 +1,5 @@
 """Parcourt les applis Android sur un émulateur rempli, comme le ferait un doigt, et photographie chaque page."""
-import pathlib, sys, time
+import pathlib, subprocess, sys, time
 
 from android import Film, adb, capture, ecrire, elements, fluidite, ouvrir, retour, toucher, voir
 from pc import attendre
@@ -320,9 +320,9 @@ def appels(d):
     for t in "0639981205":
         toucher(t)
     toucher("Appeler")
-    voir("Appel…")
+    voir("Raccrocher")
     capture(d, "35-appel-sortant")
-    adb("emu", "gsm", "accept", "0639981205")
+    subprocess.run(["adb", "emu", "gsm", "accept", "0639981205"], capture_output=True, timeout=30)  # le faux réseau a parfois déjà décroché
     voir("0:0*")
     adb("emu", "gsm", "call", "0639981203")
     voir("Répondre")
