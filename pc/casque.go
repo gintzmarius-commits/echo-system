@@ -170,7 +170,7 @@ func (n *noyau) ordreCasque(qui int, faire, adresse string) (bool, error) {
 	select {
 	case fait := <-n.casqueFait:
 		return fait, nil
-	case <-time.After(20 * time.Second):
+	case <-time.After(30 * time.Second):
 		return false, nil
 	}
 }
@@ -195,8 +195,8 @@ func (n *noyau) lireCasque(l string) {
 			}
 		}
 		n.suivreCasque(surPC, c)
-	default:
-		log.Print(l)
+	default: // casque-note, casque-erreur
+		log.Print("écouteurs, PC : ", l)
 	}
 }
 

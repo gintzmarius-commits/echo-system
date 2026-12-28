@@ -20,8 +20,10 @@ import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.ParcelUuid
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
+import kotlin.concurrent.thread
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONObject
 
@@ -41,6 +43,7 @@ class Casque(private val ctx: Context, private val dire: (String, Any) -> Unit) 
     private var joue = false
     private var dit = ""
     private var enPause = emptyList<MediaController>()
+    @Volatile private var cede: BluetoothDevice? = null // le PC est en train de les prendre
 
     private val lectures = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(l: MutableList<AudioPlaybackConfiguration>) {
@@ -113,26 +116,53 @@ class Casque(private val ctx: Context, private val dire: (String, Any) -> Unit) 
                 pause()
                 appels?.let { basculer(it, "disconnect", d) } // d'abord les appels : le dernier profil qui part emporte la liaison
                 musique?.let { basculer(it, "disconnect", d) }
-                return attendre(5000) { d !in connectes() }
+                return attendre(5000) { d !in connectes() }.also { ceder(d) }
             }
             "prendre" -> {
                 val d = appareil(adresse)
                 val m = musique ?: return false
+                cede = null
+                val debut = SystemClock.elapsedRealtime()
                 // Android relie de lui-même la partie appels quelques secondes après la musique.
                 repeat(3) {
                     if (d !in connectes()) basculer(m, "connect", d)
                     if (attendre(5000) { d in connectes() }) {
                         Thread.sleep(300) // le temps qu'Android y envoie le son
                         reprendre()
+                        noter("connectés", debut)
                         return true
                     }
                 }
+                noter("pas venus", debut)
                 return false
             }
             else -> error("Mets à jour Echo-system sur le téléphone.")
         }
         return true
     }
+
+    /**
+     * Le temps que le PC les prenne, ils ne doivent pas revenir ici d'eux-mêmes. Le PC ne peut les joindre qu'une fois la liaison radio coupée :
+     * Android la garde quelques secondes, ou plus si une autre appli s'en sert.
+     */
+    private fun ceder(d: BluetoothDevice) {
+        cede = d
+        val debut = SystemClock.elapsedRealtime()
+        thread {
+            var ouverte = true
+            while (cede == d && SystemClock.elapsedRealtime() - debut < 25_000) {
+                if (d in connectes()) { noter("revenus ici d'eux-mêmes", debut); musique?.let { basculer(it, "disconnect", d) }; Thread.sleep(1000) }
+                val o = relie(d)
+                if (o != ouverte) { ouverte = o; noter(if (o) "liaison rouverte" else "liaison coupée", debut) }
+                Thread.sleep(200)
+            }
+            if (ouverte) noter("liaison toujours ouverte, appels ${appels?.getConnectionState(d)}", debut)
+        }
+    }
+
+    private fun relie(d: BluetoothDevice) = runCatching { BluetoothDevice::class.java.getMethod("isConnected").invoke(d) as Boolean }.onFailure { Log.w("Echo", "casque : liaison", it) }.getOrDefault(false)
+
+    private fun noter(quoi: String, debut: Long) = "écouteurs, %.1f s : %s".format((SystemClock.elapsedRealtime() - debut) / 1000f, quoi).let { Log.i("Echo", it); dire("journal", it) }
 
     private fun appareil(adresse: String): BluetoothDevice =
         Bluetooth.radio(ctx)?.bondedDevices.orEmpty().firstOrNull { it.cle == adresse } ?: error("Ces écouteurs ne sont pas appairés avec le téléphone.")

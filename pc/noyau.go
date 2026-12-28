@@ -405,6 +405,10 @@ func (n *noyau) accueillir(voie int, w http.ResponseWriter, r *http.Request) {
 			if json.Unmarshal(p.P, &c) == nil {
 				n.suivreCasque(surTel, c)
 			}
+		case p.Ev == "journal":
+			var t string
+			json.Unmarshal(p.P, &t)
+			log.Printf("téléphone : %.200q", t)
 		case p.Ev == "casque-ici": // l'utilisateur les demande, depuis le téléphone
 			var ou string
 			json.Unmarshal(p.P, &ou)
