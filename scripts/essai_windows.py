@@ -37,14 +37,6 @@ def touches(*codes):
     time.sleep(2)
 
 
-def etat():  # provisoire
-    e = ctypes.c_uint(); ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(e))
-    n = (ctypes.c_uint * 2)(0xa3bf1c75, 0x0d83063e); v, p, l = ctypes.c_uint(), ctypes.c_uint(), ctypes.c_uint(4)
-    r = ctypes.windll.ntdll.NtQueryWnfStateData(n, None, None, ctypes.byref(v), ctypes.byref(p), ctypes.byref(l))
-    return "etat", e.value, "wnf", r, "profil", p.value, "version", v.value
-
-
-print(etat())
 goutte = lambda: ctypes.windll.user32.FindWindowW("EchoGoutte", None)
 
 # Le Windows d'essai démarre en « Ne pas déranger » : pas de goutte, la notification va dans le centre de Windows.
@@ -55,9 +47,7 @@ print("en « Ne pas déranger » :", "une goutte" if goutte() else "pas de goutt
 touches(0x5B, 0x4E)
 capture("win-3-centre")
 touches(0x20)
-capture("win-3b"); print(etat())
 touches(0x1B)
-capture("win-3c"); print(etat())
 pousse.write_text("")
 attendre("la goutte de verre arrive", goutte)  # les captures d'écran ne la voient pas : goutte_windows_test.go la photographie
 attendre("elle repart d'elle-même", lambda: not goutte())

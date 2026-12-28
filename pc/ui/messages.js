@@ -480,7 +480,7 @@ function choisir(c) {
   const f = fils.find((f) => f.nums.length === 1 && !f.app && memeNumero(f.nums[0], c.num));
   if (deja) { $("#texte").value = ""; joints = []; }
   if (f) ouvrir(f);
-  else changer({ id: null, nums: [c.num], nom: c.nom, photo: c.photo });
+  else { changer({ id: null, nums: [c.num], nom: c.nom, photo: c.photo }); dessinerFils(); }
   if (deja && (texte || pieces.length)) { $("#texte").value = texte; joints = pieces; dessinerJoints(); }
   $("#texte").focus(SUR_PLACE);
 }
