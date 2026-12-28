@@ -202,6 +202,9 @@ def mesurer():
     glisser = lambda: [adb("shell", "input", "swipe", "540", "1700", "540", "700", "250") or time.sleep(.3) or adb("shell", "input", "swipe", "540", "700", "540", "1700", "250") for _ in range(4)]
     glisser()  # une fois à vide : Android compile ce qu'il découvre
     print("défilement de la liste :", fluidite(glisser))
+    for _ in range(4):  # un geste raté laisse la liste plus bas
+        adb("shell", "input", "swipe", "540", "700", "540", "1700", "250")
+    time.sleep(1)
     print("ouvrir une conversation :", fluidite(lambda: toucher("Inès Martin") or time.sleep(1)))
     print("défilement de la conversation :", fluidite(glisser))
     retour()
