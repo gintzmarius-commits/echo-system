@@ -498,7 +498,7 @@ func (n *noyau) demarrer() bool {
 			go n.appeler(context.Background(), "pc", q)
 		}
 	})
-	go n.conduireMainsLibres(cheminMainsLibres())
+	go n.conduireMainsLibres(cheminMainsLibres)
 	return true
 }
 

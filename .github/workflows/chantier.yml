@@ -11,44 +11,59 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pwsh -NoProfile -File pc/mainslibres/fabriquer.ps1
-      - shell: pwsh
-        run: |
-          $d = Get-ChildItem 'C:\Program Files*\Microsoft Visual Studio\*\*\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe' | Select -First 1
-          & $d.FullName /dependents pc\mainslibres\target\release\echo-mains-libres.exe | Tee-Object out\mains-libres.dll.txt
       - uses: actions/upload-artifact@v4
         with: { name: mains-libres, path: out/mains-libres.* }
-  pose:
+  pc:
     needs: ml
-    strategy:
-      fail-fast: false
-      matrix: { os: [windows-2025, windows-11-arm] }
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: mains-libres, path: pose }
+        with: { name: mains-libres, path: out }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: pc/go.mod, cache-dependency-path: pc/go.sum }
+      - run: sudo apt-get update -q && sudo apt-get install -yq nsis && pc/fabriquer.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: pc, path: out/*.exe }
+  autre-compte: # installé par un autre administrateur que celui dont le bureau est ouvert
+    needs: pc
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: pc }
       - shell: powershell
         run: |
-          $ErrorActionPreference = 'Continue'
-          Copy-Item pc\mainslibres\poser.ps1 pose
-          mkdir captures | Out-Null
-          & {
-            [Environment]::OSVersion.VersionString
-            Get-Content pose\mains-libres.dll.txt
-            $k = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
-            'avant :'; Get-ItemProperty $k -ErrorAction SilentlyContinue | Format-List Allow*
-            Get-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Windows\Appx -ErrorAction SilentlyContinue | Format-List Allow*
-            reg delete 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' /f
-            'mode développeur coupé :'
-            powershell -NoProfile -ExecutionPolicy Bypass -File pose\poser.ps1
-            Get-AppxPackage EchoSystem.MainsLibres | Format-List Name, Status, PackageFullName
-            Test-Path $env:LOCALAPPDATA\Microsoft\WindowsApps\echo-mains-libres.exe
-            '' | & $env:LOCALAPPDATA\Microsoft\WindowsApps\echo-mains-libres.exe | Select -First 3
-            "sortie $LASTEXITCODE"
-            Get-WinEvent -LogName Microsoft-Windows-AppXDeploymentServer/Operational -MaxEvents 60 | Where LevelDisplayName -ne 'Information' | Select -First 12 | Format-List Id, Message
-          } *>&1 | Out-String -Width 300 | Tee-Object captures\pose.txt
+          mkdir C:\essai, captures | Out-Null; Copy-Item Echo-system-Installation.exe C:\essai
+          $m = ConvertTo-SecureString 'Essai-2026-xyz!' -AsPlainText -Force
+          New-LocalUser autre -Password $m | Out-Null; Add-LocalGroupMember -SID S-1-5-32-544 -Member autre
+          Start-Process C:\essai\Echo-system-Installation.exe /S -Credential (New-Object PSCredential autre, $m) -WorkingDirectory C:\essai -Wait
+          & { Get-Content 'C:\Program Files\Echo-system\pose.txt' -Encoding UTF8; whoami; Get-AppxPackage EchoSystem.MainsLibres | Format-List Name, Status; Test-Path $env:LOCALAPPDATA\Microsoft\WindowsApps\echo-mains-libres.exe } *>&1 | Out-String -Width 300 | Tee-Object captures\autre.txt
       - if: always()
         shell: bash
         run: |
-          cd captures && git init -q -b vues-${{ matrix.os }} && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vues-${{ matrix.os }}
+          cd captures && git init -q -b vues-win11 && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vues-win11
+  essai:
+    needs: pc
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: pc }
+      - run: pip install -q websockets cryptography pillow
+      - shell: bash
+        env: { PYTHONUTF8: 1 }
+        run: |
+          mkdir -p captures
+          ./Echo-system-Installation.exe //S
+          python -u scripts/essai_windows.py > captures/essai.txt 2>&1 || true
+          cat captures/essai.txt
+          cp "$LOCALAPPDATA/Echo-system/journal.txt" captures/journal.txt || true
+      - if: always()
+        shell: bash
+        run: |
+          cd captures && git init -q -b vues-win && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vues-win

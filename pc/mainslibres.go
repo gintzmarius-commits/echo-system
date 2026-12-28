@@ -19,20 +19,22 @@ type mains struct {
 }
 
 // conduireMainsLibres lance le programme et le relance s'il s'arrête.
-func (n *noyau) conduireMainsLibres(chemin string) {
+func (n *noyau) conduireMainsLibres(ou func() (chemin, manque string)) {
 	for {
+		chemin, manque := ou()
+		n.dire(mains{Etat: manque})
 		if _, err := os.Lstat(chemin); err == nil {
-			if err := n.mainsLibresUneFois(chemin); err != nil {
+			if err := n.mainsLibresUneFois(chemin, manque); err != nil {
 				log.Print("mains libres : ", err)
 			}
-			n.dire(mains{})
+			n.dire(mains{Etat: manque})
 			n.suivreCasque(surPC, casque{})
 		}
 		time.Sleep(30 * time.Second)
 	}
 }
 
-func (n *noyau) mainsLibresUneFois(chemin string) error {
+func (n *noyau) mainsLibresUneFois(chemin, manque string) error {
 	c := exec.Command(chemin)
 	entree, err := c.StdinPipe()
 	if err != nil {
@@ -65,6 +67,9 @@ func (n *noyau) mainsLibresUneFois(chemin string) error {
 		if strings.HasPrefix(l.Text(), "casque") {
 			n.lireCasque(l.Text())
 			continue
+		}
+		if manque != "" {
+			continue // sans son paquet, il ne sait rien des appels
 		}
 		p := append(strings.SplitN(l.Text(), " ", 4), "", "", "", "")
 		log.Print("mains libres : ", l.Text())
