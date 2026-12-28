@@ -30,12 +30,25 @@ main { position: relative; min-width: 0; min-height: 0; }
 #conversation { overflow-y: auto; padding: 88px max(24px, calc(50% - 400px)) 92px; display: flex; flex-direction: column; outline: none; }
 .fil { margin-top: auto; display: flex; flex-direction: column; }
 .sortie .fil { position: absolute; margin: 0; }
-/* ce qui passe sous l'en-tête reste lisible */
-main::before { content: ""; position: absolute; inset: 0 14px auto 0; height: 78px; background: linear-gradient(color-mix(in srgb, var(--fond) 90%, transparent) 40%, transparent); z-index: 1; pointer-events: none; }
+#fond { position: absolute; inset: 0; overflow: hidden; }
+/* deux grandes courbes pâles, de la couleur du contact : le fond reste calme, et le verre a des lignes à courber */
+.courbe { --ton: light-dark(color-mix(in srgb, var(--pale, #d3e4ff) var(--p), var(--fond)), color-mix(in srgb, var(--vif, #0b57d0) calc(var(--p) * .42), var(--fond))); position: absolute; width: 76%; aspect-ratio: 1; border-radius: 50%; background: var(--ton); pointer-events: none; --p: 52%; }
+.courbe:first-child { left: 42%; bottom: calc(100% - 172px); --dehors: 20% -60%; }
+.courbe:nth-child(2) { right: 56%; top: calc(100% - 190px); --dehors: -40% 60%; }
+/* ce qui passe sous l'en-tête s'efface un peu : le nom reste lisible */
+#conversation { mask: linear-gradient(#0000 6px, #0006 40px, #000 84px) no-repeat, linear-gradient(#000 0 0) no-repeat 100% 0 / 12px 100%; }
 main > :is(button, label, #propositions, #bandeau, form, #lecture-seule, aside) { z-index: 2; }
 #retour { display: none; position: absolute; left: 14px; top: 14px; }
 #entete { position: absolute; top: 14px; left: 0; right: 0; margin: auto; width: fit-content; max-width: calc(100% - 150px); height: 48px; border-radius: 24px; display: flex; align-items: center; gap: 10px; padding: 0 20px 0 6px; font-weight: 600; font-size: 16px; clip-path: inset(-40px round 60px); }
 #entete .pastille { --t: 36px; }
+/* pendant un vol, le verre est dessiné par liquide.js */
+#liquide { position: fixed; left: 0; top: 0; z-index: 4; pointer-events: none; }
+.bas { z-index: 5; }
+.vol:not(#choisi) { z-index: 5 !important; background: none; box-shadow: none; clip-path: none; backdrop-filter: none !important; }
+.vol::before, .vol::after { display: none !important; }
+#choisi { transform-origin: 0 0; }
+#choisi.vol { box-shadow: inset 0 0 6px var(--creux), inset 0 1.4px 0 var(--reflet); }
+.partant { overflow: hidden; clip-path: inset(0 round 24px) !important; }
 #titre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #appeler { position: absolute; right: 14px; top: 14px; }
 #vide { position: absolute; inset: 0; display: grid; place-content: center; pointer-events: none; transition: scale var(--ressort-duree) var(--ressort); }
@@ -76,6 +89,7 @@ main > :is(button, label, #propositions, #bandeau, form, #lecture-seule, aside) 
 .pret #envoyer { scale: 1; transition: scale var(--ressort-duree) var(--ressort); }
 .pret #envoyer:active { scale: .9; }
 #envoyer:disabled { background: var(--doux); }
+#joindre[hidden] + #champ { grid-column: 1 / 3; }
 #joints { grid-column: 1 / 3; list-style: none; padding: 0; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 #joints:empty { display: none; }
 #joints li { position: relative; width: 88px; height: 88px; border-radius: 20px; background: var(--appui); flex: none; overflow: hidden; display: grid; place-content: center; justify-items: center; gap: 6px; font-size: 12px; color: var(--doux); }

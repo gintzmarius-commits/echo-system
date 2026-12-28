@@ -2,6 +2,8 @@ import { $, el, api, ecouter, icone, image, pastille, synchroniser } from "./bas
 import { VIF, DOUX, REBOND, SORTIE, venir, partir, glisser, cadre, cascade, basculer, etirer } from "./mouvement.js";
 import { ouvrirContact, fermerContact } from "./contact.js";
 import { ouvrirPhoto } from "./photo.js";
+import { detacher } from "./liquide.js";
+import { actif as verreVrai } from "./verre.js";
 
 let fils = [];
 let contacts = null;
@@ -84,17 +86,19 @@ function dessinerFils() {
   $("#rien").hidden = !q || liste.length > 0 || $("#trouves").children.length > 0;
   deplacerChoix();
 }
-// Une seule pastille glisse d'une conversation à l'autre et s'étire en route.
+// Une seule bulle suit la conversation choisie. Elle vient du bord de la liste, et y retourne quand rien n'est choisi.
+const choisie = () => $("#fils [aria-current=true]")?.parentElement;
 function deplacerChoix() {
-  const c = $("#choisi");
-  const li = $("#fils [aria-current=true]")?.parentElement;
-  if (!li) { c.hidden = true; return; }
+  const c = $("#choisi"), li = choisie();
+  if (enVol === "liste") return; // elle suit déjà sa ligne
+  if (!li) return void (c.hidden || partir(c, DE_GAUCHE, SORTIE).then(() => (c.hidden = !choisie())));
   const nouvelle = c.hidden;
   c.hidden = false;
   const avant = cadre(c);
   c.style.height = li.offsetHeight + "px";
   c.style.transform = `translateY(${$("#fils").offsetTop + li.offsetTop}px)`;
-  if (nouvelle || Math.abs(avant.y - cadre(c).y) < 1) return;
+  if (nouvelle) return void venir(c, DE_GAUCHE);
+  if (Math.abs(avant.y - cadre(c).y) < 1) return;
   glisser(c, avant, DOUX);
   c.animate([{ scale: "1 1" }, { scale: ".97 1.14", offset: 0.22 }, { scale: "1 1" }], { duration: DOUX.duration * 0.7, easing: "ease-out" });
 }
@@ -153,9 +157,7 @@ function montrerPanneau() {
   if (!nouveau) synchroniser($("#propositions"), []);
   $("#entete").hidden = !actif || nouveau;
   const direct = !!actif && !nouveau && actif.nums.length === 1 && !actif.app && estNumero(actif.nums[0]);
-  const seul = $("#appeler").hidden;
-  $("#appeler").hidden = !direct;
-  if (seul && direct) venir($("#appeler"), { translate: "80px 0" }, REBOND, { delay: 120 });
+  basculer($("#appeler"), direct, { translate: "80px 0" }, REBOND);
   $("#joindre").hidden = !!actif?.app;
   if (!actif) return void [$("#ecrire"), $("#lecture-seule")].forEach((e) => basculer(e, false, EN_BAS));
   const muet = !nouveau && !actif.rep && !actif.nums.some(estNumero);
@@ -165,6 +167,21 @@ function montrerPanneau() {
   $("#titre").textContent = actif.nom;
   $("#texte").placeholder = actif.app ? `Répondre sur ${actif.app}` : actif.nums.length > 1 ? "Message au groupe" : "Message";
   pastille($("#entete-pastille"), actif.nom, actif.photo, actif.nums.length > 1);
+  teinter(nouveau ? "" : $("#entete-pastille").style.cssText);
+}
+// Les courbes du fond sortent par leur coin et reviennent à la couleur du contact.
+let teinte = "";
+function teinter(couleurs) {
+  if (couleurs === teinte) return;
+  teinte = couleurs;
+  for (const c of document.querySelectorAll(".courbe")) {
+    const dehors = { translate: getComputedStyle(c).getPropertyValue("--dehors") };
+    partir(c, dehors, SORTIE).then(() => {
+      if (couleurs !== teinte) return;
+      c.style.cssText = couleurs;
+      venir(c, dehors);
+    });
+  }
 }
 
 // Les bulles partent et arrivent chacune par son bord.
@@ -185,7 +202,7 @@ function changer(cible) {
     vieux.id = "";
     vieux.style.cssText = `left:${b.x - m.x}px;top:${b.y - m.y}px;width:${b.width}px`;
     const sortie = el("div", { className: "sortie" }, vieux);
-    $("main").prepend(sortie);
+    $("#conversation").before(sortie);
     Promise.all(visibles(vieux).map((e) => partir(e, versBord(e), SORTIE, { fill: "forwards" }))).then(() => sortie.remove());
   }
   const d = brouillons.get(cible?.id ?? "nouveau");
@@ -201,13 +218,76 @@ function garderBrouillon() {
 async function ouvrir(f) {
   if (f.id === actif?.id) return $("#texte").focus(SUR_PLACE);
   const photo = $("#fils").connus?.get(f.id)?.querySelector(".pastille");
-  const depart = photo && cadre(photo);
+  const depart = photo && cadre(photo), avant = liquide() && regarder();
   changer({ ...f });
-  envol(photo, depart, 1);
   marquerVu();
+  if (avant) enVol = "liste"; // la bulle attend le départ
   dessinerFils();
+  if (avant) verser(avant);
+  else envol(photo, depart, 1);
   $("#texte").focus(SUR_PLACE);
   await charger(true);
+}
+const liquide = () => verreVrai && !etroit.matches && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+let enVol = ""; // d'où part la goutte en ce moment : "liste" ou "crayon"
+// Ce qu'on voit avant de changer de conversation : la bulle de la liste, et le verre du haut avec une copie de son contenu.
+function regarder() {
+  const c = $("#choisi"), m = cadre($("main")), haut = [$("#entete"), $("#destinataire")].find((e) => !e.hidden), t = cadre(haut);
+  const avant = { choix: c.hidden ? null : cadre(c), haut: t };
+  if (haut && !enVol) {
+    const a = (avant.ancien = haut.cloneNode(true));
+    a.className = "vol partant";
+    a.inert = true;
+    a.style.cssText = `left:${t.x - m.x}px;top:${t.y - m.y}px;width:${t.width}px;margin:0`;
+    if (haut.control) a.control.value = haut.control.value;
+  }
+  return avant;
+}
+// Une goutte de verre se détache d'une pièce et devient `vers`, en haut, où elle rejoint celle qui y était.
+// porter(o, x, y) place ce qu'elle transporte : x et y, son écart à sa place finale.
+async function couler(nom, { haut, ancien }, vers, depart, porter) {
+  enVol = nom;
+  const but = cadre(vers), hauts = [$("#entete"), $("#destinataire")];
+  for (const e of hauts) e.classList.toggle("vol", e === vers);
+  if (ancien) $("main").append(ancien);
+  let parti = false;
+  const seul = await detacher({
+    ...depart, nom, but, vieille: haut,
+    suivre(o) {
+      vers.style.visibility = o.libre ? "" : "hidden";
+      porter(o, o.goutte.x - o.goutte.l / 2 - but.x, o.goutte.y - but.y - but.height / 2);
+      if (!o.rompu || !ancien || parti) return;
+      parti = true;
+      Promise.all([...ancien.children].map((e) => partir(e, { translate: "0 -52px" }, { ...SORTIE, duration: 150 }, { fill: "forwards" }))).then(() => ancien.remove());
+    },
+  });
+  if (!seul) return void ancien?.remove();
+  enVol = "";
+  vers.classList.remove("vol");
+  vers.style.cssText = "";
+  deplacerChoix();
+}
+// La bulle de la liste glisse sur la conversation choisie, s'étire et se coupe en deux : une moitié reste, l'autre file en en-tête.
+async function verser(avant) {
+  const c = $("#choisi"), photo = $("#entete-pastille"), titre = $("#titre");
+  const li = choisie(), liste = $("#liste"), v = cadre(liste), r = li && cadre(li);
+  const vue = r && r.bottom > v.y + 30 && r.y < v.bottom - 80, haut = li?.offsetHeight, large = li?.offsetWidth, bord = titre.offsetLeft + titre.offsetWidth;
+  if (vue) { c.hidden = false; c.style.height = haut + "px"; }
+  await couler(vue ? "liste" : "haut", avant, $("#entete"), {
+    base: vue && (() => cadre(li)),
+    de: avant.choix ?? (r && new DOMRect(r.x - r.width - 40, r.y, r.width, r.height)),
+    rayon: 22,
+    bout: (b) => ({ x: b.x - b.l / 2 + 36, y: b.y, l: 58, h: 58 }), // autour de la photo
+  }, ({ base: b, plate, goutte: g }, x, y) => {
+    if (b) {
+      c.classList.toggle("vol", !plate);
+      c.style.transform = `translate(${b.x - b.l / 2 - v.x - 10}px, ${b.y - b.h / 2 - v.y + liste.scrollTop}px) scale(${b.l / large}, ${b.h / haut})`;
+    }
+    photo.style.transform = `translate(${x + g.h / 2 - 24}px, ${y}px) scale(${1 + (g.h - 48) / 30})`;
+    titre.style.transform = `translate(${x}px, ${y}px)`;
+    titre.style.clipPath = `inset(-9px ${Math.max(0, bord - g.l + 12)}px -9px -9px)`;
+  });
+  if (!enVol) photo.style.transform = titre.style.cssText = "";
 }
 // La photo quitte sa ligne et s'ouvre en pastille de verre dans l'en-tête (sens 1), ou l'inverse (sens -1).
 async function envol(ligne, place, sens) {
@@ -276,7 +356,7 @@ const vueDe = new Map();
 let enBas = true;
 // Fenêtre redimensionnée, zone de texte qui grandit : le dernier message reste visible.
 new ResizeObserver(() => enBas && ($("#conversation").scrollTop = $("#conversation").scrollHeight)).observe($("#conversation"));
-new ResizeObserver(() => { $("#conversation").style.paddingBottom = $("#ecrire").offsetHeight + 28 + "px"; if (enBas) $("#conversation").scrollTop = $("#conversation").scrollHeight; }).observe($("#ecrire"));
+new ResizeObserver(() => { $("#conversation").style.paddingBottom = Math.max(50, $("#ecrire").offsetHeight) + 28 + "px"; if (enBas) $("#conversation").scrollTop = $("#conversation").scrollHeight; }).observe($("#ecrire"));
 
 function dessiner(auBout) {
   const c = $("#conversation");
@@ -380,7 +460,7 @@ function dessinerJoints() {
   const neufs = synchroniser($("#joints"), joints.map((j) => ({ k: j.no, j })), ({ j }) =>
     el("li", {}, j.type.startsWith("image/") ? el("img", { src: j.url, alt: j.nom }) : icone("Fichier"), el("span", { textContent: j.nom }),
       el("button", { type: "button", ariaLabel: "Retirer " + j.nom, onclick: () => { joints = joints.filter((x) => x !== j); dessinerJoints(); } }, icone("Croix"))), () => {});
-  for (const e of neufs) venir(e, { scale: "0" }, REBOND);
+  for (const e of neufs) venir(e, { translate: "0 110%" }, REBOND); // elles montent de derrière le champ
   ajusterTexte();
 }
 const LIMITE = 20e6;
@@ -471,13 +551,18 @@ $("#entete").onclick = () => actif.nums.length === 1 && !actif.app && ouvrirCont
 
 async function nouveau() {
   if (actif?.id === null && !actif.nums.length) return $("#a").focus(SUR_PLACE);
-  const crayon = cadre($("#nouveau"));
+  const crayon = cadre($("#nouveau")), avant = liquide() && regarder();
   changer({ id: null, nums: [], nom: "" });
+  if (avant) enVol = "crayon";
   dessinerFils();
-  // le bouton s'ouvre et devient le champ « À »
+  // une goutte se détache du crayon et devient le champ « À »
   const d = $("#destinataire"), b = cadre(d);
-  venir(d, { translate: `${crayon.x - b.x}px ${crayon.y - b.y}px`, clipPath: `inset(0 ${b.width - crayon.width}px 0 0 round 25px)` });
-  venir($("#nouveau"), { scale: "0" }, REBOND, { delay: 260 });
+  if (avant) {
+    couler("crayon", avant, d, { base: () => crayon, de: crayon, rayon: 25, bout: (g) => ({ x: g.x, y: g.y, l: g.l, h: g.h }), encre: "var(--accent)" }, ({ goutte: g }, x, y) => {
+      d.style.transform = `translate(${x}px, ${y}px)`;
+      d.style.clipPath = `inset(0 ${g.l < 70 ? b.width : Math.max(0, b.width - g.l)}px 0 0 round 25px)`; // elle s'écrit quand la goutte s'ouvre
+    });
+  } else venir(d, { translate: `${crayon.x - b.x}px ${crayon.y - b.y}px`, clipPath: `inset(0 ${b.width - crayon.width}px 0 0 round 25px)` });
   $("#a").value = "";
   choix = 0;
   proposer();
@@ -515,7 +600,12 @@ function choisir(c) {
   const f = fils.find((f) => f.nums.length === 1 && !f.app && memeNumero(f.nums[0], c.num));
   if (deja) { $("#texte").value = ""; joints = []; }
   if (f) ouvrir(f);
-  else { changer({ id: null, nums: [c.num], nom: c.nom, photo: c.photo }); envol(); }
+  else {
+    const avant = liquide() && regarder();
+    changer({ id: null, nums: [c.num], nom: c.nom, photo: c.photo });
+    if (avant) verser(avant);
+    else envol();
+  }
   if (deja && (texte || pieces.length)) { $("#texte").value = texte; joints = pieces; dessinerJoints(); }
   $("#texte").focus(SUR_PLACE);
 }

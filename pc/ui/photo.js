@@ -33,7 +33,7 @@ export function ouvrirPhoto(img, nom) {
   const r = reduite();
   boite.animate([r.fond, PLEIN], DOUX);
   venir(grande, r.image, DOUX);
-  for (const b of boite.querySelectorAll(".rond")) venir(b, { scale: "0" }, REBOND, { delay: 180 });
+  for (const b of boite.querySelectorAll(".rond")) venir(b, { translate: "0 -80px" }, REBOND, { delay: 180 });
   boite.querySelector("button").focus({ preventScroll: true });
 }
 async function fermer() {

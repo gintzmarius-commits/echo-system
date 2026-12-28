@@ -66,10 +66,10 @@ input::placeholder, textarea::placeholder { color: var(--doux); opacity: 1; }
   background: radial-gradient(circle 70px at var(--mx, 50%) var(--my, 0), var(--lueur), transparent);
 }
 @media (hover: hover) { .verre:hover::after { display: block; } }
-/* l'ordinateur peine à suivre : même forme, sans rien voir au travers */
-.leger .verre { backdrop-filter: none !important; background: light-dark(#fffffff2, #1c2028f5); }
+/* l'ordinateur peine à suivre : le verre courbe toujours, mais n'adoucit plus ; plus de teinte, pour lire quand même */
+.leger { --verre: light-dark(#ffffff94, #232832a6); --verre-champ: light-dark(#ffffffb8, #232832c4); }
 .rond { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; flex: none; }
-.bleu, .leger .bleu { --verre: color-mix(in srgb, var(--accent) 84%, transparent); --reflet: #ffffffb3; --reflet-2: #ffffff66; --lueur: #ffffff40; background: var(--verre); color: #fff; }
+.bleu { --verre: color-mix(in srgb, var(--accent) 84%, transparent); --reflet: #ffffffb3; --reflet-2: #ffffff66; --lueur: #ffffff40; background: var(--verre); color: #fff; }
 /* tout ce qui se touche s'enfonce, puis revient avec un ressort. Le verre, lui, se déforme (mouvement.js). */
 .touche:not(.verre) { transition: scale var(--ressort-duree) var(--ressort); }
 .touche:not(.verre):active { scale: .94; transition: scale .08s ease-out; }

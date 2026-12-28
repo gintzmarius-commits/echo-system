@@ -121,6 +121,7 @@ function avancer(t) {
     const fin = r === pc.x || r === pc.y || r === tel.x || r === tel.y ? 0.2 : 0.0008;
     if (Math.abs(r.but - r.x) < fin && Math.abs(r.v) < fin * 8) { r.x = r.but; r.v = 0; } else bouge = true;
   }
+  for (const g of [pc, tel]) if (Math.abs(g.x.x) < 3 && Math.abs(g.x.v) < 40) g.x.amorti = 11;
   dessiner();
   if (bouge) return requestAnimationFrame(avancer);
   reveille = false;
@@ -170,12 +171,22 @@ reveiller();
 
 /* ---- Ce qu'Echo-system leur demande */
 
-/** Le PC apparaît, puis le téléphone s'en détache. [carte] : la goutte du PC vient de se former à partir de la carte du code. */
+/**
+ * carte : la goutte du PC vient de se former à partir de la carte du code, et le téléphone s'en détache.
+ * Sinon les deux gouttes arrivent chacune par son bord de la fenêtre et se rejoignent au milieu.
+ */
 export function naitre(carte) {
-  if (carte) { pc.t.x = 1; pc.t.v = 2.6; }
-  pc.t.but = tel.t.but = 1;
-  tel.t.x = 1;
-  setTimeout(() => { sorti.but = 1; reveiller(); }, carte ? 160 : 260);
+  pc.t.x = pc.t.but = tel.t.x = tel.t.but = 1;
+  if (carte) {
+    pc.t.v = 2.6;
+    setTimeout(() => { sorti.but = 1; reveiller(); }, 160);
+  } else {
+    sorti.x = sorti.but = 1;
+    if (!reduit.matches) for (const [g, sens] of [[pc, -1], [tel, 1]]) {
+      g.x.x = sens * innerWidth * 0.75;
+      g.x.amorti = 24; // jusqu'à ce qu'elles soient en place, pour ne pas se traverser
+    }
+  }
   reveiller();
 }
 /** Le téléphone est réabsorbé. */

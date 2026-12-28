@@ -19,8 +19,7 @@ export async function ouvrirContact(num, nom, photo) {
   volet.hidden = false;
   venir(volet, { translate: "110% 0" }, DOUX);
   etirer(volet, "1.03 .985");
-  venir(page.querySelector(".grand"), { scale: "0" }, REBOND, { delay: 90 });
-  cascade([...page.querySelectorAll("h2, .actions button, .carte")], { translate: "110% 0" }, 28);
+  cascade([...page.querySelectorAll(".grand, h2, .actions button, .carte")], { translate: "110% 0" }, 28);
   const f = await tel("fiche", { num }).catch((e) => void bandeau(e.message, 6000));
   if (ouvert === num && f?.id) montrer(f);
 }
