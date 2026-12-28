@@ -117,7 +117,7 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, modifier: Modifier = 
                 val m = Triple(a.first + (b.first - a.first) * v, a.second + (b.second - a.second) * v - sin(v * PI.toFloat()) * 74 * density, if (v < 1f) sin(v * PI.toFloat()) * 17 * density else 0f)
                 if (shader != null && LENTILLE && p != null && p.isAttached && fond != null) {
                     calque.record { drawRect(c.fond); montrer(fond, p) }
-                    calque.renderEffect = fusion(shader, a, b, m, (40 + 52 * (1f - ecart.value.coerceIn(0f, 1f))) * density, if (relie) c.lien.copy(alpha = if (c.nuit) .22f else .12f) else c.verre, c.nuit, density)
+                    calque.renderEffect = fusion(shader, a, b, m, (40 + 52 * (1f - ecart.value.coerceIn(0f, 1f))) * density, if (relie) c.lien.copy(alpha = if (c.nuit) .22f else .12f) else c.verre, c, density)
                     drawLayer(calque)
                 }
             }
@@ -162,12 +162,12 @@ private fun Dedans(icone: ImageVector, taille: Dp, couleur: Color, rayon: Dp, ou
 }
 
 @RequiresApi(33)
-private fun fusion(shader: Any, a: Triple<Float, Float, Float>, b: Triple<Float, Float, Float>, m: Triple<Float, Float, Float>, lien: Float, teinte: Color, nuit: Boolean, dp: Float): androidx.compose.ui.graphics.RenderEffect {
+private fun fusion(shader: Any, a: Triple<Float, Float, Float>, b: Triple<Float, Float, Float>, m: Triple<Float, Float, Float>, lien: Float, teinte: Color, c: Couleurs, dp: Float): androidx.compose.ui.graphics.RenderEffect {
     val s = shader as RuntimeShader
     s.setFloatUniform("gauche", a.first, a.second, a.third)
     s.setFloatUniform("droite", b.first, b.second, b.third)
     s.setFloatUniform("message", m.first, m.second, m.third)
     s.setFloatUniform("lien", lien)
-    s.eclairer(teinte, 0f, nuit, Offset.Zero, 0f, dp)
+    s.eclairer(teinte, 0f, c.fond, c.nuit, Offset.Zero, 0f, dp)
     return RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(s, "content"), flouter(.7f * dp)).asComposeRenderEffect()
 }

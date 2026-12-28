@@ -95,6 +95,13 @@ uniform float4 teinte;
 uniform float nuit;
 uniform float3 doigt;
 uniform float courbe;
+uniform float3 fond;
+
+// Android ne dessine pas ce qui dépasse de l'écran : une pièce à cheval sur le bord y trouverait du noir. On y met la couleur du fond.
+float3 voir(float2 u) {
+    half4 v = content.eval(u);
+    return float3(v.rgb) + fond * (1.0 - float(v.a));
+}
 
 float3 verre(float2 c, float d, float2 n, float petit, float2 p) {
     float t = clamp(1.0 - max(d, 0.0) / min(25.0 * dp, petit), 0.0, 1.0);
@@ -109,18 +116,18 @@ float3 verre(float2 c, float d, float2 n, float petit, float2 p) {
             for (int i = 0; i < 16; i++) {
                 float e = (float(i) + 0.5) / 16.0;
                 float f = 1.0 - 0.8 * e;
-                v += float3(content.eval(u + w * sqrt(e) * r).rgb) * f;
+                v += voir(u + w * sqrt(e) * r) * f;
                 poids += f;
                 w = float2(-0.737369 * w.x - 0.675490 * w.y, 0.675490 * w.x - 0.737369 * w.y);
             }
             v = v / poids;
         } else {
-            v = float3(content.eval(u).rgb);
+            v = voir(u);
         }
     }
     if (t > 0.5) {
         float2 e = n * k * 0.03 * smoothstep(0.45, 1.0, t);
-        float3 net = float3(float(content.eval(u + e).r), float(content.eval(u).g), float(content.eval(u - e).b));
+        float3 net = float3(voir(u + e).r, voir(u).g, voir(u - e).b);
         v = mix(v, net, smoothstep(0.5, 0.7, t));
     }
     float gris = dot(v, float3(0.299, 0.587, 0.114));
@@ -163,7 +170,7 @@ half4 main(float2 c) {
 }
 """
 
-private data class Reglage(val cadre: RoundRect, val teinte: Color, val flou: Float, val nuit: Boolean, val doigt: Offset, val lueur: Float, val courbe: Float)
+private data class Reglage(val cadre: RoundRect, val teinte: Color, val flou: Float, val fond: Color, val nuit: Boolean, val doigt: Offset, val lueur: Float, val courbe: Float)
 
 /** Refait l'effet seulement quand la pièce change de forme ou de lumière. */
 private class Optique {
@@ -184,7 +191,7 @@ private class Optique {
         val c = r.cadre
         s.setFloatUniform("cadre", c.left, c.top, c.right, c.bottom)
         s.setFloatUniform("rayon", minOf(c.topLeftCornerRadius.x, c.width / 2, c.height / 2))
-        s.eclairer(r.teinte, r.flou, r.nuit, r.doigt, r.lueur, dp, r.courbe)
+        s.eclairer(r.teinte, r.flou, r.fond, r.nuit, r.doigt, r.lueur, dp, r.courbe)
         // Le milieu s'adoucit dans le shader et les bords restent nets. Les grands panneaux partent d'une image déjà floue.
         return RenderEffect.createRuntimeShaderEffect(s, "content").let { RenderEffect.createChainEffect(it, flouter(if (r.flou > 6 * dp) r.flou * .4f else .7f * dp * r.courbe)) }
     }
@@ -195,11 +202,12 @@ private class Optique {
 }
 
 @RequiresApi(33)
-internal fun RuntimeShader.eclairer(teinte: Color, flou: Float, nuit: Boolean, doigt: Offset, lueur: Float, dp: Float, courbe: Float = 1f) {
+internal fun RuntimeShader.eclairer(teinte: Color, flou: Float, fond: Color, nuit: Boolean, doigt: Offset, lueur: Float, dp: Float, courbe: Float = 1f) {
     setFloatUniform("dp", dp)
     setFloatUniform("courbe", courbe)
     setFloatUniform("flou", flou)
     setFloatUniform("teinte", teinte.red, teinte.green, teinte.blue, teinte.alpha)
+    setFloatUniform("fond", fond.red, fond.green, fond.blue)
     setFloatUniform("nuit", if (nuit) 1f else 0f)
     setFloatUniform("doigt", doigt.x, doigt.y, lueur)
 }
@@ -247,7 +255,7 @@ fun Modifier.verre(
                     drawRect(c.fond)
                     montrer(d, a)
                 }
-                calque.renderEffect = optique.effet(Reglage(r, teinte, flou.toPx(), c.nuit, goutte?.doigt ?: Offset.Zero, if (goutte == null) 0f else goutte.presse.value.coerceIn(0f, 1f) * if (c.nuit) .2f else .5f, courbe()), density)
+                calque.renderEffect = optique.effet(Reglage(r, teinte, flou.toPx(), c.fond, c.nuit, goutte?.doigt ?: Offset.Zero, if (goutte == null) 0f else goutte.presse.value.coerceIn(0f, 1f) * if (c.nuit) .2f else .5f, courbe()), density)
                 drawLayer(calque)
                 if (!LENTILLE) drawRect(teinte)
             } else {
