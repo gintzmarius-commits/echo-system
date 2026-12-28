@@ -144,5 +144,5 @@ try:
     print("TOUT EST BON")
 finally:
     capture(SORTIE, "99-fin")
-    (SORTIE / "android.txt").write_bytes(adb("logcat", "-d", "-s", "Echo:*", "AndroidRuntime:E")[-60000:])
+    (SORTIE / "android.txt").write_bytes(adb("logcat", "-d", "-s", "Echo:*", "AndroidRuntime:E", "ActivityManager:E")[-60000:])
     noyau.kill()

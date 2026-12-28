@@ -4,14 +4,14 @@ import xml.etree.ElementTree as ET
 
 
 def adb(*a, **k):
-    return subprocess.run(["adb", *a], check=True, capture_output=True, **k).stdout
+    return subprocess.run(["adb", *a], check=True, capture_output=True, timeout=120, **k).stdout
 
 
 def elements():
     """Tout ce qui est affiché : (texte ou description, x, y, haut, bas)."""
     for _ in range(4):
         adb("shell", "rm -f /sdcard/e.xml; uiautomator dump /sdcard/e.xml >/dev/null 2>&1; true")
-        b = subprocess.run(["adb", "exec-out", "cat", "/sdcard/e.xml"], capture_output=True).stdout
+        b = subprocess.run(["adb", "exec-out", "cat", "/sdcard/e.xml"], capture_output=True, timeout=120).stdout
         if b.startswith(b"<?xml"):
             break
         time.sleep(1)
