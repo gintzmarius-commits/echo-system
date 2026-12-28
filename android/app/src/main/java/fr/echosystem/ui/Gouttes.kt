@@ -144,7 +144,7 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, modifier: Modifier = 
                 }
             },
     ) {
-        Dedans(Icones.Telephone, 40.dp, c.texte, 56.dp) { goutte(0, it, density) }
+        Dedans(Icones.Telephone, 40.dp, if (relie) c.lien else c.texte, 56.dp) { goutte(0, it, density) }
         Dedans(Icones.Ordinateur, if (connu) 50.dp else 40.dp, if (relie) c.lien else c.doux, if (connu) 66.dp else 56.dp) { goutte(1, it, density) }
     }
 }
