@@ -69,11 +69,9 @@ function poser(e) {
 
 const actif = CSS.supports("backdrop-filter", "url(#a)") && /Chrome/.test(navigator.userAgent);
 const taille = new ResizeObserver((l) => {
-  for (const { target: e } of l) {
-    if (e.isConnected) { poser(e); continue; }
-    taille.unobserve(e); // retirée de la page : sa lentille aussi
-    svg.querySelector("#" + e.dataset.verre)?.remove();
-  }
+  for (const x of l) poser(x.target);
+  // une pièce retirée de la page emporte sa lentille
+  for (const f of [...svg.children]) if (!document.querySelector(`[data-verre="${f.id}"]`)) f.remove();
 });
 /** Pose la lentille sur une pièce de verre créée après l'ouverture de la page. */
 export function vitrer(e) {
