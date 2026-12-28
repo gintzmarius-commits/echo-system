@@ -99,7 +99,7 @@ class LogiqueTest {
         val (l, h) = 1130 to 1600
         for ((dx, dy) in listOf(60 to 60, 700 to 1200)) {
             val points = IntArray(l * h) { i -> val x = (i % l - dx).floorDiv(6); val y = (i / l - dy).floorDiv(6); if (x in 0 until m.width && y in 0 until m.height && m[x, y]) -0x1000000 else -1 }
-            assertEquals(octets, Codes.lire(points, l, h, true)?.text)
+            assertEquals(octets, Codes.lire(points, l, h)?.text)
         }
     }
 

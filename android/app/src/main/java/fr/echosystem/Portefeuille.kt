@@ -13,6 +13,8 @@ import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.BitMatrix
 import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
+import androidx.compose.ui.unit.IntRect
+import com.google.zxing.datamatrix.encoder.SymbolShapeHint
 import java.io.File
 import java.io.FileNotFoundException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,19 +75,46 @@ object Codes {
 
     /** Le code, un point par carré, sans marge. */
     fun dessiner(code: String, f: BarcodeFormat): BitMatrix =
-        MultiFormatWriter().encode(code, f, 1, 1, buildMap { put(EncodeHintType.MARGIN, 0); if (code.any { it > 'ÿ' }) put(EncodeHintType.CHARACTER_SET, "UTF-8") })
+        MultiFormatWriter().encode(code, f, 1, 1, buildMap { put(EncodeHintType.MARGIN, 0); put(EncodeHintType.DATA_MATRIX_SHAPE, SymbolShapeHint.FORCE_SQUARE); if (code.any { it > 'ÿ' }) put(EncodeHintType.CHARACTER_SET, "UTF-8") })
 
-    /**
-     * Cherche un code dans une image, claire ou en négatif. [partout] : les codes des billets de train ne se cherchent qu'autour
-     * du centre de l'image, alors qu'ils sont souvent dans un coin de la page ; on la parcourt par morceaux.
-     */
-    fun lire(points: IntArray, l: Int, h: Int, partout: Boolean = false): com.google.zxing.Result? {
+    /** Cherche un code dans une image, claire ou en négatif. */
+    fun lire(points: IntArray, l: Int, h: Int): com.google.zxing.Result? {
         val image = RGBLuminanceSource(l, h, points)
         fun essayer(x: LuminanceSource, indices: Map<DecodeHintType, Any>) = listOf(HybridBinarizer(x), GlobalHistogramBinarizer(x)).firstNotNullOfOrNull { runCatching { MultiFormatReader().decode(BinaryBitmap(it), indices) }.getOrNull() }
-        if (!partout) return essayer(image, LIRE) ?: essayer(image.invert(), LIRE)
-        for (t in listOf(maxOf(l, h) / 2, maxOf(l, h) / 4)) for (y in 0 until h step t / 2) for (x in 0 until l step t / 2)
-            essayer(image.crop(x, y, minOf(t, l - x), minOf(t, h - y)), CENTRES)?.let { return it }
-        return null
+        // Les codes des billets de train ne se cherchent qu'au centre d'une image, alors qu'ils sont souvent dans un coin de la page.
+        return essayer(image, LIRE) ?: carres(points, l, h).firstNotNullOfOrNull { essayer(image.crop(it.left, it.top, it.width, it.height), CENTRES) } ?: essayer(image.invert(), LIRE)
+    }
+
+    /** Les zones à peu près carrées où le noir et le blanc sont mêlés, avec un peu de blanc autour. */
+    private fun carres(points: IntArray, l: Int, h: Int): List<IntRect> {
+        val b = maxOf(8, maxOf(l, h) / 100)
+        val (nx, ny) = l / b to h / b
+        val mele = BooleanArray(nx * ny) { k ->
+            var noirs = 0
+            var tous = 0
+            for (y in k / nx * b until (k / nx + 1) * b step 2) for (x in k % nx * b until (k % nx + 1) * b step 2) {
+                val c = points[y * l + x]
+                tous++
+                if ((c shr 16 and 255) + 2 * (c shr 8 and 255) + (c and 255) < 512) noirs++
+            }
+            noirs * 5 in tous + 1 until tous * 4
+        }
+        return mele.indices.mapNotNull { k ->
+            if (!mele[k]) return@mapNotNull null
+            mele[k] = false
+            val file = ArrayDeque(listOf(k))
+            var (x0, x1) = nx to 0
+            var (y0, y1) = ny to 0
+            while (file.isNotEmpty()) {
+                val c = file.removeLast()
+                val (x, y) = c % nx to c / nx
+                x0 = minOf(x0, x); x1 = maxOf(x1, x); y0 = minOf(y0, y); y1 = maxOf(y1, y)
+                for (v in maxOf(0, y - 1)..minOf(ny - 1, y + 1)) for (u in maxOf(0, x - 1)..minOf(nx - 1, x + 1)) if (mele[v * nx + u]) { mele[v * nx + u] = false; file += v * nx + u }
+            }
+            val (w, g) = x1 - x0 + 1 to y1 - y0 + 1
+            if (minOf(w, g) < 4 || w * 2 >= g * 3 || g * 2 >= w * 3) null
+            else IntRect(maxOf(0, x0 * b - b * 3 / 2), maxOf(0, y0 * b - b * 3 / 2), minOf(l, (x1 + 1) * b + b * 3 / 2), minOf(h, (y1 + 1) * b + b * 3 / 2))
+        }
     }
 
     /** Ce qui est imprimé sous le code de la carte, quand ça se lit. */

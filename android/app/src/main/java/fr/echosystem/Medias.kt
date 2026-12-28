@@ -131,11 +131,11 @@ object Medias {
     /** Le code-barres d'une image, ou celui qu'on trouve en premier dans un PDF. Null s'il n'y en a pas. */
     fun code(ctx: Context, id: String): com.google.zxing.Result? {
         val b = if (type(ctx, id) == "application/pdf") null else octets(ctx, id)
-        try { for ((cote, partout) in listOf(1600 to false, 1600 to true, 800 to false, 3000 to false)) for (n in 0 until if (b == null) minOf(feuilles(ctx, id).size, 10) else 1) {
+        try { for (cote in intArrayOf(1600, 800, 3000)) for (n in 0 until if (b == null) minOf(feuilles(ctx, id).size, 10) else 1) {
             val i = if (b == null) feuille(ctx, "$id#$n", cote) else decoder(b, cote, true)
             val points = IntArray(i.width * i.height).also { i.getPixels(it, 0, i.width, 0, 0, i.width, i.height) }
             for (k in points.indices) if (points[k] ushr 24 < 128) points[k] = -1 // transparent : comme posé sur du papier
-            Codes.lire(points, i.width, i.height, partout)?.let { return it }
+            Codes.lire(points, i.width, i.height)?.let { return it }
         } } finally { copie(ctx, id).delete() } // un billet n'a pas à traîner dans le cache
         return null
     }
