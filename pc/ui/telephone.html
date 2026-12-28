@@ -39,13 +39,14 @@
       <button class="touche" data-ordre="micro"><span class="rond verre" data-ic="Micro"></span>Micro</button>
       <button class="touche" data-ordre="touches"><span class="rond verre" data-ic="Clavier"></span>Clavier</button>
       <button class="touche" data-ordre="hautparleur"><span class="rond verre" data-ic="HautParleur"></span>Haut-parleur</button>
+      <button class="touche" data-ordre="reprendre" hidden><span class="rond verre" data-ic="Telephone"></span>Au téléphone</button>
     </div>
     <div class="touches"></div>
     <div class="decision">
       <button class="touche" id="raccrocher"><span class="rond verre rouge" data-ic="Raccrocher"></span><span>Raccrocher</span></button>
       <button class="touche" id="repondre"><span class="rond verre vert" data-ic="Appeler"></span>Répondre</button>
     </div>
-    <p class="discret">Tu parles et tu entends sur ton téléphone.</p>
+    <p id="ou" class="discret"></p>
   </section>
   <button id="retour" class="rond verre touche" data-ic="Retour" aria-label="Retour aux appels"></button>
   <p id="bandeau" class="verre" role="status" hidden></p>

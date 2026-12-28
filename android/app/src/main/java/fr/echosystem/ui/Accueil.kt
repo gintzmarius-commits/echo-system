@@ -40,6 +40,7 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import fr.echosystem.Appels
 import fr.echosystem.Association
+import fr.echosystem.Bluetooth
 import fr.echosystem.BuildConfig
 import fr.echosystem.ContactsActivity
 import fr.echosystem.EchoActivity
@@ -53,7 +54,7 @@ private class Etape(val icone: ImageVector, val titre: String, val texte: String
 
 /** L'accueil d'Echo-system : le PC relié, les applis de la suite, et ce qui reste à activer. */
 @Composable
-fun AccueilEcho(pc: String?, connecte: Boolean) {
+fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
     val a = LocalActivite.current as EchoActivity
     var propose by remember { mutableStateOf<Association?>(null) }
     var mauvais by remember { mutableStateOf(false) }
@@ -63,14 +64,14 @@ fun AccueilEcho(pc: String?, connecte: Boolean) {
     val sms = remember(a.autorisations) { a.permis(*Activite.SMS) }
     // L'écran sait faire mieux que ce que le téléphone accorde à l'appli : Xiaomi bloque parfois les applis qu'il ne connaît pas à 60.
     val bride = Fluidite.rythme > 0 && Fluidite.rythme < Fluidite.maximum * .8f
-    val etapes = remember(a.autorisations, sms, bride) { etapes(a, bride) }
+    val etapes = remember(a.autorisations, sms, bride, a.bluetooth, pc) { etapes(a, bride) }
 
     Ecran({ d ->
         Voile()
         var garde by remember { mutableStateOf<Association?>(null) }
         propose?.let { garde = it }
         Feuille(d, propose != null, { propose = null }) {
-            garde?.let { g -> Question("Relier « ${g.nom} » ?", "Ce PC pourra lire et envoyer tous tes messages, modifier tes contacts, voir ton journal d'appels, passer et prendre des appels. Accepte seulement si c'est le tien.", "Relier", { propose = null }) { a.app.relier(g) } }
+            garde?.let { g -> Question("Relier « ${g.nom} » ?", "Ce PC pourra lire et envoyer tous tes messages, modifier tes contacts, voir ton journal d'appels, passer et prendre des appels. Accepte seulement si c'est le tien.", "Relier", { propose = null }) { a.app.relier(g); a.relierBluetooth() } }
         }
         Feuille(d, mauvais, { mauvais = false }) { Question("Ce n'est pas le bon code", "Scanne celui qu'affiche Echo-system sur ton PC.", "Réessayer", { mauvais = false }) { scanner.launch(options()) } }
         Feuille(d, retirer, { retirer = false }) { Question("Retirer $pc ?", "Ce PC n'aura plus accès à tes messages, à tes contacts ni à tes appels.", "Retirer", { retirer = false }, true) { a.app.relier(null) } }
@@ -81,7 +82,7 @@ fun AccueilEcho(pc: String?, connecte: Boolean) {
             Gouttes(pc != null, connecte, messages, Modifier.padding(top = 10.dp))
             Texte(pc ?: "Aucun PC relié", Modifier.padding(horizontal = 24.dp), Style.page, align = TextAlign.Center)
             Texte(
-                when { pc == null -> "Ouvre Echo-system sur ton PC et scanne le code affiché."; connecte -> "Relié. Tes messages sont sur ton PC."; else -> "En attente du PC. La liaison revient toute seule sur le même Wi-Fi." },
+                when { pc == null -> "Ouvre Echo-system sur ton PC et scanne le code affiché."; connecte -> if (parBluetooth) "Relié en Bluetooth. Tes messages sont sur ton PC." else "Relié par le Wi-Fi. Tes messages sont sur ton PC."; a.bluetooth == Bluetooth.Etat.PRET -> "En attente du PC. La liaison revient toute seule quand il est à côté."; else -> "En attente du PC. La liaison revient toute seule sur le même Wi-Fi." },
                 Modifier.padding(horizontal = 40.dp).padding(top = 4.dp), Style.petit, couleurs.doux, align = TextAlign.Center,
             )
             if (pc == null) BoutonPlein("Scanner le code", Modifier.padding(top = 18.dp), actif = sms) { scanner.launch(options()) }
@@ -116,6 +117,11 @@ fun AccueilEcho(pc: String?, connecte: Boolean) {
 private fun options() = ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Vise le code affiché par Echo-system sur le PC").setBeepEnabled(false).setOrientationLocked(true)
 
 private fun etapes(a: EchoActivity, bride: Boolean): List<Etape> = buildList {
+    when (a.bluetooth) {
+        Bluetooth.Etat.INTERDIT, Bluetooth.Etat.A_APPAIRER -> add(Etape(Icones.Bluetooth, "Relier le PC en Bluetooth", "Sans Wi-Fi, et avec le son des appels sur le PC. Ouvre d'abord les réglages Bluetooth du PC, puis accepte le même code sur les deux écrans.") { a.relierBluetooth() })
+        Bluetooth.Etat.ETEINT -> add(Etape(Icones.Bluetooth, "Allumer le Bluetooth", "Il relie ton téléphone au PC.") { a.relierBluetooth() })
+        else -> Unit
+    }
     val sms = a.permis(*Activite.SMS)
     if (!sms) add(Etape(Icones.Bulle, "Lire et envoyer tes SMS", "Pour Messages et pour ton PC.") { a.avec(*Activite.SMS, *Activite.CONTACTS, *Activite.NOTIFICATIONS) {} })
     val rcs = a.packageName in NotificationManagerCompat.getEnabledListenerPackages(a)

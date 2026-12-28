@@ -9,6 +9,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -19,6 +20,7 @@ import android.telecom.InCallService
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,8 +95,25 @@ object Appels {
     }
 
     fun micro(coupe: Boolean) { service?.setMuted(coupe) }
-    fun sortie(route: Int) { service?.setAudioRoute(route) }
-    fun hautParleur(oui: Boolean) = sortie(if (oui) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_WIRED_OR_EARPIECE)
+    /** L'utilisateur choisit où sort le son. S'il choisit le PC, l'appel y passe tout entier. */
+    fun sortie(route: Int) {
+        val s = service ?: return
+        surPC.value = Build.VERSION.SDK_INT >= 28 && route == CallAudioState.ROUTE_BLUETOOTH && s.pc(son.value) != null
+        choisi = true
+        s.setAudioRoute(route)
+    }
+
+    /** L'appel mené sur le PC revient sur le téléphone. */
+    fun reprendre() {
+        surPC.value = false
+        choisi = false
+        val s = service ?: return
+        s.diriger(son.value)
+        s.startActivity(AppelActivity.ouvrir(s))
+    }
+    /** L'utilisateur a choisi une sortie pour cet appel : on n'y touche plus. */
+    var choisi = false
+    fun hautParleur(oui: Boolean) { choisi = true; service?.setAudioRoute(if (oui) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_WIRED_OR_EARPIECE) }
     fun choisirCarte(a: AppelEnCours, h: PhoneAccountHandle) = a.appel.phoneAccountSelected(h, false)
 
     private val touches = Executors.newSingleThreadExecutor()
@@ -143,7 +162,7 @@ class ServiceAppels : InCallService() {
     override fun onCallAdded(c: Call) {
         Appels.service = this
         appels += c
-        if (appels.size == 1) Appels.commence(c.state == Call.STATE_RINGING)
+        if (appels.size == 1) { Appels.commence(c.state == Call.STATE_RINGING); Appels.choisi = false }
         c.registerCallback(suivi)
         publier()
         // Un appel entrant s'annonce par la notification plein écran. Si elle est interdite, l'écran s'ouvre directement : un appel ne se rate pas.
@@ -159,7 +178,23 @@ class ServiceAppels : InCallService() {
         if (appels.isEmpty()) Appels.service = null
     }
 
-    override fun onCallAudioStateChanged(s: CallAudioState) { Appels.son.value = s }
+    override fun onCallAudioStateChanged(s: CallAudioState) { Appels.son.value = s; diriger(s) }
+
+    /** Le PC, s'il est relié en mains libres. */
+    @RequiresApi(28)
+    fun pc(s: CallAudioState?): BluetoothDevice? = s?.supportedBluetoothDevices?.firstOrNull { it.address.replace(":", "") == Reglages.bt(this) }
+
+    /**
+     * Un appel mené sur le PC sort sur le PC, un appel mené ici reste ici : Android, lui, enverrait tout au dernier kit mains libres relié.
+     * On ne regarde que les appels décrochés, et on laisse faire celui qui a choisi.
+     */
+    fun diriger(s: CallAudioState?) {
+        if (Build.VERSION.SDK_INT < 28 || s == null || Appels.choisi || Appels.liste.value.none { !it.sonne }) return
+        val pc = pc(s) ?: return
+        val dessus = s.route == CallAudioState.ROUTE_BLUETOOTH && s.activeBluetoothDevice == pc
+        if (Appels.surPC.value && !dessus) requestBluetoothAudio(pc)
+        else if (!Appels.surPC.value && dessus) setAudioRoute(CallAudioState.ROUTE_WIRED_OR_EARPIECE)
+    }
 
     override fun onDestroy() {
         Appels.service = null

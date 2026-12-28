@@ -486,7 +486,8 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
 
     // ---- Questions du PC
 
-    fun repondre(m: String, p: JSONObject): Any {
+    /** [lent] : la question vient par le Bluetooth, une photo y passe en taille d'écran. */
+    fun repondre(m: String, p: JSONObject, lent: Boolean = false): Any {
         if (!smsPermis) error("Ouvre Echo-system sur le téléphone et autorise les SMS.")
         repertoire.assurer()
         return when (m) {
@@ -507,7 +508,7 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
                 val texte = p.getString("texte")
                 envoyer(p.optJSONArray("a")?.textes() ?: listOf(p.getString("a")), texte, p.optLong("fil"), if (pieces.isEmpty()) pieces else Medias.reduire(pieces, limiteMms() - texte.length * 3))
             }
-            "image" -> Medias.pourPC(ctx, piece(p)).let { (type, b) -> JSONObject().put("type", type).put("b", Base64.encodeToString(b, Base64.NO_WRAP)) }
+            "image" -> Medias.pourPC(ctx, piece(p), lent && !p.optBoolean("entier")).let { (type, b) -> JSONObject().put("type", type).put("b", Base64.encodeToString(b, Base64.NO_WRAP)) }
             "feuilles" -> JSONArray(Medias.feuilles(ctx, piece(p)).map { (l, h) -> JSONArray(listOf(l, h)) })
             "texte" -> Medias.texte(ctx, piece(p))
             "contacts" -> JSONArray((repertoire.liste.value ?: emptyList()).map { JSONObject().put("id", it.id).put("nom", it.nom).put("nums", JSONArray(it.nums)).put("photo", it.photo ?: "").put("favori", it.favori) })
@@ -527,6 +528,7 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
             "appels" -> Appels.json(ctx)
             "repondre" -> { Appels.repondre(ctx, pc = true); true }
             "raccrocher" -> { Appels.raccrocher(ctx); true }
+            "reprendre" -> { Appels.reprendre(); true }
             "micro" -> { Appels.micro(p.getBoolean("coupe")); true }
             "hautparleur" -> { Appels.hautParleur(p.getBoolean("oui")); true }
             "touche" -> { Appels.touche(p.getString("t").single { it in "0123456789*#" }); true }

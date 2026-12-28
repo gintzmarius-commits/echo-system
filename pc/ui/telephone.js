@@ -173,10 +173,17 @@ function battre() {
 }
 setInterval(battre, 500);
 const ordonner = (m, p = {}) => tel(m, p).catch(dire);
+// Relié en mains libres, le PC porte le son de l'appel : on peut alors le rendre au téléphone.
+function direMains(m) {
+  $("[data-ordre=reprendre]").hidden = !m.relie;
+  $("[data-ordre=hautparleur]").hidden = m.relie;
+  $("#ou").textContent = m.son === "pc" ? "Tu parles et tu entends sur ce PC." : m.relie ? "Le son arrive sur ce PC." : "Tu parles et tu entends sur ton téléphone.";
+}
 $("#raccrocher").onclick = () => ordonner("raccrocher");
 $("#repondre").onclick = () => ordonner("repondre");
 for (const b of document.querySelectorAll("[data-ordre]")) b.onclick = () => {
   if (b.dataset.ordre === "micro") ordonner("micro", { coupe: !sons.muet });
+  else if (b.dataset.ordre === "reprendre") ordonner("reprendre");
   else if (b.dataset.ordre === "hautparleur") ordonner("hautparleur", { oui: !sons.hautparleur });
   else {
     b.ariaPressed = String($("#appel").classList.toggle("tapant"));
@@ -195,12 +202,14 @@ async function charger() {
 ecouter("telephone", {
   etat(e) {
     direEtat(e);
+    direMains(e.mains);
     if (!e.relie) { journal = []; contacts = []; dessiner(); }
     if (e.connecte) { charger(); tel("appels").then(montrerAppel, () => {}); }
     else if (appel) montrerAppel({ ...sons, liste: [] });
   },
   appels: montrerAppel,
   journal: charger,
+  mains: direMains,
   change: charger,
 });
 ecrire(new URLSearchParams(location.search).get("num") ?? "");

@@ -18,6 +18,8 @@ import (
 	"github.com/coder/websocket"
 )
 
+var nomVoie = [2]string{"Wi-Fi", "Bluetooth"}
+
 const (
 	portLien  = "47800" // téléphone -> PC, sur le réseau local
 	portLocal = "47801" // fenêtres -> noyau, sur ce PC uniquement
@@ -28,6 +30,7 @@ type telephone struct {
 	ID  string `json:"id"`
 	Cle []byte `json:"cle"`
 	Nom string `json:"nom"`
+	BT  string `json:"bt,omitempty"` // son adresse Bluetooth, connue quand il est venu par là
 }
 
 type config struct {
@@ -46,12 +49,21 @@ type avis struct {
 	appel bool // le téléphone sonne ; sans nom : il ne sonne plus
 }
 
+const (
+	wifi = iota
+	bluetooth
+)
+
 type noyau struct {
 	mu        sync.Mutex
 	cfg       config
 	enAttente *telephone // QR affiché, pas encore scanné
 	expire    time.Time
-	ses       *session
+	voies     [2]*session // les liaisons ouvertes avec le téléphone : wifi et bluetooth
+	radio     string      // l'adresse Bluetooth de ce PC, vide s'il est éteint
+	mains     mains
+	cote      string        // où doit sortir l'appel en cours : pc, tel, ou rien
+	ordres    chan struct{} // réveille conduireMainsLibres
 	abonnes   map[chan []byte]bool
 	lecture   bool // la fenêtre Messages est au premier plan
 	sonne     bool // un appel attend une réponse
@@ -101,7 +113,7 @@ func alea(n int) []byte {
 }
 
 func nouveauNoyau() (*noyau, error) {
-	n := &noyau{abonnes: map[chan []byte]bool{}, notifier: func(avis) {}}
+	n := &noyau{abonnes: map[chan []byte]bool{}, ordres: make(chan struct{}, 1), notifier: func(avis) {}}
 	c, err := lireConfig()
 	if err != nil && !os.IsNotExist(err) {
 		log.Printf("config illisible, on repart de zéro : %v", err)
@@ -119,6 +131,10 @@ type etat struct {
 	Relie    bool   `json:"relie"`
 	Connecte bool   `json:"connecte"`
 	Nom      string `json:"nom"`
+	Voie     string `json:"voie"`  // bt ou wifi quand il est connecté
+	Radio    bool   `json:"radio"` // ce PC a le Bluetooth allumé
+	BT       bool   `json:"bt"`    // le téléphone est déjà venu en Bluetooth
+	Mains    mains  `json:"mains"`
 }
 
 func nomPC() string {
@@ -129,11 +145,25 @@ func nomPC() string {
 func (n *noyau) etat() etat {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	e := etat{PC: nomPC(), Relie: n.cfg.Tel != nil, Connecte: n.ses != nil}
+	e := etat{PC: nomPC(), Relie: n.cfg.Tel != nil, Connecte: n.session(false) != nil, Radio: n.radio != "", Mains: n.mains}
 	if n.cfg.Tel != nil {
-		e.Nom = n.cfg.Tel.Nom
+		e.Nom, e.BT = n.cfg.Tel.Nom, n.cfg.Tel.BT != ""
+	}
+	switch {
+	case n.voies[bluetooth] != nil:
+		e.Voie = "bt"
+	case e.Connecte:
+		e.Voie = "wifi"
 	}
 	return e
+}
+
+// session : le Bluetooth d'abord. Le Wi-Fi le remplace s'il manque, et l'aide pour ce qui est lourd. À appeler avec mu.
+func (n *noyau) session(lourd bool) *session {
+	if s := n.voies[bluetooth]; s != nil && !(lourd && n.voies[wifi] != nil) {
+		return s
+	}
+	return n.voies[wifi]
 }
 
 func (n *noyau) diffuser(ev string, p any) {
@@ -182,20 +212,24 @@ func (n *noyau) associer() (string, error) {
 	t := &telephone{ID: hex.EncodeToString(alea(8)), Cle: alea(32)}
 	n.mu.Lock()
 	n.enAttente, n.expire = t, time.Now().Add(dureeQR)
+	radio := n.radio
 	n.mu.Unlock()
-	b, err := json.Marshal(map[string]any{"i": t.ID, "k": t.Cle, "a": adresses(), "n": nomPC()})
+	b, err := json.Marshal(map[string]any{"i": t.ID, "k": t.Cle, "a": adresses(), "n": nomPC(), "b": radio})
 	return "ECHO1:" + base64.RawURLEncoding.EncodeToString(b), err
 }
 
 func (n *noyau) oublier() error {
 	n.mu.Lock()
 	n.cfg.Tel, n.enAttente = nil, nil
-	s := n.ses
+	voies := n.voies
 	err := n.sauver()
 	n.mu.Unlock()
-	if s != nil {
-		s.fermer()
+	for _, s := range voies {
+		if s != nil {
+			s.fermer()
+		}
 	}
+	n.ordonner()
 	n.diffuser("etat", n.etat())
 	return err
 }
@@ -212,7 +246,12 @@ func (n *noyau) chercher(id string) *telephone {
 	return nil
 }
 
-func (n *noyau) lien(w http.ResponseWriter, r *http.Request) {
+// lien : le téléphone arrive, par cette voie.
+func (n *noyau) lien(voie int) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) { n.accueillir(voie, w, r) }
+}
+
+func (n *noyau) accueillir(voie int, w http.ResponseWriter, r *http.Request) {
 	ws, err := websocket.Accept(w, r, nil)
 	if err != nil {
 		return
@@ -266,31 +305,38 @@ func (n *noyau) lien(w http.ResponseWriter, r *http.Request) {
 		n.enAttente = nil
 	}
 	t.Nom = bonjour.Nom
+	if voie == bluetooth {
+		t.BT = r.RemoteAddr
+	}
 	n.cfg.Tel = t
 	if err := n.sauver(); err != nil {
 		log.Printf("sauvegarde impossible : %v", err)
 	}
-	ancienne := n.ses
-	n.ses = s
+	ancienne, radio := n.voies[voie], n.radio
+	n.voies[voie] = s
 	n.mu.Unlock()
 	if ancienne != nil {
 		ancienne.fermer()
 	}
 	defer func() {
 		n.mu.Lock()
-		if n.ses == s {
-			n.ses = nil
+		if n.voies[voie] == s {
+			n.voies[voie] = nil
 		}
+		seul := n.session(false) == nil
 		n.mu.Unlock()
-		n.suivreAppels(nil)
+		if seul {
+			n.suivreAppels(nil)
+		}
 		n.diffuser("etat", n.etat())
-		log.Print("téléphone déconnecté")
+		log.Print("téléphone déconnecté : ", nomVoie[voie])
 	}()
-	moi, _ := json.Marshal(map[string]string{"nom": nomPC()})
+	moi, _ := json.Marshal(map[string]string{"nom": nomPC(), "bt": radio})
 	if s.ecrire(paquet{Ev: "bonjour", P: moi}) != nil {
 		return
 	}
-	log.Print("téléphone connecté")
+	log.Print("téléphone connecté : ", nomVoie[voie])
+	n.ordonner()
 	n.diffuser("etat", n.etat())
 	ws.SetReadLimit(32 << 20) // les photos des MMS
 
@@ -301,6 +347,9 @@ func (n *noyau) lien(w http.ResponseWriter, r *http.Request) {
 				ws.CloseNow()
 				return
 			case <-time.After(30 * time.Second):
+				if voie == bluetooth {
+					continue // le Bluetooth sait dire lui-même qu'il est coupé, et une photo y retarde les réponses
+				}
 				c, stop := context.WithTimeout(s.fin, 15*time.Second)
 				if ws.Ping(c) != nil {
 					s.fermer()
@@ -345,16 +394,23 @@ func (n *noyau) lien(w http.ResponseWriter, r *http.Request) {
 // suivreAppels prévient quand le téléphone se met à sonner, puis quand il s'arrête.
 func (n *noyau) suivreAppels(b json.RawMessage) {
 	var p struct {
+		Pc    bool                                `json:"pc"`
 		Liste []struct{ Etat, Nom, Photo string } `json:"liste"`
 	}
 	json.Unmarshal(b, &p)
-	a := avis{appel: true}
+	a, cote := avis{appel: true}, ""
 	for _, x := range p.Liste {
 		if x.Etat == "sonne" {
 			a.Nom, a.Photo, a.Texte = x.Nom, x.Photo, "Appel entrant"
+		} else if cote = "tel"; p.Pc {
+			cote = "pc"
 		}
 	}
 	n.mu.Lock()
+	if n.cote != cote {
+		n.cote = cote
+		defer n.ordonner()
+	}
 	change, notifier := n.sonne != (a.Nom != ""), n.notifier
 	n.sonne = a.Nom != ""
 	n.mu.Unlock()
@@ -395,7 +451,7 @@ func (n *noyau) demarrer() bool {
 	}
 	go http.Serve(local, n.web())
 	mux := http.NewServeMux()
-	mux.HandleFunc("/lien", n.lien)
+	mux.HandleFunc("/lien", n.lien(wifi))
 	srv := &http.Server{Addr: ":" + portLien, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go func() { log.Printf("port %s : %v", portLien, srv.ListenAndServe()) }()
 	if u, err := net.ListenPacket("udp4", ":"+portLien); err == nil {
@@ -403,6 +459,16 @@ func (n *noyau) demarrer() bool {
 	} else {
 		log.Printf("recherche automatique indisponible : %v", err)
 	}
+	parBT, muxBT := make(attente), http.NewServeMux()
+	muxBT.HandleFunc("/lien", n.lien(bluetooth))
+	go http.Serve(parBT, muxBT)
+	go servirBluetooth(parBT, func(a string) {
+		n.mu.Lock()
+		n.radio = a
+		n.mu.Unlock()
+		n.diffuser("etat", n.etat())
+	})
+	go n.conduireMainsLibres(cheminMainsLibres())
 	return true
 }
 

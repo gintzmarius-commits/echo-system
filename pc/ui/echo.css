@@ -15,6 +15,8 @@ main > section { grid-area: 1 / 1; }
 #d-tel .ic { width: 40px; height: 40px; stroke-width: 1.9; }
 .connecte .dedans .ic { color: var(--lien); }
 #etat { font-size: 17px; font-weight: 580; min-height: 1.5em; text-align: center; }
+#etat { max-width: 52ch; }
+#bluetooth { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 0 24px 0 18px; }
 #relie .lien { padding: 10px 16px; margin-top: 4px; font-weight: 580; color: var(--rouge); }
 
 #associer { width: 366px; border-radius: 44px; padding: 28px 28px 18px; text-align: center; clip-path: inset(-60px round 90px); }

@@ -6,6 +6,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -38,8 +40,11 @@ object Reglages {
     private fun p(c: Context) = c.getSharedPreferences("echo", Context.MODE_PRIVATE)
     // shortcut: un seul PC relié à la fois, passer à une liste quand le Mac arrive.
     fun pc(c: Context): Association? = p(c).getString("pc", null)?.let { runCatching { Association.lire(it) }.getOrNull() }
-    fun relier(c: Context, a: Association?) = p(c).edit().putString("pc", a?.json()?.toString()).remove("adresse").apply()
+    fun relier(c: Context, a: Association?) = p(c).edit().putString("pc", a?.json()?.toString()).remove("adresse").remove("bt").apply()
     fun adresse(c: Context): String? = p(c).getString("adresse", null)
+    /** L'adresse Bluetooth du PC : celle du QR code, puis celle qu'il redonne à chaque connexion. */
+    fun bt(c: Context): String? = p(c).getString("bt", null) ?: pc(c)?.bt?.ifEmpty { null }
+    fun bt(c: Context, a: String) = p(c).edit().putString("bt", a).apply()
     fun adresse(c: Context, a: String) = p(c).edit().putString("adresse", a).apply()
 }
 
@@ -93,12 +98,18 @@ class Demarrage : BroadcastReceiver() {
 
 /** Garde la liaison avec le PC ouverte. Sa notification rappelle qu'un PC peut lire les messages. */
 class EchoService : Service() {
-    private lateinit var lien: Lien
+    // Le Bluetooth d'abord. Le Wi-Fi reste ouvert à côté : il prend le relais, et porte les photos plus vite.
+    private lateinit var bt: Lien
+    private lateinit var wifi: Lien
+    private val lien get() = if (bt.connecte) bt else wifi
     private val app get() = application as Echo
     private val envoi: (String, Any?) -> Unit = { ev, p -> if (ev == "recu" || ev == "change") lien.envoyer(ev, p) }
     private val portee = CoroutineScope(Dispatchers.IO)
     private val reseau = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(n: Network) = lien.reveiller()
+        override fun onAvailable(n: Network) = wifi.reveiller()
+    }
+    private val radio = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) { bt.reveiller(); app.boite.annoncer("telephone") }
     }
     private val ligne = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = Appels.annonce(c, i)
@@ -106,40 +117,50 @@ class EchoService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        lien = Lien(this, app.boite) {
+        val change = {
             connecte = lien.connecte
+            parBluetooth = bt.connecte
             getSystemService(NotificationManager::class.java).notify(1, notification())
             app.boite.annoncer("telephone")
             if (connecte && (Appels.liste.value.isNotEmpty() || Appels.lointain.value != null)) lien.envoyer("appels", Appels.json(this)) // l'appel a pu arriver avant la liaison
+            Unit
         }
+        bt = Lien(this, app.boite, true, change)
+        wifi = Lien(this, app.boite, false, change)
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel("lien", "Liaison avec le PC", NotificationManager.IMPORTANCE_LOW))
         app.boite.ecouter(envoi)
         portee.launch { combine(Appels.liste, Appels.son, Appels.lointain, Appels.surPC) { _, _, _, _ -> Appels.json(this@EchoService) }.collect { lien.envoyer("appels", it) } }
         ContextCompat.registerReceiver(this, ligne, IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+        // Exporté : ces annonces viennent du service Bluetooth d'Android, que lui seul peut émettre.
+        ContextCompat.registerReceiver(this, radio, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED).apply { addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED); addAction(BluetoothDevice.ACTION_ACL_CONNECTED) }, ContextCompat.RECEIVER_EXPORTED)
         portee.launch { app.journal.liste.filterNotNull().drop(1).collect { lien.envoyer("journal", null) } }
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(reseau)
     }
 
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
         ServiceCompat.startForeground(this, 1, notification(), if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING else 0)
-        lien.demarrer()
+        bt.demarrer()
+        wifi.demarrer()
         return START_STICKY
     }
 
     private fun notification() = NotificationCompat.Builder(this, "lien")
         .setSmallIcon(R.drawable.ic_petit)
-        .setContentTitle((Reglages.pc(this)?.nom ?: "PC").let { if (lien.connecte) "Relié à $it" else "En attente de $it" })
-        .setContentText(if (lien.connecte) "Ce PC a accès à tes messages, contacts et appels." else "La liaison revient toute seule sur le même Wi-Fi.")
+        .setContentTitle((Reglages.pc(this)?.nom ?: "PC").let { if (lien.connecte) "Relié à $it" + (if (bt.connecte) " en Bluetooth" else "") else "En attente de $it" })
+        .setContentText(if (lien.connecte) "Ce PC a accès à tes messages, contacts et appels." else "La liaison revient toute seule quand il est à côté.")
         .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, EchoActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
         .setOngoing(true).setShowWhen(false).build()
 
     override fun onDestroy() {
         portee.cancel()
-        lien.arreter()
+        bt.arreter()
+        wifi.arreter()
         connecte = false
+        parBluetooth = false
         app.boite.oublier(envoi)
         unregisterReceiver(ligne)
+        unregisterReceiver(radio)
         Appels.lointain.value = null
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(reseau)
         super.onDestroy()
@@ -149,6 +170,8 @@ class EchoService : Service() {
 
     companion object {
         @Volatile var connecte = false
+            private set
+        @Volatile var parBluetooth = false
             private set
     }
 }

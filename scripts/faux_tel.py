@@ -108,7 +108,7 @@ def resume(i):
 
 
 async def main():
-    async with websockets.connect("ws://127.0.0.1:47800/lien", max_size=None) as ws:
+    async with websockets.connect(f"ws://127.0.0.1:{sys.argv[3] if len(sys.argv) > 3 else 47800}/lien", max_size=None) as ws:
         n = os.urandom(16)
         await ws.send(json.dumps({"id": CODE["i"], "n": base64.b64encode(n).decode()}))
         r = json.loads(await ws.recv())
@@ -181,10 +181,12 @@ async def main():
                 f["nums"] = [dict(id=x["id"] or 90 + i, valeur=x["valeur"], etiquette="Mobile", modifiable=True) for i, x in enumerate(a["nums"])]
                 f["mails"], f["adresses"] = ([dict(id=x["id"] or 70 + i, valeur=x["valeur"], etiquette="Personnel", modifiable=True) for i, x in enumerate(a[k])] for k in ("mails", "adresses"))
                 return f
-            if q in ("appels", "repondre", "raccrocher", "micro", "hautparleur", "touche"):
+            if q in ("appels", "repondre", "raccrocher", "reprendre", "micro", "hautparleur", "touche"):
                 if q == "repondre":
                     APPELS["liste"][0].update(etat="actif", debut=time.time())
                     APPELS["pc"] = True
+                elif q == "reprendre":
+                    APPELS["pc"] = False
                 elif q == "raccrocher":
                     APPELS["liste"].clear()
                     APPELS.update(muet=False, hautparleur=False)
@@ -216,7 +218,7 @@ async def main():
                 await envoyer({"id": p["id"], "r": repondre(q, a)})
                 if q in ("apparence", "favori", "supprimer", "enregistrer", "effacer"):
                     await envoyer({"ev": "change"})
-                if q in ("repondre", "raccrocher", "micro", "hautparleur"):
+                if q in ("repondre", "raccrocher", "reprendre", "micro", "hautparleur"):
                     await envoyer({"ev": "appels", "p": appels()})
                 return
             await asyncio.sleep(1)

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Donne à echo-mains-libres.exe une identité Windows : sans elle, Windows refuse le rôle de kit mains libres Bluetooth. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:uap13="http://schemas.microsoft.com/appx/manifest/uap/windows10/13"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap5 uap13 rescap">
+  <Identity Name="EchoSystem.MainsLibres" Publisher="CN=Echo-system" Version="0.0.0.0" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Echo-system, appels</DisplayName>
+    <PublisherDisplayName>Echo-system</PublisherDisplayName>
+    <Description>Le son des appels du téléphone sur ce PC, en Bluetooth.</Description>
+    <Logo>logo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources><Resource Language="fr-fr" /></Resources>
+  <Applications>
+    <Application Id="App" Executable="echo-mains-libres.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Echo-system, appels" Description="Le son des appels du téléphone sur ce PC, en Bluetooth." BackgroundColor="transparent" Square150x150Logo="logo.png" Square44x44Logo="logo.png" AppListEntry="none" />
+      <Extensions>
+        <!-- Sans cette ligne, RegisterApp répond que tout va bien et n'enregistre rien. -->
+        <uap13:Extension Category="windows.phoneCallActivation" />
+        <!-- Le noyau le lance par ce nom, dans %LOCALAPPDATA%\Microsoft\WindowsApps. -->
+        <uap5:Extension Category="windows.appExecutionAlias"><uap5:AppExecutionAlias><uap5:ExecutionAlias Alias="echo-mains-libres.exe" /></uap5:AppExecutionAlias></uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <uap:Capability Name="phoneCall" />
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="phoneLineTransportManagement" />
+  </Capabilities>
+</Package>

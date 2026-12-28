@@ -1,0 +1,16 @@
+[package]
+name = "echo-mains-libres"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+windows = { version = "=0.61.3", features = ["ApplicationModel_Calls", "Devices_Enumeration", "Foundation_Collections", "Win32_System_WinRT", "Win32_Storage_Packaging_Appx"] }
+windows-collections = "=0.2.0"
+windows-future = "=0.2.1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+panic = "abort"
+strip = true

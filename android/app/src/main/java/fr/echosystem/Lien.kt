@@ -17,6 +17,7 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.NetworkInterface
+import java.net.Proxy
 import java.nio.ByteBuffer
 import java.security.SecureRandom
 import java.util.concurrent.CountDownLatch
@@ -53,15 +54,15 @@ fun deriver(cle: ByteArray, nTel: ByteArray, nPC: ByteArray): Pair<Chiffreur, Ch
 }
 
 /** Le PC relié, tel que lu dans le QR code. */
-class Association(val id: String, val cle: ByteArray, val adresses: List<String>, val nom: String) {
-    fun json() = JSONObject().put("i", id).put("k", Base64.encodeToString(cle, Base64.NO_WRAP)).put("a", JSONArray(adresses)).put("n", nom)
+class Association(val id: String, val cle: ByteArray, val adresses: List<String>, val nom: String, val bt: String = "") {
+    fun json() = JSONObject().put("b", bt).put("i", id).put("k", Base64.encodeToString(cle, Base64.NO_WRAP)).put("a", JSONArray(adresses)).put("n", nom)
 
     companion object {
         fun lire(json: String): Association = JSONObject(json).run {
             val cle = Base64.decode(getString("k"), Base64.DEFAULT)
             require(cle.size == 32)
             val a = getJSONArray("a")
-            Association(getString("i"), cle, List(a.length()) { a.getString(it) }, optString("n", "PC"))
+            Association(getString("i"), cle, List(a.length()) { a.getString(it) }, optString("n", "PC"), optString("b"))
         }
 
         /** null si ce n'est pas un code d'Echo-system. */
@@ -72,8 +73,8 @@ class Association(val id: String, val cle: ByteArray, val adresses: List<String>
     }
 }
 
-/** Garde la liaison avec le PC ouverte et répond à ses questions. */
-class Lien(private val ctx: Context, private val boite: Boite, private val change: () -> Unit) {
+/** Garde une liaison avec le PC ouverte, en Bluetooth ou en Wi-Fi, et répond à ses questions. */
+class Lien(private val ctx: Context, private val boite: Boite, private val bluetooth: Boolean, private val change: () -> Unit) {
     @Volatile var connecte = false
         private set
     @Volatile private var actif = false
@@ -87,7 +88,7 @@ class Lien(private val ctx: Context, private val boite: Boite, private val chang
     fun demarrer() {
         if (actif) return
         actif = true
-        Thread({ boucle() }, "lien").start()
+        Thread({ boucle() }, if (bluetooth) "lien-bt" else "lien").start()
     }
 
     fun arreter() {
@@ -112,22 +113,25 @@ class Lien(private val ctx: Context, private val boite: Boite, private val chang
         var attente = 1000L
         while (actif) {
             val pc = Reglages.pc(ctx) ?: return
-            val bonne = Reglages.adresse(ctx)
-            val reussi = (listOfNotNull(bonne) + pc.adresses).distinct().any { essayer(pc, it) } ||
+            val reussi = if (bluetooth) Bluetooth.prises(ctx)?.let { p ->
+                // Le Bluetooth sait dire lui-même qu'il est coupé : pas de ping, qu'une photo en route ferait attendre.
+                essayer(pc, "bluetooth", http.newBuilder().socketFactory(p).dns { listOf(InetAddress.getLoopbackAddress()) }.proxy(Proxy.NO_PROXY).pingInterval(0, TimeUnit.SECONDS).build())
+            } == true
+            else (listOfNotNull(Reglages.adresse(ctx)) + pc.adresses).distinct().any { essayer(pc, it) } ||
                 chercher(pc.id)?.let { essayer(pc, it) } == true
             if (!actif) return
-            attente = if (reussi) 1000L else minOf(attente * 2, 60_000L)
+            attente = if (reussi) 1000L else minOf(attente * 2, if (bluetooth) 180_000L else 60_000L) // chercher un PC absent en Bluetooth coûte plus cher
             synchronized(verrou) { verrou.wait(attente) }
         }
     }
 
     /** Se connecte et reste jusqu'à la coupure. Renvoie true si la liaison a marché. */
-    private fun essayer(pc: Association, hote: String): Boolean {
+    private fun essayer(pc: Association, hote: String, client: OkHttpClient = http): Boolean {
         val fin = CountDownLatch(1)
         var reussi = false
         val nTel = ByteArray(16).also { SecureRandom().nextBytes(it) }
         var recu: Chiffreur? = null
-        val s = http.newWebSocket(Request.Builder().url("ws://$hote:$PORT/lien").build(), object : WebSocketListener() {
+        val s = client.newWebSocket(Request.Builder().url("ws://$hote:$PORT/lien").build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 webSocket.send(JSONObject().put("id", pc.id).put("n", Base64.encodeToString(nTel, Base64.NO_WRAP)).toString())
             }
@@ -146,11 +150,12 @@ class Lien(private val ctx: Context, private val boite: Boite, private val chang
                     check(o.getString("ev") == "bonjour")
                     reussi = true
                     connecte = true
-                    Reglages.adresse(ctx, hote)
+                    if (!bluetooth) Reglages.adresse(ctx, hote)
+                    o.optJSONObject("p")?.optString("bt")?.ifEmpty { null }?.let { Reglages.bt(ctx, it) }
                     change()
                 } else if (o.has("m")) taches.execute {
                     val r = JSONObject().put("id", o.getLong("id"))
-                    runCatching { boite.repondre(o.getString("m"), o.optJSONObject("p") ?: JSONObject()) }
+                    runCatching { boite.repondre(o.getString("m"), o.optJSONObject("p") ?: JSONObject(), bluetooth) }
                         .onSuccess { r.put("r", it) }
                         .onFailure { r.put("e", it.message ?: "Erreur sur le téléphone.") }
                     ecrire(r)
@@ -166,8 +171,8 @@ class Lien(private val ctx: Context, private val boite: Boite, private val chang
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = fin.countDown()
         })
         ws = s
-        // sans réponse valable en 8 s, ce n'est pas la bonne machine
-        if (!fin.await(8, TimeUnit.SECONDS) && !reussi) s.cancel()
+        // sans réponse valable en 8 s, ce n'est pas la bonne machine ; le Bluetooth met parfois plus de temps à la joindre
+        if (!fin.await(if (bluetooth) 20 else 8, TimeUnit.SECONDS) && !reussi) s.cancel()
         fin.await()
         synchronized(this) { envoi = null; ws = null }
         if (connecte) { connecte = false; change() }

@@ -322,12 +322,13 @@ object Medias {
     private val AMR = setOf("audio/amr", "audio/amr-wb", "audio/3gpp", "audio/3gpp2")
 
     /** Type et contenu d'une pièce pour le PC. Une photo énorme est réduite : la liaison coupe au-delà de 16 Mo. */
-    fun pourPC(ctx: Context, id: String): Pair<String, ByteArray> {
+    fun pourPC(ctx: Context, id: String, leger: Boolean): Pair<String, ByteArray> {
         if ('#' in id) return "image/jpeg" to ByteArrayOutputStream().also { feuille(ctx, id, 1800).compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
         val type = type(ctx, id)
         if (type in AMR) return "audio/wav" to wav(ctx, id)
         val b = octets(ctx, id)
         return when {
+            leger && b.size > 500_000 && type.startsWith("image/") && type != "image/gif" -> "image/jpeg" to jpeg(b, 1600, 82)
             b.size < 8 shl 20 -> type to b
             type.startsWith("image/") -> "image/jpeg" to jpeg(b, 3000, 90)
             else -> error("Trop lourd pour passer sur le PC.")
