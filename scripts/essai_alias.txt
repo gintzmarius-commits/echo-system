@@ -1,0 +1,17 @@
+package main
+
+import ("bufio";"fmt";"os";"os/exec";"path/filepath";"time")
+
+func main() {
+	p := filepath.Join(os.Getenv("LOCALAPPDATA"), "Microsoft", "WindowsApps", "echo-mains-libres.exe")
+	_, e := os.Lstat(p); fmt.Println("lstat", e)
+	c := exec.Command(p)
+	in, _ := c.StdinPipe(); out, _ := c.StdoutPipe()
+	fmt.Println("start", c.Start())
+	go func() { s := bufio.NewScanner(out); for s.Scan() { fmt.Println("DIT:", s.Text()) }; fmt.Println("fin de sortie") }()
+	time.Sleep(3 * time.Second)
+	fmt.Fprintln(in, "- -"); time.Sleep(2 * time.Second)
+	fmt.Fprintln(in, "AABBCCDDEEFF pc"); time.Sleep(20 * time.Second)
+	in.Close()
+	fmt.Println("wait", c.Wait())
+}

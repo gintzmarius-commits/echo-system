@@ -72,6 +72,13 @@ for i, app in enumerate(("messages", "contacts", "telephone")):
     capture(f"win-{4 + i}-{app}")
 
 
+api("bluetooth", {})
+time.sleep(8)
+capture("win-7-bluetooth")
+print("réglages Bluetooth :", b"SystemSettings" in subprocess.run(["tasklist"], capture_output=True).stdout)
+subprocess.run(["taskkill", "/F", "/IM", "SystemSettings.exe"], capture_output=True)
+
+
 def fenetres():
     t = subprocess.run(["powershell", "-c", "Get-Process echo-system,messages,contacts,telephone | Where MainWindowTitle | Select -Expand MainWindowTitle"], capture_output=True, text=True).stdout
     return sorted(t.split("\n"))

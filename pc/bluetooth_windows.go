@@ -24,7 +24,7 @@ var (
 	pNomSocket  = ws2.NewProc("getsockname")
 	pSetService = ws2.NewProc("WSASetServiceW")
 
-	bthprops    = windows.NewLazySystemDLL("bthprops.cpl")
+	bthprops    = windows.NewLazySystemDLL("BluetoothApis.dll")
 	pFindRadio  = bthprops.NewProc("BluetoothFindFirstRadio")
 	pCloseRadio = bthprops.NewProc("BluetoothFindRadioClose")
 	pRadioInfo  = bthprops.NewProc("BluetoothGetRadioInfo")
@@ -117,10 +117,11 @@ func annoncer() (windows.Handle, error) {
 		if err := windows.Listen(s, 2); err != nil {
 			return err
 		}
-		q := windows.WSAQUERYSET{ServiceInstanceName: u16("Echo-system"), ServiceClassId: &serviceBT, NameSpace: windows.NS_BTH, NumberOfCsAddrs: 1, SaBuffer: &windows.CSAddrInfo{
-			LocalAddr:  windows.SocketAddress{Sockaddr: (*syscall.RawSockaddrAny)(unsafe.Pointer(&a)), SockaddrLength: n},
-			SocketType: windows.SOCK_STREAM, Protocol: windows.BTHPROTO_RFCOMM,
-		}}
+		ici := windows.SocketAddress{Sockaddr: (*syscall.RawSockaddrAny)(unsafe.Pointer(&a)), SockaddrLength: n}
+		q := windows.WSAQUERYSET{
+			ServiceInstanceName: u16("Echo-system"), Comment: u16("Liaison avec le téléphone"), ServiceClassId: &serviceBT, NameSpace: windows.NS_BTH,
+			NumberOfCsAddrs: 1, SaBuffer: &windows.CSAddrInfo{LocalAddr: ici, RemoteAddr: ici, SocketType: windows.SOCK_STREAM, Protocol: windows.BTHPROTO_RFCOMM},
+		}
 		q.Size = uint32(unsafe.Sizeof(q))
 		if r, _, err := pSetService.Call(uintptr(unsafe.Pointer(&q)), 0, 0); r != 0 {
 			return err

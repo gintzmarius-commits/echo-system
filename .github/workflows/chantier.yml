@@ -4,46 +4,23 @@ on:
     branches: [chantier-win]
 permissions:
   contents: write
-concurrency: { group: chantier-win, cancel-in-progress: true }
 jobs:
-  ml:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: pwsh -NoProfile -File pc/mainslibres/fabriquer.ps1
-      - uses: actions/upload-artifact@v4
-        with: { name: mains-libres, path: out/mains-libres.* }
-  pc:
-    needs: ml
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: mains-libres, path: out }
-      - uses: actions/setup-go@v5
-        with: { go-version-file: pc/go.mod, cache-dependency-path: pc/go.sum }
-      - run: sudo apt-get update -q && sudo apt-get install -yq nsis && pc/fabriquer.sh
-      - uses: actions/upload-artifact@v4
-        with: { name: pc, path: out/*.exe }
   essai:
-    needs: pc
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ os: windows-latest, vers: vues-win }, { os: windows-11-arm, vers: vues-win11 }]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: pc }
-      - run: pip install -q websockets cryptography pillow
+      - uses: actions/setup-go@v5
+        with: { go-version-file: pc/go.mod, cache: false }
       - shell: bash
-        env: { PYTHONUTF8: 1 }
         run: |
-          mkdir -p captures
-          ./Echo-system-Installation.exe //S
-          python -u scripts/essai_windows.py > captures/essai.txt 2>&1 || true
-          cat captures/essai.txt
-          cp "$LOCALAPPDATA/Echo-system/journal.txt" captures/journal.txt || true
-      - if: always()
-        shell: bash
-        run: |
-          cd captures && git init -q -b vues-win && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vues-win
+          mkdir -p v
+          (cd pc && GOARCH=amd64 go test -v -run TestBluetooth .) > v/essai.txt 2>&1 || true
+          powershell -c "Start-Process rundll32 'url.dll,FileProtocolHandler ms-settings:bluetooth'; Start-Sleep 8; Get-Process SystemSettings -ErrorAction SilentlyContinue | Select Name,MainWindowTitle" >> v/essai.txt 2>&1 || true
+          cat v/essai.txt
+          cd v && git init -q -b ${{ matrix.vers }} && git add -A && git -c user.name=f -c user.email=f@users.noreply.github.com commit -qm "x ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ${{ matrix.vers }}

@@ -350,7 +350,11 @@ func (n *noyau) accueillir(voie int, w http.ResponseWriter, r *http.Request) {
 				if voie == bluetooth {
 					continue // le Bluetooth sait dire lui-même qu'il est coupé, et une photo y retarde les réponses
 				}
-				c, stop := context.WithTimeout(s.fin, 15*time.Second)
+				if !s.mu.TryLock() {
+					continue // un gros envoi est en route : la réponse attendrait derrière lui
+				}
+				s.mu.Unlock()
+				c, stop := context.WithTimeout(s.fin, time.Minute) // le temps qu'une grosse photo finisse d'arriver
 				if ws.Ping(c) != nil {
 					s.fermer()
 				}
@@ -467,6 +471,10 @@ func (n *noyau) demarrer() bool {
 		n.radio = a
 		n.mu.Unlock()
 		n.diffuser("etat", n.etat())
+		if a != "" { // un téléphone déjà relié par le Wi-Fi apprend où nous trouver
+			q, _ := json.Marshal(map[string]string{"bt": a})
+			go n.appeler(context.Background(), "pc", q)
+		}
 	})
 	go n.conduireMainsLibres(cheminMainsLibres())
 	return true
