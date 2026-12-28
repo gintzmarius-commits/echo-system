@@ -487,7 +487,19 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
                 val avant = if (id > 0) repertoire.fiche(id) ?: error("Ce contact n'existe plus.") else Fiche()
                 (repertoire.fiche(repertoire.enregistrer(avant.avec(p))) ?: error("Ce contact n'existe plus.")).json()
             }
+            "favori" -> { repertoire.favori(p.getLong("id"), p.getBoolean("oui")); true }
+            "supprimer" -> { repertoire.supprimer(repertoire.fiche(p.getLong("id")) ?: error("Ce contact n'existe plus.")); true }
+            "journal" -> JSONArray((ctx.applicationContext as Echo).journal.lire().map { a ->
+                val q = repertoire.qui(a.num)
+                JSONObject().put("id", a.id).put("num", a.num).put("nom", q?.nom ?: "").put("photo", q?.photo ?: "").put("type", a.type).put("date", a.date).put("duree", a.duree).put("nombre", a.nombre)
+            })
             "appeler" -> { Journal.appeler(ctx, p.getString("num")); true }
+            "appels" -> Appels.json(ctx)
+            "repondre" -> { Appels.repondre(); Appels.service?.let { it.startActivity(AppelActivity.ouvrir(it)) }; true }
+            "raccrocher" -> { Appels.raccrocher(); true }
+            "micro" -> { Appels.micro(p.getBoolean("coupe")); true }
+            "hautparleur" -> { Appels.hautParleur(p.getBoolean("oui")); true }
+            "touche" -> { Appels.touche(p.getString("t").single { it in "0123456789*#" }); true }
             else -> error("Mets à jour Echo-system sur le téléphone.")
         }
     }

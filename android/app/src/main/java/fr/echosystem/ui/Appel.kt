@@ -112,7 +112,7 @@ fun EcranAppel(a: AppelActivity) {
                         if (clavier) {
                             val sons = remember { Sons(a) }
                             DisposableEffect(Unit) { onDispose { sons.fermer() } }
-                            Touches(d) { t -> sons.jouer(t); vu.appel.playDtmfTone(t); vu.appel.stopDtmfTone() }
+                            Touches(d) { t -> sons.jouer(t); Appels.touche(t, vu.appel) }
                         } else Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
                                 Commande(d, if (son?.isMuted == true) Icones.MicroCoupe else Icones.Micro, "Micro", son?.isMuted == true) { Appels.micro(son?.isMuted != true) }

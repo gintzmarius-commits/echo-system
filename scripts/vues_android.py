@@ -174,7 +174,8 @@ def nouveautes(d):
     for i, (couleur, fond) in enumerate([("Couleur 2", "Courbes"), ("Couleur 5", "Dégradé"), ("Couleur 7", "Vagues")]):
         toucher(couleur)
         if fond == "Vagues":
-            adb("shell", "input", "swipe", "950", "2040", "250", "2040", "300")
+            time.sleep(3)  # un émulateur encore occupé ne verrait que le début et la fin du geste, donc un appui
+            adb("shell", "input", "swipe", "950", "2040", "250", "2040", "900")
         toucher(fond)
         time.sleep(1)
         c(f"51-{i}-{fond}")

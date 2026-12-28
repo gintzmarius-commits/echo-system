@@ -85,6 +85,9 @@ try:
     assert x["id"] and x["nom"] == "Neuf Contact", x
     attendre("le nouveau contact est dans la liste", lambda: any(p["nom"] == "Neuf Contact" for p in api("tel/contacts", {})))
     assert "nom ou un numéro" in api("tel/enregistrer", {"id": 0, "prenom": ""})["erreur"]
+    assert api("tel/favori", {"id": x["id"], "oui": True}) is True and api("tel/fiche", {"id": x["id"]})["favori"] is True
+    assert api("tel/supprimer", {"id": x["id"]}) is True
+    attendre("supprimé du PC, il n'est plus dans la liste", lambda: all(p["nom"] != "Neuf Contact" for p in api("tel/contacts", {})))
 
     assert any(x["fil"] == f["id"] for x in api("tel/chercher", {"q": "va demain"}))
     print("ok : recherche dans les messages")
@@ -109,6 +112,22 @@ try:
     parcourir(SORTIE)
     appels(SORTIE)
     mesurer()
+
+    # Un appel mené depuis le PC. Téléphone doit être l'appli d'appel.
+    adb("shell", "cmd", "role", "add-role-holder", "android.app.role.DIALER", "fr.echosystem")
+    en_cours = lambda: api("tel/appels", {})["liste"]
+    adb("emu", "gsm", "call", "0639981203")
+    a = attendre("le PC voit le téléphone sonner", en_cours)[0]
+    assert a["etat"] == "sonne" and a["nom"] == "Maman", a
+    assert api("tel/repondre", {}) is True
+    attendre("décroché depuis le PC", lambda: en_cours()[0]["etat"] == "actif")
+    assert api("tel/micro", {"coupe": True}) is True and api("tel/touche", {"t": "5"}) is True and api("tel/hautparleur", {"oui": True}) is True
+    attendre("micro coupé et haut-parleur mis depuis le PC", lambda: (lambda e: e["muet"] and e["hautparleur"])(api("tel/appels", {})))
+    capture(SORTIE, "38-appel-pris-du-pc")
+    assert api("tel/raccrocher", {}) is True
+    attendre("raccroché depuis le PC", lambda: not en_cours())
+    attendre("l'appel est dans le journal du PC", lambda: api("tel/journal", {})[0]["nom"] == "Maman")
+    adb("shell", "cmd", "role", "remove-role-holder", "android.app.role.DIALER", "fr.echosystem")
 
     # Une photo part en MMS, vers un faux opérateur. Android relit et range le message envoyé : son format est bon.
     galerie = re.findall(r"_id=(\d+)", base("content://media/external/images/media", "--projection", "_id"))[-1]  # la photo que parcourir() a enregistrée

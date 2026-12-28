@@ -1,6 +1,6 @@
 """Faux téléphone pour essayer l'interface du PC : noms et messages inventés.
 
-    python scripts/faux_tel.py <code du QR> <fichier>   quand <fichier> apparaît, un message arrive
+    python scripts/faux_tel.py <code du QR> <fichier>   chaque fois que <fichier> apparaît, un message arrive, ou un appel s'il contient « appel »
 """
 import asyncio, base64, io, json, math, os, pathlib, struct, sys, time, wave
 
@@ -79,8 +79,27 @@ MESSAGES = {
         m("m7", "recu", 5 * J - 2e5, "La liste", [dict(id="p22", type="text/x-log", nom="liste.txt", l=0, h=0)]), m("m8", "recu", 5 * J - 3e5, "", [dict(id="p20", type="video/mp4", nom="vue.mp4", l=540, h=960)])],
     -5: [m("r1", "recu", 5 * H, "On joue ce soir ?")],
 }
-FICHES = {1: dict(id=1, nom="Inès Martin", prenom="Inès", famille="Martin", entreprise="Lycée Paul-Valéry", poste="", photo="", favori=True, modifiable=True, compte="", anniversaire="2008-05-12", note="",
-                  nums=[dict(id=11, valeur="0639981201", etiquette="Mobile", modifiable=True)], mails=[dict(id=12, valeur="ines.martin@example.com", etiquette="Personnel", modifiable=True)], adresses=[])}
+
+
+def personne(i, nom, nums, photo="", favori=False, **k):
+    prenom, _, famille = nom.partition(" ")
+    return dict(dict(id=i, nom=nom, prenom=prenom, famille=famille, entreprise="", poste="", photo=photo, favori=favori, modifiable=True, compte="", anniversaire="", note="", mails=[], adresses=[],
+                     nums=[dict(id=i * 10 + n, valeur=v, etiquette=("Mobile", "Domicile")[n], modifiable=True) for n, v in enumerate(nums)]), **k)
+
+
+FICHES = {p["id"]: p for p in [
+    personne(1, "Inès Martin", ["0639981201"], favori=True, entreprise="Lycée Paul-Valéry", anniversaire="2008-05-12", mails=[dict(id=12, valeur="ines.martin@example.com", etiquette="Personnel", modifiable=True)]),
+    personne(2, "Lucas Bernard", ["0639981202"], "c2", True), personne(3, "Maman", ["0639981203", "0465000011"], favori=True), personne(8, "Mamie", ["0465712208"]), personne(9, "Maxime", ["0639985112", "0465000001"]),
+    personne(10, "Yanis Petit", ["0639981205"]), personne(11, "Chloé Robert", ["0639981206"]), personne(12, "Hugo Durand", ["0639981207"]), personne(13, "Zoé Laurent", ["0639981208"]), personne(14, "Adam Faure", ["0639981209"]),
+    personne(15, "Léa Moreau", ["0639981210"]), personne(16, "Nathan Girard", ["0639981211"]), personne(17, "Sarah Benali", ["0639981212"]), personne(18, "Élodie Blanc", ["0639981215"]), personne(19, "Tom Rousseau", ["0639981213"], modifiable=False)]}
+JOURNAL = [dict(id=100 + i, num=n, type=t, date=int(T0 - a), duree=d, nombre=k) for i, (n, t, a, d, k) in enumerate([
+    ("0639981203", 3, .6 * H, 0, 2), ("0639981201", 2, 2.2 * H, 312, 1), ("0467000000", 1, 5 * H, 45, 1), ("", 3, 7 * H, 0, 1), ("0639981202", 1, 1.1 * J, 1260, 1), ("0639981205", 2, 1.3 * J, 0, 1),
+    ("0639981203", 1, 2 * J, 4020, 3), ("0465712208", 2, 4 * J, 1920, 1), ("0639981208", 5, 9 * J, 0, 1)])]
+APPELS = dict(defaut=True, muet=False, hautparleur=False, liste=[])
+
+
+def qui(num):
+    return next((p for p in FICHES.values() if any(x["valeur"][-9:] == num[-9:] for x in p["nums"])), None) if num else None
 
 
 def resume(i):
@@ -108,6 +127,20 @@ async def main():
             compteurs[1] += 1
             return json.loads(entree.decrypt(c.to_bytes(12, "big"), b, None))
 
+        def sonner(num, etat):
+            p = qui(num) or dict(nom=num, photo="")
+            APPELS["liste"].append(dict(etat=etat, nom=p["nom"], num=num, photo=p["photo"], debut=0))
+
+        def appels():
+            return dict(APPELS, liste=[dict(x, depuis=int((time.time() - x["debut"]) * 1000) if x["debut"] else 0) for x in APPELS["liste"]])
+
+        async def decrocher():
+            await envoyer({"ev": "appels", "p": appels()})
+            await asyncio.sleep(2)
+            if APPELS["liste"]:
+                APPELS["liste"][0].update(etat="actif", debut=time.time())
+                await envoyer({"ev": "appels", "p": appels()})
+
         def repondre(q, a):
             if q == "fils":
                 return sorted((resume(i) for i in FILS), key=lambda f: -f["date"])
@@ -128,21 +161,46 @@ async def main():
                 FILS[a["fil"]].update(couleur=a["couleur"], fond=a["fond"])
                 return True
             if q == "contacts":
-                return [dict(id=i, nom=n, nums=x, photo=p, favori=False) for i, n, x, p in [(1, "Inès Martin", ["0639981201"], ""), (2, "Lucas Bernard", ["0639981202"], "c2"), (8, "Mamie", ["0465712208"], ""), (9, "Maxime", ["0639985112", "0465000001"], "")]]
+                simple = lambda s: s.lower().replace("é", "e")
+                return [dict(id=p["id"], nom=p["nom"], nums=[x["valeur"] for x in p["nums"]], photo=p["photo"], favori=p["favori"]) for p in sorted(FICHES.values(), key=lambda p: simple(p["nom"]))]
             if q == "chercher":
                 return [dict(x, fil=i) for i, l in MESSAGES.items() for x in l if a["q"].lower() in x["texte"].lower()][:20]
             if q == "fiche":
-                return FICHES[1] if a.get("num", "").endswith("981201") else dict(id=0)
+                return FICHES.get(a.get("id")) or qui(a.get("num")) or dict(id=0)
+            if q == "favori":
+                FICHES[a["id"]]["favori"] = a["oui"]
+                return True
+            if q == "supprimer":
+                del FICHES[a["id"]]
+                return True
+            if q == "journal":
+                return [dict(x, nom=(qui(x["num"]) or {}).get("nom", ""), photo=(qui(x["num"]) or {}).get("photo", "")) for x in JOURNAL]
             if q == "enregistrer":
-                f = FICHES[1]
+                f = FICHES.setdefault(a["id"] or max(FICHES) + 1, personne(a["id"] or max(FICHES) + 1, "", []))
                 f.update({k: a[k] for k in ("prenom", "famille", "entreprise", "note")}, nom=f"{a['prenom']} {a['famille']}".strip())
                 f["nums"] = [dict(id=x["id"] or 90 + i, valeur=x["valeur"], etiquette="Mobile", modifiable=True) for i, x in enumerate(a["nums"])]
+                f["mails"], f["adresses"] = ([dict(id=x["id"] or 70 + i, valeur=x["valeur"], etiquette="Personnel", modifiable=True) for i, x in enumerate(a[k])] for k in ("mails", "adresses"))
                 return f
+            if q in ("appels", "repondre", "raccrocher", "micro", "hautparleur", "touche"):
+                if q == "repondre":
+                    APPELS["liste"][0].update(etat="actif", debut=time.time())
+                elif q == "raccrocher":
+                    APPELS["liste"].clear()
+                    APPELS.update(muet=False, hautparleur=False)
+                elif q == "micro":
+                    APPELS["muet"] = a["coupe"]
+                elif q == "hautparleur":
+                    APPELS["hautparleur"] = a["oui"]
+                elif q == "touche":
+                    print("TOUCHE", a["t"], flush=True)
+                return appels()
             if q == "lu":
                 FILS[a["fil"]]["nonlus"] = 0
                 return True
             if q == "appeler":
                 print("APPEL", a["num"], flush=True)
+                sonner(a["num"], "appelle")
+                asyncio.create_task(decrocher())
                 return True
             raise KeyError(q)
 
@@ -150,7 +208,11 @@ async def main():
             q, a = p["m"], p.get("p") or {}
             if q != "envoyer":
                 await envoyer({"id": p["id"], "r": repondre(q, a)})
-                return await envoyer({"ev": "change"}) if q == "apparence" else None
+                if q in ("apparence", "favori", "supprimer", "enregistrer"):
+                    await envoyer({"ev": "change"})
+                if q in ("repondre", "raccrocher", "micro", "hautparleur"):
+                    await envoyer({"ev": "appels", "p": appels()})
+                return
             await asyncio.sleep(1)
             if "rate" in a["texte"]:
                 return await envoyer({"id": p["id"], "e": "Pas de réseau mobile."})
@@ -170,12 +232,20 @@ async def main():
             await envoyer({"ev": "change"})
 
         async def pousser():
-            while not os.path.exists(POUSSE):
-                await asyncio.sleep(.2)
-            MESSAGES[6].append(dict(m("s99", "recu", 0, "Tu passes prendre le pain ?"), date=maintenant()))
-            FILS[6]["nonlus"] = 1
-            await envoyer({"ev": "recu", "p": {"fil": 6, "nom": "Maman", "texte": "Tu passes prendre le pain ?"}})
-            await envoyer({"ev": "change"})
+            while True:
+                while not os.path.exists(POUSSE):
+                    await asyncio.sleep(.2)
+                await asyncio.sleep(.1)  # le temps qu'il soit écrit
+                quoi = open(POUSSE).read()
+                os.remove(POUSSE)
+                if quoi == "appel":
+                    sonner("0639981203", "sonne")
+                    await envoyer({"ev": "appels", "p": appels()})
+                    continue
+                MESSAGES[6].append(dict(m(f"s{time.time_ns()}", "recu", 0, "Tu passes prendre le pain ?"), date=maintenant()))
+                FILS[6]["nonlus"] = 1
+                await envoyer({"ev": "recu", "p": {"fil": 6, "nom": "Maman", "texte": "Tu passes prendre le pain ?"}})
+                await envoyer({"ev": "change"})
 
         await envoyer({"ev": "bonjour", "p": {"nom": "Xiaomi 14T"}})
         print("PC", await recevoir(), flush=True)

@@ -197,7 +197,7 @@ private fun LigneAppel(c: Appel) {
     val nom = if (c.num.isEmpty()) "Numéro masqué" else a.app.repertoire.nom(c.num)
     val manque = c.type == Calls.MISSED_TYPE
     Rangee({ if (c.num.isNotEmpty()) a.fiche(c.num, "a${c.id}") }, Modifier.padding(horizontal = 6.dp)) {
-        Avatar(nom, a.app.repertoire.qui(c.num)?.photo, 48.dp, Modifier.padding(start = 12.dp, top = 9.dp, bottom = 9.dp), vol = "a${c.id}")
+        Avatar(if (c.num.isEmpty()) "" else nom, a.app.repertoire.qui(c.num)?.photo, 48.dp, Modifier.padding(start = 12.dp, top = 9.dp, bottom = 9.dp), vol = "a${c.id}")
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Texte(if (c.nombre > 1) "$nom (${c.nombre})" else nom, style = Style.nom, couleur = if (manque) couleurs.rouge else couleurs.texte, lignes = 1)
             Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
