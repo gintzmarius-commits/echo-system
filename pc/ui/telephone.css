@@ -1,0 +1,59 @@
+/* Téléphone for Windows : les appels à gauche, le clavier ou l'appel en cours à droite. */
+#filtre { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; margin: 0 14px 12px; padding: 4px; border-radius: 22px; background: var(--appui); font-weight: 680; font-size: 14px; }
+#filtre button { height: 34px; padding: 0 18px; border-radius: 17px; z-index: 1; }
+#filtre i { --verre: light-dark(#ffffffb8, #ffffff24); position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc(50% - 4px); border-radius: 17px; transition: translate var(--ressort-duree) var(--ressort); }
+#filtre.manques i { translate: 100% 0; }
+nav li { position: relative; }
+nav li .extrait { display: flex; align-items: center; gap: 6px; }
+nav li .extrait .ic { width: 14px; height: 14px; }
+.manque :is(.nom, .extrait .ic) { color: var(--rouge); }
+nav li .vers { position: absolute; right: 8px; bottom: 5px; width: 36px; height: 36px; padding: 0; border-radius: 50%; display: grid; place-items: center; color: var(--lien); }
+nav li .vers .ic { width: 19px; height: 19px; }
+
+#clavier, #appel { position: absolute; inset: 0; display: grid; align-content: safe center; justify-items: center; padding: 20px 20px 34px; overflow: hidden auto; scrollbar-width: none; }
+#clavier { transition: translate var(--glisse-duree) var(--glisse); }
+@media (min-width: 900px) { main:has(> aside:not([hidden])) #clavier { translate: -193px 0; } } /* le volet d'un contact pousse le clavier */
+#numero { font-size: 34px; font-weight: 680; letter-spacing: -.01em; height: 1.4em; margin-bottom: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; user-select: text; }
+#numero.long { font-size: 24px; height: 1.98em; line-height: 1.98em; }
+#qui { position: absolute; top: 22px; display: flex; align-items: center; gap: 12px; text-align: left; padding: 8px 18px 8px 8px; border-radius: 30px; }
+#qui:hover { background: var(--appui); }
+#qui .pastille { --t: 42px; }
+#qui .discret { font-size: 13.5px; }
+#contact { --accent: light-dark(#0b63e5, #2468e4); --lien: light-dark(#0b5bd3, #7fb2ff); } /* le vert est pour appeler */
+.touches { display: grid; grid-template-columns: repeat(3, 72px); gap: 12px 24px; }
+.touches button { width: 72px; height: 72px; border-radius: 50%; display: grid; align-content: center; justify-items: center; font-size: 27px; font-weight: 580; line-height: 1.05; }
+.touches small { font-size: 10px; font-weight: 580; letter-spacing: .06em; height: 1em; color: var(--doux); }
+.lancer { display: grid; grid-template-columns: repeat(3, 72px); gap: 24px; align-items: center; justify-items: center; margin-top: 16px; }
+.lancer #lancer { width: 72px; height: 72px; }
+.lancer .ic { width: 27px; height: 27px; }
+#effacer { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; color: var(--doux); }
+#defaut { max-width: 44ch; text-align: center; font-size: 13.5px; margin-top: 18px; }
+
+#appel .pastille { --t: 128px; margin-bottom: 18px; }
+#appel h2 { font-size: 30px; text-align: center; overflow-wrap: anywhere; }
+#etat { font-size: 17px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.commandes, .decision { display: flex; justify-content: center; gap: 34px; margin-top: 30px; }
+:is(.commandes, .decision) button { display: grid; justify-items: center; gap: 8px; width: 92px; font-size: 13.5px; color: var(--doux); }
+:is(.commandes, .decision) .rond { width: 62px; height: 62px; color: var(--texte); }
+:is(.commandes, .decision) .ic { width: 25px; height: 25px; }
+.commandes [aria-pressed=true] .rond { --verre: var(--texte); color: var(--fond); }
+.decision { gap: 70px; }
+.decision .rond { width: 74px; height: 74px; color: #fff; }
+#appel .touches { margin-top: 22px; }
+#appel:not(.tapant) .touches, #appel.sonne .commandes, #appel:not(.sonne) #repondre, #appel.fini :is(.commandes, .decision, .touches) { display: none; }
+#appel.tapant :is(.pastille, p:last-child) { display: none; } /* les touches ont besoin de la place */
+#appel > p:last-child { margin-top: 26px; font-size: 13.5px; }
+@media (max-height: 760px) {
+  #appel .touches { grid-template-columns: repeat(3, 60px); gap: 9px 22px; }
+  #appel .touches button { width: 60px; height: 60px; font-size: 23px; }
+  #appel.tapant :is(.commandes, .decision) { margin-top: 18px; }
+}
+@media (max-height: 640px) {
+  .touches { grid-template-columns: repeat(3, 60px); gap: 9px 22px; }
+  .touches button { width: 60px; height: 60px; font-size: 23px; }
+  .lancer { grid-template-columns: repeat(3, 60px); gap: 22px; margin-top: 10px; }
+  .lancer #lancer { width: 60px; height: 60px; }
+  #numero { font-size: 28px; margin-bottom: 8px; }
+  #appel .pastille { --t: 84px; margin-bottom: 10px; }
+  .commandes, .decision { margin-top: 18px; }
+}

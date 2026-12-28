@@ -69,10 +69,10 @@ fun AccueilEcho(pc: String?, connecte: Boolean) {
         var garde by remember { mutableStateOf<Association?>(null) }
         propose?.let { garde = it }
         Feuille(d, propose != null, { propose = null }) {
-            garde?.let { g -> Question("Relier « ${g.nom} » ?", "Ce PC pourra lire et envoyer tous tes messages, voir tes contacts et lancer des appels. Accepte seulement si c'est le tien.", "Relier", { propose = null }) { a.app.relier(g) } }
+            garde?.let { g -> Question("Relier « ${g.nom} » ?", "Ce PC pourra lire et envoyer tous tes messages, modifier tes contacts, voir ton journal d'appels, passer et prendre des appels. Accepte seulement si c'est le tien.", "Relier", { propose = null }) { a.app.relier(g) } }
         }
         Feuille(d, mauvais, { mauvais = false }) { Question("Ce n'est pas le bon code", "Scanne celui qu'affiche Echo-system sur ton PC.", "Réessayer", { mauvais = false }) { scanner.launch(options()) } }
-        Feuille(d, retirer, { retirer = false }) { Question("Retirer $pc ?", "Ce PC n'aura plus accès à tes messages.", "Retirer", { retirer = false }, true) { a.app.relier(null) } }
+        Feuille(d, retirer, { retirer = false }) { Question("Retirer $pc ?", "Ce PC n'aura plus accès à tes messages, à tes contacts ni à tes appels.", "Retirer", { retirer = false }, true) { a.app.relier(null) } }
     }, couleurs.accent) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(top = 22.dp, bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Texte("Echo-system", Modifier.padding(horizontal = 24.dp).fillMaxWidth(), Style.titre)

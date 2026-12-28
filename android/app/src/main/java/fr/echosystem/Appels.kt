@@ -18,6 +18,9 @@ import android.telecom.TelecomManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.Executors
 
 /** Un appel tel que l'écran le montre. L'objet d'Android change sous nos pieds, celui-ci est une photo à un instant. */
 class AppelEnCours(val appel: Call, val nomReseau: String, val num: String, val etat: Int, val debut: Long, val conference: Boolean, val fusionnable: Boolean, val pausable: Boolean) {
@@ -47,7 +50,24 @@ object Appels {
 
     fun micro(coupe: Boolean) { service?.setMuted(coupe) }
     fun sortie(route: Int) { service?.setAudioRoute(route) }
+    fun hautParleur(oui: Boolean) = sortie(if (oui) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_WIRED_OR_EARPIECE)
     fun choisirCarte(a: AppelEnCours, h: PhoneAccountHandle) = a.appel.phoneAccountSelected(h, false)
+
+    private val touches = Executors.newSingleThreadExecutor()
+    /** Une touche du clavier pendant l'appel : « tapez 1 ». Trop brève, le serveur vocal ne l'entendrait pas. */
+    fun touche(c: Char, a: Call? = liste.value.firstOrNull { it.actif }?.appel) {
+        if (a != null) touches.execute { a.playDtmfTone(c); Thread.sleep(150); a.stopDtmfTone(); Thread.sleep(60) }
+    }
+
+    /** Pour le PC : les appels en cours, et si Téléphone a la main dessus. depuis : une durée, car les deux appareils n'ont pas la même heure. */
+    fun json(ctx: Context): JSONObject {
+        val rep = (ctx.applicationContext as Echo).repertoire
+        return JSONObject().put("defaut", parDefaut(ctx)).put("muet", son.value?.isMuted == true).put("hautparleur", son.value?.route == CallAudioState.ROUTE_SPEAKER)
+            .put("liste", JSONArray(liste.value.map { a ->
+                JSONObject().put("etat", when { a.sonne -> "sonne"; a.actif -> "actif"; a.pause -> "pause"; else -> "appelle" }).put("nom", ServiceAppels.nomAppel(ctx, a)).put("num", a.num)
+                    .put("photo", rep.qui(a.num)?.photo ?: "").put("depuis", if (a.debut > 0) System.currentTimeMillis() - a.debut else 0)
+            }))
+    }
 
     fun parDefaut(ctx: Context) = ctx.getSystemService(TelecomManager::class.java)?.defaultDialerPackage == ctx.packageName
 }

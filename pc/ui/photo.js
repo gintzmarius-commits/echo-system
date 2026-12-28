@@ -1,7 +1,13 @@
 // La photo ou la vidéo en grand : elle part de sa place dans la conversation et y retourne.
-import { $, signe } from "./base.js";
+import { $, garnir, signe } from "./base.js";
 import { DOUX, REBOND, venir, partir } from "./mouvement.js";
+import { vitrer } from "./verre.js";
 
+document.body.insertAdjacentHTML("beforeend", `<div id="photo" role="dialog" aria-label="En grand" hidden><img alt=""><video playsinline hidden></video>
+  <button class="rond verre touche" data-ic="Croix" aria-label="Fermer"></button><a class="rond verre touche" data-ic="Enregistrer" title="Enregistrer" aria-label="Enregistrer"></a>
+  <div id="lecture" class="verre" hidden><button aria-label="Lire"></button><input type="range" min="0" max="1" step="any" value="0" aria-label="Avancer dans la vidéo"><span></span><button data-ic="HautParleur" title="Couper le son" aria-label="Couper le son"></button></div></div>`);
+garnir($("#photo"));
+$("#photo").querySelectorAll(".verre").forEach(vitrer);
 const boite = $("#photo"), lien = boite.querySelector("a"), film = boite.querySelector("video"), barre = $("#lecture"), temps = barre.querySelector("input");
 barre.querySelector("button").append(signe());
 let grande = null, origine = null, base = null, zoom = 1, x = 0, y = 0;

@@ -52,18 +52,27 @@ pousse.write_text("")
 attendre("la goutte de verre arrive", goutte)  # les captures d'écran ne la voient pas : goutte_windows_test.go la photographie
 attendre("elle repart d'elle-même", lambda: not goutte())
 
-assert api("ouvrir", {}) is True
-time.sleep(10)
-capture("win-4-messages")
+# Un appel : elle reste tant que le téléphone sonne.
+pousse.write_text("appel")
+attendre("la goutte de l'appel arrive", goutte)
+time.sleep(9)
+assert goutte(), "la goutte est partie alors que le téléphone sonne encore"
+api("tel/raccrocher", {})
+attendre("elle repart quand il s'arrête", lambda: not goutte())
+
+for i, app in enumerate(("messages", "contacts", "telephone")):
+    assert api("ouvrir", {"app": app}) is True
+    time.sleep(10)
+    capture(f"win-{4 + i}-{app}")
 
 
 def fenetres():
-    t = subprocess.run(["powershell", "-c", "Get-Process echo-system,messages | Where MainWindowTitle | Select -Expand MainWindowTitle"], capture_output=True, text=True).stdout
+    t = subprocess.run(["powershell", "-c", "Get-Process echo-system,messages,contacts,telephone | Where MainWindowTitle | Select -Expand MainWindowTitle"], capture_output=True, text=True).stdout
     return sorted(t.split("\n"))
 
 
 avant = fenetres()
-assert any("Messages for Windows" in f for f in avant), avant
+assert all(any(t in f for f in avant) for t in ("Messages for Windows", "Contacts for Windows", "Téléphone for Windows")), avant
 subprocess.run([APPLI / "messages.exe"], timeout=20)
 assert fenetres() == avant, "une deuxième fenêtre s'est ouverte"
 print("ok : relancer Messages remet la fenêtre devant")

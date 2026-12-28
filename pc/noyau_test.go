@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -138,6 +139,41 @@ func TestAssociationEtQuestions(t *testing.T) {
 	}
 }
 
+// Une sonnerie s'arrête toujours : quand on décroche, et même si la liaison se coupe.
+func TestAppels(t *testing.T) {
+	n, srv := preparer(t)
+	notif := make(chan string, 4)
+	n.notifier = func(m avis) { notif <- fmt.Sprint(m.appel, " ", m.Nom) }
+	code, _ := n.associer()
+	tel, err := connecter(t, srv, code, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dire := func(liste string) {
+		tel.s.ecrire(paquet{Ev: "appels", P: json.RawMessage(`{"liste":[` + liste + `]}`)})
+	}
+	attendre := func(voulu string) {
+		t.Helper()
+		select {
+		case s := <-notif:
+			if s != voulu {
+				t.Fatalf("reçu %q au lieu de %q", s, voulu)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%q n'est pas arrivé", voulu)
+		}
+	}
+	dire(`{"etat":"sonne","nom":"Maman"}`)
+	attendre("true Maman")
+	dire(`{"etat":"actif","nom":"Maman"}`)
+	attendre("true ")
+	dire(``)
+	dire(`{"etat":"sonne","nom":"Zoé"}`)
+	attendre("true Zoé")
+	tel.s.ws.CloseNow()
+	attendre("true ")
+}
+
 func TestQRExpire(t *testing.T) {
 	n, srv := preparer(t)
 	code, _ := n.associer()
@@ -161,6 +197,19 @@ func TestPortLocalProtege(t *testing.T) {
 		return w.Code
 	}
 	bon := "127.0.0.1:" + portLocal
+	ouvrir := func(corps string) int {
+		r := httptest.NewRequest("POST", "/api/ouvrir", strings.NewReader(corps))
+		r.Host = "127.0.0.1:" + portLocal
+		r.AddCookie(&http.Cookie{Name: "echo", Value: n.cfg.Jeton})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	for _, corps := range []string{`{"app":"calc"}`, `{"app":"../x"}`, `{"app":"messages","num":"\" & calc"}`, `"messages"`} {
+		if c := ouvrir(corps); c != 400 {
+			t.Errorf("%s accepté : %d", corps, c)
+		}
+	}
 	if essai(bon, n.cfg.Jeton) != 200 || essai(bon, "") != 403 || essai(bon, "x") != 403 || essai("site.example", n.cfg.Jeton) != 403 {
 		t.Fatal("protection du port local incorrecte")
 	}

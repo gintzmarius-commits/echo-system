@@ -17,7 +17,11 @@ const (
 	margeGoutte   = 16.0 // jusqu'au bord de l'écran et à la barre des tâches
 	bordGoutte    = 46.0 // place pour l'ombre et les rebonds
 	dureeGoutte   = 6.0  // secondes
+	rayonBouton   = 24.0
 )
+
+// Refuser et répondre : leur centre, compté depuis le bord gauche de la goutte ouverte.
+var placeBoutons = [2]float64{274, 334}
 
 /* ---- Les mouvements : des ressorts */
 
@@ -39,6 +43,7 @@ type calque struct {
 type page struct {
 	fil                   int64
 	photo, titre, texte   calque
+	boutons               []calque // refuser, répondre
 	place, dTitre, dTexte ressort
 	hTitre, hTexte        float32 // leur place, comptée depuis le milieu de la goutte
 }
@@ -52,6 +57,7 @@ type goutte struct {
 	entree                     bool // elle monte encore, toute ronde
 	sortie                     int  // 1 : se referme, 2 : redescend
 	survol, prise, finie, jete bool
+	appel                      bool // le téléphone sonne : elle reste jusqu'à ce qu'il s'arrête
 }
 
 func nouvelleGoutte(ech float64, sombre bool) *goutte {
@@ -103,7 +109,7 @@ func (g *goutte) fermer(jetee bool) {
 // avancer fait vivre la goutte pendant s secondes et dit si quelque chose bouge encore.
 func (g *goutte) avancer(s float64) bool {
 	g.age += s
-	if !g.survol && !g.prise && !g.entree && g.sortie == 0 {
+	if !g.survol && !g.prise && !g.entree && !g.appel && g.sortie == 0 {
 		if g.reste -= s; g.reste <= 0 {
 			g.fermer(false)
 		}
@@ -163,6 +169,17 @@ func (g *goutte) lacher() (clic bool) {
 		g.fermer(true)
 	}
 	return math.Abs(x) < 4
+}
+
+// bouton : celui qui est sous x, en points depuis le bord gauche de la fenêtre. -1 s'il n'y en a pas.
+func (g *goutte) bouton(x float64) int {
+	cx, _, l, _ := g.forme()
+	for i, p := range placeBoutons {
+		if g.appel && math.Abs(x-(cx-l/2)-p) < rayonBouton+4 {
+			return i
+		}
+	}
+	return -1
 }
 
 /* ---- Le dessin */
@@ -373,6 +390,9 @@ func (g *goutte) dessiner(dst, fond []byte, l, h int) {
 				poser(dst[o:o+4], &p.photo, sous(x-gauche-16*ech), sous(y-haut+26*ech), d)
 				poser(dst[o:o+4], &p.titre, sous(x-gauche-82*ech), sous(y-haut-(float32(p.dTitre.x)+p.hTitre)*ech), d)
 				poser(dst[o:o+4], &p.texte, sous(x-gauche-82*ech), sous(y-haut-(float32(p.dTexte.x)+p.hTexte)*ech), d)
+				for i := range p.boutons {
+					poser(dst[o:o+4], &p.boutons[i], sous(x-gauche-float32(placeBoutons[i]-rayonBouton)*ech), sous(y-haut-float32(p.dTexte.x-rayonBouton)*ech), d)
+				}
 			}
 		}
 	}

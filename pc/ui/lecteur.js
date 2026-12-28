@@ -2,7 +2,7 @@
 import { $, el, icone, image, signe } from "./base.js";
 import { DOUX, REBOND, SORTIE, venir, partir, cascade, cadre } from "./mouvement.js";
 import { ouvrirPhoto } from "./photo.js";
-import { tel } from "./messages.js";
+import { tel } from "./commun.js";
 
 export const media = (p) => p.url ?? "/api/media/" + encodeURIComponent(p.id);
 export const minutes = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;

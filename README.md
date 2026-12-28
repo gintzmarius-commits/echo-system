@@ -5,7 +5,7 @@ Une suite pour relier ses appareils, quelle que soit leur marque.
 | Dossier | Contenu |
 |---|---|
 | `android/` | Echo-system, Messages, Téléphone et Contacts pour Android (Kotlin, Jetpack Compose), dans un seul APK |
-| `pc/` | Echo-system et Messages for Windows (Go, WebView2) ; l'interface est dans `pc/ui/` |
+| `pc/` | Echo-system, Messages, Téléphone et Contacts for Windows (Go, WebView2) ; l'interface est dans `pc/ui/` |
 | `logos/` | Les logos et les icônes, avec les programmes qui les produisent |
 | `scripts/` | Essais automatiques sur un vrai Windows et un Android émulé |
 

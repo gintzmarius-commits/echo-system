@@ -1,7 +1,7 @@
 // La couleur et le fond d'une conversation, choisis ici ou sur le téléphone. Mêmes noms, mêmes teintes et mêmes dessins que sur Android (Allure.kt).
 import { $, TEINTES, el, icone, image } from "./base.js";
 import { DOUX, NET, partir, venir, cadre } from "./mouvement.js";
-import { bandeau, tel } from "./messages.js";
+import { bandeau, tel } from "./commun.js";
 
 const FONDS = [["", "Uni"], ["courbes", "Courbes"], ["degrade", "Dégradé"], ["gouttes", "Gouttes"], ["vagues", "Vagues"]];
 const vive = (i) => (i ? TEINTES[i][1] : "#0b63e5"); // 0 : le bleu de l'appli

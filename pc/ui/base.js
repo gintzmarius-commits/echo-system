@@ -23,7 +23,8 @@ export function signe() {
   s.setAttribute("viewBox", "0 0 24 24");
   return s;
 }
-for (const e of document.querySelectorAll("[data-ic]")) e.prepend(icone(e.dataset.ic));
+export const garnir = (racine) => { for (const e of racine.querySelectorAll("[data-ic]")) e.prepend(icone(e.dataset.ic)); };
+garnir(document);
 
 // Met une liste à jour sans recréer ce qui n'a pas changé, pour que les animations ne sautent pas.
 // Chaque objet a une clé k ; creer(o) fabrique l'élément, habiller(e, o) le met à jour. Renvoie les nouveaux.
@@ -48,20 +49,22 @@ export const image = (id) => "/api/image/" + encodeURIComponent(id);
 
 // Mêmes teintes et même choix que sur Android (Theme.kt) : la même personne a la même couleur partout.
 export const TEINTES = ["#d3e4ff #0b57d0", "#e9ddff #6e3ad6", "#ffd8e8 #c2185b", "#ffdad5 #c5281f", "#ffdfc2 #b04a00", "#fde9a2 #835600", "#ccefd3 #12733a", "#c1eee8 #00766b", "#c8eafb #02709f", "#dde0ff #3d4ed1"].map((t) => t.split(" "));
+export function teinteDe(nom) {
+  let h = 0;
+  for (let i = 0; i < nom.length; i++) h = (Math.imul(31, h) + nom.charCodeAt(i)) | 0;
+  return (h & 0x7fffffff) % TEINTES.length;
+}
 export function pastille(e, nom, photo, groupe = false) {
   const pour = nom + "|" + (photo ?? "") + groupe;
   if (e.dataset.pour === pour) return e;
   e.dataset.pour = pour;
-  let h = 0;
-  for (let i = 0; i < nom.length; i++) h = (Math.imul(31, h) + nom.charCodeAt(i)) | 0;
-  const [pale, vif] = TEINTES[(h & 0x7fffffff) % TEINTES.length];
+  const [pale, vif] = TEINTES[teinteDe(nom)];
   e.style.setProperty("--pale", pale);
   e.style.setProperty("--vif", vif);
   const lettre = nom.trimStart().match(/^\p{L}/u)?.[0].toUpperCase();
   e.replaceChildren(groupe ? icone("Gens") : lettre ?? icone("Personne"));
-  if (!photo) return e;
-  const img = el("img", { src: image(photo), alt: "" });
-  img.onload = () => e.dataset.pour === pour && e.replaceChildren(img); // la lettre reste si la photo ne vient pas
+  // la photo se pose sur la lettre, quand sa ligne approche de l'écran ; la lettre reste si elle ne vient pas
+  if (photo) e.append(el("img", { loading: "lazy", src: image(photo), alt: "", onerror() { this.remove(); } }));
   return e;
 }
 

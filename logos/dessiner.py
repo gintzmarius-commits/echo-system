@@ -184,13 +184,12 @@ def main():
         calque = Image.new("RGBA", (432, 432))
         calque.alpha_composite(s.resize((290, 290), Image.LANCZOS), (71, 71))
         calque.save(RACINE / f"android/app/src/main/res/drawable-xxxhdpi/ic_{nom}.webp", quality=95, method=6)
-        if nom in ("echo", "messages"):
-            # Windows montre aussi ces logos en tout petit : le symbole y prend plus de place.
-            petit = tuile(s, 1.24)
-            tailles = [(petit if t <= 32 else entier).resize((t, t), Image.LANCZOS) for t in (256, 128, 64, 48, 32, 24, 16)]
-            tailles[0].save(RACINE / f"pc/winres/{'echo-system' if nom == 'echo' else nom}.ico", append_images=tailles[1:], sizes=[t.size for t in tailles])
-        if nom == "messages":
-            entier.resize((192, 192), Image.LANCZOS).save(RACINE / "pc/ui/messages.png")
+        # Windows montre aussi ces logos en tout petit : le symbole y prend plus de place.
+        petit = tuile(s, 1.24)
+        tailles = [(petit if t <= 32 else entier).resize((t, t), Image.LANCZOS) for t in (256, 128, 64, 48, 32, 24, 16)]
+        tailles[0].save(RACINE / f"pc/winres/{'echo-system' if nom == 'echo' else nom}.ico", append_images=tailles[1:], sizes=[t.size for t in tailles])
+        if nom != "echo":
+            entier.resize((192, 192), Image.LANCZOS).save(RACINE / f"pc/ui/{nom}.png")
 
 
 main()

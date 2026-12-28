@@ -1,7 +1,8 @@
 import { $, el, api, ecouter, icone, image, pastille, synchroniser } from "./base.js";
-import { VIF, DOUX, NET, REBOND, SORTIE, venir, partir, glisser, cadre, cascade, basculer, etirer } from "./mouvement.js";
-import { ouvrirContact, ouvrirGroupe, fermerContact } from "./contact.js";
-import { habiller } from "./allure.js";
+import { VIF, DOUX, NET, REBOND, venir, partir, glisser, cadre, cascade, basculer, etirer } from "./mouvement.js";
+import { DE_GAUCHE, SUR_PLACE, appeler, bandeau, chiffres, correspond, dateCourte, deplacerChoix, direEtat, estNumero, etroit, heure, joliNumero, memeNumero, minuit, moment, sansAccent, tel } from "./commun.js";
+import { fermerContact, hote, ouvrirContact, ouvrirGroupe } from "./contact.js";
+import { choixAllure, habiller } from "./allure.js";
 import { film, ouvrirDocument, silence, son } from "./lecteur.js";
 import { ouvrirPhoto } from "./photo.js";
 
@@ -16,39 +17,9 @@ let connecte = false;
 const vus = new Map(); // les messages des conversations déjà lues, pour les rouvrir aussitôt
 const brouillons = new Map(); // texte et pièces jointes pas encore envoyés, par conversation
 
-export const tel = (m, p) => api("tel/" + m, p);
-const heure = new Intl.DateTimeFormat("fr", { hour: "2-digit", minute: "2-digit" });
-const jourSemaine = new Intl.DateTimeFormat("fr", { weekday: "long" });
-const jourMois = new Intl.DateTimeFormat("fr", { day: "numeric", month: "short" });
-const jourAn = new Intl.DateTimeFormat("fr", { day: "numeric", month: "short", year: "numeric" });
-const etroit = matchMedia("(max-width: 720px)");
-const minuit = (d) => new Date(d).setHours(0, 0, 0, 0);
-const sansAccent = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-const chiffres = (s) => s.replace(/\D/g, "");
-const SUR_PLACE = { preventScroll: true }; // ce qui arrive en glissant est encore hors de l'écran : ne pas faire défiler la page vers lui
-const estNumero = (s) => /^\+?[\d\s().-]{3,}$/.test(s);
-export const joliNumero = (n) => {
-  const d = n.replace(/[^\d+]/g, "").replace(/^\+33/, "0");
-  return /^0\d{9}$/.test(d) ? d.match(/../g).join(" ") : n;
-};
-// +33 6 12… et 06 12… sont le même numéro
-const memeNumero = (a, b) => {
-  const [x, y] = [chiffres(a), chiffres(b)];
-  return x === y ? x !== "" || a === b : x.length >= 9 && y.length >= 9 && x.slice(-9) === y.slice(-9);
-};
 // Mêmes natures que sur Android (Modeles.kt).
 const nature = ({ type: t, nom = "" }) => (t.startsWith("image/") ? "Photo" : t.startsWith("video/") ? "Vidéo" : t.startsWith("audio/") || t === "application/ogg" ? "Message vocal" : t.includes("vcard") ? "Contact" : t.includes("pdf") ? "Document PDF"
   : (t.startsWith("text/") && !t.includes("calendar")) || /(json|xml)$/.test(t) || /\.(txt|csv|log|md|json|xml|ini)$/i.test(nom) ? "Texte" : "Fichier");
-
-function jour(d) {
-  const n = Math.round((minuit(Date.now()) - minuit(d)) / 864e5);
-  if (n <= 0) return "";
-  if (n === 1) return "Hier";
-  if (n < 7) return jourSemaine.format(d);
-  return (new Date(d).getFullYear() === new Date().getFullYear() ? jourMois : jourAn).format(d);
-}
-const dateCourte = (d) => { const j = jour(d); return !j ? heure.format(d) : /^\p{L}+$/u.test(j) && j !== "Hier" ? j.slice(0, 3) + "." : j; };
-const moment = (d) => { const j = jour(d) || "Aujourd'hui"; return `${j[0].toUpperCase()}${j.slice(1)} ${heure.format(d)}`; };
 
 /* ---- La liste */
 
@@ -71,11 +42,9 @@ function remplir(li, f, extrait, date, nonlu, clic) {
   b.querySelector("time").textContent = dateCourte(date);
   b.querySelector("i").ariaLabel = nonlu ? "non lu" : "";
 }
-const DE_GAUCHE = { translate: "-115% 0" };
 function dessinerFils() {
-  const q = sansAccent($("#chercher").value.trim());
-  const c = chiffres(q).replace(/^0+/, "");
-  const liste = fils.filter((f) => !q || (" " + sansAccent(f.nom)).includes(" " + q) || (c.length > 2 && f.nums.some((n) => chiffres(n).includes(c))));
+  const q = $("#chercher").value.trim(), voulu = correspond(q);
+  const liste = fils.filter(voulu);
   const ul = $("#fils");
   const premiere = !ul.children.length;
   const avant = premiere ? [] : [...ul.children].slice(0, 30).map((e) => [e, cadre(e)]);
@@ -92,21 +61,6 @@ function dessinerFils() {
   $("#rien").hidden = !q || liste.length > 0 || $("#trouves").children.length > 0;
   deplacerChoix();
 }
-// Une seule bulle suit la conversation choisie. Elle vient du bord de la liste, et y retourne quand rien n'est choisi.
-const choisie = () => $("#fils [aria-current=true]")?.parentElement;
-function deplacerChoix() {
-  const c = $("#choisi"), li = choisie();
-  if (!li) return void (c.hidden || partir(c, DE_GAUCHE, SORTIE).then(() => (c.hidden = !choisie())));
-  const nouvelle = c.hidden;
-  c.hidden = false;
-  const avant = cadre(c);
-  c.style.height = li.offsetHeight + "px";
-  c.style.transform = `translateY(${$("#fils").offsetTop + li.offsetTop}px)`;
-  if (nouvelle) return void venir(c, DE_GAUCHE);
-  if (Math.abs(avant.y - cadre(c).y) < 1) return;
-  glisser(c, avant, NET);
-}
-
 // Le téléphone cherche aussi dans le texte des messages.
 let recherche = 0;
 function trouver(l, q) {
@@ -476,14 +430,10 @@ $("#texte").onkeydown = (e) => {
 
 /* ---- Contact et appel */
 
-export async function appeler(num) {
-  bandeau("Appel en cours de lancement…");
-  await tel("appeler", { num }).then(() => bandeau(`Le téléphone appelle ${joliNumero(num)}`, 5000), (e) => bandeau(e.message, 6000));
-}
 $("#appeler").onclick = () => appeler(actif.nums[0]);
-$("#entete").onclick = () => (actif.nums.length === 1 && !actif.app ? ouvrirContact(actif.nums[0], actif.nom, actif.photo) : ouvrirGroupe(actif));
-/** La conversation affichée, si le téléphone la connaît déjà. */
-export const courante = () => (actif?.id ? actif : null);
+$("#entete").onclick = () => (actif.nums.length === 1 && !actif.app ? ouvrirContact({ num: actif.nums[0], nom: actif.nom, photo: actif.photo }) : ouvrirGroupe(actif));
+hote.ecrire = (num, nom) => { fermerContact(); ecrireA(num, nom); };
+hote.allure = () => actif?.id && choixAllure(actif);
 
 /* ---- Nouveau message */
 
@@ -500,13 +450,15 @@ async function nouveau() {
 }
 $("#nouveau").onclick = nouveau;
 /** Écrire à ce numéro : la conversation existante, ou une nouvelle. */
-export function ecrireA(num, nom) { choisir({ nom, num }); }
+function ecrireA(num, nom) {
+  const p = contacts?.find((p) => p.nums.some((n) => memeNumero(n, num)));
+  choisir({ nom: nom ?? p?.nom ?? joliNumero(num), photo: p?.photo, num });
+}
 
 let choix = 0;
 function propositions() {
-  const v = $("#a").value.trim(), q = sansAccent(v), c = chiffres(v).replace(/^0+/, "");
-  const l = (contacts ?? []).flatMap((p) => p.nums.map((num) => ({ nom: p.nom, photo: p.photo, num })))
-    .filter((p) => !v || (" " + sansAccent(p.nom)).includes(" " + q) || (c.length > 2 && chiffres(p.num).includes(c))).slice(0, 40);
+  const v = $("#a").value.trim();
+  const l = (contacts ?? []).flatMap((p) => p.nums.map((num) => ({ nom: p.nom, photo: p.photo, num, nums: [num] }))).filter(correspond(v)).slice(0, 40);
   if (estNumero(v) && !l.some((p) => memeNumero(p.num, v))) l.unshift({ nom: joliNumero(v), num: v });
   return l;
 }
@@ -573,10 +525,16 @@ addEventListener("blur", lecture);
 
 /* ---- Arrivée des événements */
 
-let aOuvrir = Number(new URLSearchParams(location.search).get("fil")) || null;
-function ouvrirDemande() {
+const demande = new URLSearchParams(location.search);
+let aOuvrir = Number(demande.get("fil")) || null, aEcrire = demande.get("num");
+async function ouvrirDemande() {
   const f = fils.find((f) => f.id === aOuvrir);
   if (f) { aOuvrir = null; ouvrir(f); }
+  if (!aEcrire || !connecte) return;
+  const num = aEcrire;
+  aEcrire = null;
+  contacts ??= await tel("contacts").catch(() => null);
+  ecrireA(num);
 }
 async function toutCharger() {
   try {
@@ -588,25 +546,16 @@ async function toutCharger() {
     bandeau(e.message, 6000);
   }
 }
-let minuterie = 0;
-/** Une phrase au-dessus du champ de texte. duree : en ms, sinon elle reste. */
-export function bandeau(t, duree = 0) {
-  clearTimeout(minuterie);
-  if (t) $("#bandeau").textContent = t;
-  basculer($("#bandeau"), !!t, { translate: "0 180px" });
-  if (t && duree) minuterie = setTimeout(() => bandeau(horsLigne), duree);
-}
-let horsLigne = "";
 ecouter("messages", {
   etat(e) {
     connecte = e.connecte;
     $("#envoyer").disabled = !connecte;
-    horsLigne = connecte ? "" : e.relie ? `${e.nom} n'est pas joignable. Même Wi-Fi que le PC ?` : "Relie un téléphone dans Echo-system.";
-    bandeau(horsLigne);
+    direEtat(e);
     if (!e.relie) { fils = []; contacts = null; vus.clear(); changer(null); dessinerFils(); }
     if (connecte) { contacts = null; toutCharger(); }
     lecture();
   },
   change: toutCharger,
   ouvrir(id) { aOuvrir = id; ouvrirDemande(); },
+  ecrire(num) { aEcrire = num; ouvrirDemande(); },
 });

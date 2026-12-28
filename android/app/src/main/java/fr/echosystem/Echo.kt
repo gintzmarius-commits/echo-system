@@ -24,6 +24,13 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import fr.echosystem.ui.Activite
 import fr.echosystem.ui.Survol
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 
 object Reglages {
     private fun p(c: Context) = c.getSharedPreferences("echo", Context.MODE_PRIVATE)
@@ -86,6 +93,7 @@ class EchoService : Service() {
     private lateinit var lien: Lien
     private val app get() = application as Echo
     private val envoi: (String, Any?) -> Unit = { ev, p -> if (ev == "recu" || ev == "change") lien.envoyer(ev, p) }
+    private val portee = CoroutineScope(Dispatchers.IO)
     private val reseau = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(n: Network) = lien.reveiller()
     }
@@ -96,10 +104,13 @@ class EchoService : Service() {
             connecte = lien.connecte
             getSystemService(NotificationManager::class.java).notify(1, notification())
             app.boite.annoncer("telephone")
+            if (connecte && Appels.liste.value.isNotEmpty()) lien.envoyer("appels", Appels.json(this)) // l'appel a pu arriver avant la liaison
         }
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel("lien", "Liaison avec le PC", NotificationManager.IMPORTANCE_LOW))
         app.boite.ecouter(envoi)
+        portee.launch { combine(Appels.liste, Appels.son) { _, _ -> Appels.json(this@EchoService) }.collect { lien.envoyer("appels", it) } }
+        portee.launch { app.journal.liste.filterNotNull().drop(1).collect { lien.envoyer("journal", null) } }
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(reseau)
     }
 
@@ -112,11 +123,12 @@ class EchoService : Service() {
     private fun notification() = NotificationCompat.Builder(this, "lien")
         .setSmallIcon(R.drawable.ic_petit)
         .setContentTitle((Reglages.pc(this)?.nom ?: "PC").let { if (lien.connecte) "Relié à $it" else "En attente de $it" })
-        .setContentText(if (lien.connecte) "Ce PC peut lire et envoyer tes messages." else "La liaison revient toute seule sur le même Wi-Fi.")
+        .setContentText(if (lien.connecte) "Ce PC a accès à tes messages, contacts et appels." else "La liaison revient toute seule sur le même Wi-Fi.")
         .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, EchoActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
         .setOngoing(true).setShowWhen(false).build()
 
     override fun onDestroy() {
+        portee.cancel()
         lien.arreter()
         connecte = false
         app.boite.oublier(envoi)

@@ -8,8 +8,10 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"io/fs"
+	"log"
 	"mime"
 	"net/http"
 	"net/url"
@@ -31,6 +33,7 @@ var (
 	typesImage = regexp.MustCompile(`^image/(jpeg|jpg|png|gif|webp|bmp)$`)
 	typesMedia = regexp.MustCompile(`^((audio|video)/[a-z0-9.+-]+|application/ogg)$`)
 	lienSur    = regexp.MustCompile(`^(https?://|mailto:)[^\s"<>]+$`)
+	numeroSur  = regexp.MustCompile(`^[+\d\s().*#-]{0,40}$`)
 )
 
 type media struct {
@@ -114,8 +117,22 @@ func (n *noyau) web() http.Handler {
 		repondreJSON(w, true, err)
 	})
 
+	// Ouvre une autre fenêtre de la suite, ou la remet devant. num : à qui écrire.
 	mux.HandleFunc("POST /api/ouvrir", func(w http.ResponseWriter, r *http.Request) {
-		repondreJSON(w, true, lancer("messages"))
+		var p struct{ App, Num string }
+		if json.NewDecoder(r.Body).Decode(&p) != nil || titres[p.App] == "" || !numeroSur.MatchString(p.Num) {
+			http.Error(w, "requête invalide", http.StatusBadRequest)
+			return
+		}
+		if p.Num != "" {
+			n.diffuser("ecrire", p.Num) // si Messages est déjà ouvert
+		}
+		err := lancer(p.App, "--num", p.Num)
+		if err != nil {
+			log.Print("ouverture : ", err)
+			err = fmt.Errorf("%s ne s'ouvre pas. Réinstalle Echo-system.", titres[p.App])
+		}
+		repondreJSON(w, true, err)
 	})
 
 	// Un lien reçu dans un message s'ouvre dans le navigateur, jamais dans nos fenêtres.
@@ -237,9 +254,9 @@ func (n *noyau) proteger(h http.Handler) http.Handler {
 		bon := func(s string) bool { return subtle.ConstantTimeCompare([]byte(s), []byte(n.cfg.Jeton)) == 1 }
 		if r.URL.Path == "/entrer" && bon(r.URL.Query().Get("jeton")) {
 			http.SetCookie(w, &http.Cookie{Name: "echo", Value: n.cfg.Jeton, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
-			vers := "/"
-			if r.URL.Query().Get("app") == "messages" {
-				vers = "/messages.html?fil=" + url.QueryEscape(r.URL.Query().Get("fil"))
+			vers, q := "/", r.URL.Query()
+			if app := q.Get("app"); app != "echo-system" && titres[app] != "" {
+				vers = "/" + app + ".html?" + html.EscapeString(url.Values{"fil": q["fil"], "num": q["num"]}.Encode())
 			}
 			// Page intermédiaire : avec SameSite=Strict, une simple redirection peut perdre le cookie.
 			w.Header().Set("Content-Type", "text/html")
