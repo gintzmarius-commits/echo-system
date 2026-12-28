@@ -182,7 +182,9 @@ fun BoxScope.Voile(hauteur: Dp = 18.dp) {
     val f = couleurs.fond
     Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(f.copy(alpha = .94f)))
-        Box(Modifier.fillMaxWidth().height(hauteur).background(Brush.verticalGradient(0f to f.copy(alpha = .94f), .4f to f.copy(alpha = .8f), .72f to f.copy(alpha = .42f), 1f to f.copy(alpha = 0f))))
+        // deux dégradés simples plutôt qu'un seul à plusieurs couleurs, qui fait planter l'émulateur
+        Box(Modifier.fillMaxWidth().height(hauteur * .4f).background(Brush.verticalGradient(listOf(f.copy(alpha = .94f), f.copy(alpha = .8f)))))
+        Box(Modifier.fillMaxWidth().height(hauteur * .6f).background(Brush.verticalGradient(listOf(f.copy(alpha = .8f), f.copy(alpha = 0f)))))
     }
 }
 
