@@ -1,0 +1,25 @@
+--------- beginning of main
+--------- beginning of system
+12-28 16:31:10.363  1904  2413 E ActivityManager: Sending non-protected broadcast com.android.systemui.demo from system 2065:com.android.systemui/u0a115 pkg com.android.systemui
+12-28 16:31:10.363  1904  2413 E ActivityManager: java.lang.Throwable
+12-28 16:31:10.363  1904  2413 E ActivityManager: 	at com.android.server.am.ActivityManagerService.checkBroadcastFromSystem(ActivityManagerService.java:14783)
+12-28 16:31:10.363  1904  2413 E ActivityManager: 	at com.android.server.am.ActivityManagerService.broadcastIntentLocked(ActivityManagerService.java:15330)
+12-28 16:31:10.363  1904  2413 E ActivityManager: 	at com.android.server.am.ActivityManagerService.broadcastIntentLocked(ActivityManagerService.java:14800)
+12-28 16:31:10.363  1904  2413 E ActivityManager: 	at com.android.server.am.ActivityManagerService.broadcastIntent(ActivityManagerService.java:15566)
+12-28 16:31:10.363  1904  2413 E ActivityManager: 	at android.app.IActivityManager$Stub.onTransact(IActivityManager.java:1950)
+12-28 16:31:10.363  1904  2413 E ActivityManager: 	at com.android.server.am.ActivityManagerService.onTransact(ActivityManagerService.java:2741)
+12-28 16:31:10.363  1904  2413 E ActivityManager: 	at android.os.Binder.execTransactInternal(Binder.java:1021)
+12-28 16:31:10.363  1904  2413 E ActivityManager: 	at android.os.Binder.execTransact(Binder.java:994)
+12-28 16:31:10.410  1904  2413 E ActivityManager: Sending non-protected broadcast com.android.systemui.demo from system 2065:com.android.systemui/u0a115 pkg com.android.systemui
+12-28 16:31:10.410  1904  2413 E ActivityManager: java.lang.Throwable
+12-28 16:31:10.410  1904  2413 E ActivityManager: 	at com.android.server.am.ActivityManagerService.checkBroadcastFromSystem(ActivityManagerService.java:14783)
+12-28 16:31:10.410  1904  2413 E ActivityManager: 	at com.android.server.am.ActivityManagerService.broadcastIntentLocked(ActivityManagerService.java:15424)
+12-28 16:31:10.410  1904  2413 E ActivityManager: 	at com.android.server.am.ActivityManagerService.broadcastIntentLocked(ActivityManagerService.java:14800)
+12-28 16:31:10.410  1904  2413 E ActivityManager: 	at com.android.server.am.ActivityManagerService.broadcastIntent(ActivityManagerService.java:15566)
+12-28 16:31:10.410  1904  2413 E ActivityManager: 	at android.app.IActivityManager$Stub.onTransact(IActivityManager.java:1950)
+12-28 16:31:10.410  1904  2413 E ActivityManager: 	at com.android.server.am.ActivityManagerService.onTransact(ActivityManagerService.java:2741)
+12-28 16:31:10.410  1904  2413 E ActivityManager: 	at android.os.Binder.execTransactInternal(Binder.java:1021)
+12-28 16:31:10.410  1904  2413 E ActivityManager: 	at android.os.Binder.execTransact(Binder.java:994)
+12-28 16:31:46.282  5604  5638 I Echo    : photo : c2.101 puis c2.102
+12-28 16:31:59.137  5604  5638 I Echo    : semis fini
+12-28 16:32:11.082  5604  6302 I Echo    : cartes rangées

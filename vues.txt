@@ -1,0 +1,20 @@
+ok : contacts, messages et appels créés
+capture 60-pay-vide
+ok : une image et un PDF ont donné leur code
+capture 61-pay
+ok : touché Piscine
+ok : touché Boulangerie du port
+capture 62-barres
+ok : touché Piscine
+capture 63-qr
+ok : touché Train pour Montpellier
+capture 64-aztec
+ok : touché Ajouter une carte
+capture 65-ajouter
+ok : touché Taper le numéro
+ok : touché Nom
+ok : touché Numéro sous le code-barres
+ok : touché Enregistrer
+capture 66-carte-bancaire-refusee
+capture 99-fin
+ÉCHEC : « Couleur 3 » n'est pas à l'écran. Il y a : ['Cinema', 'Cinema', 'Note : date, place…', 'CINE-00731', 'En code-barres', 'Touche pour changer', 'Annuler', 'Nouvelle carte', 'Enregistrer']
