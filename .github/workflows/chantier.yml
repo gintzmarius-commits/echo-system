@@ -1,0 +1,27 @@
+name: Chantier
+on:
+  push:
+    branches: [chantier-win]
+permissions:
+  contents: write
+concurrency: { group: chantier-win, cancel-in-progress: true }
+jobs:
+  goutte:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: pc/go.mod, cache-dependency-path: pc/go.sum }
+      - run: pip install -q pillow
+      - shell: bash
+        env: { PYTHONUTF8: 1, ECHO_IMAGES: 'D:\images' }
+        run: |
+          mkdir -p /d/images
+          python scripts/fond_windows.py &
+          sleep 6
+          cd pc && go test -count=1 -run Goutte -v . > /d/images/essai.txt 2>&1; tail -40 /d/images/essai.txt
+      - if: always()
+        shell: bash
+        run: |
+          cd /d/images && git init -q -b vues-win && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vues-win

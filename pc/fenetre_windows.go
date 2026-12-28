@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"log"
 	"os/exec"
 	"path/filepath"
@@ -156,7 +157,8 @@ const (
 	msgDetruire = 0x2
 )
 
-// zoneNotification affiche l'icône près de l'horloge et les notifications de messages.
+// zoneNotification affiche l'icône près de l'horloge et les notifications de messages : une goutte de verre, ou celle de Windows
+// quand on ne veut pas être dérangé (elle va alors directement dans son centre de notifications).
 func zoneNotification(n *noyau) {
 	runtime.LockOSThread()
 	inst, _, _ := pGetModule.Call(0)
@@ -180,6 +182,10 @@ func zoneNotification(n *noyau) {
 		if err := lancer(nom, args...); err != nil {
 			log.Print(err)
 		}
+	}
+	ouvrirFil := func(fil int64) {
+		n.diffuser("ouvrir", fil)
+		ouvrir("messages", "--fil", strconv.FormatInt(fil, 10))
 	}
 	menu := func() {
 		m, _, _ := pCreatePopupMenu.Call()
@@ -210,9 +216,7 @@ func zoneNotification(n *noyau) {
 			case clicDroit:
 				menu()
 			case clicBulle:
-				fil := dernierFil.Load()
-				n.diffuser("ouvrir", fil)
-				ouvrir("messages", "--fil", strconv.FormatInt(fil, 10))
+				ouvrirFil(dernierFil.Load())
 			}
 			return 0
 		case msgDetruire:
@@ -233,17 +237,22 @@ func zoneNotification(n *noyau) {
 	hwnd, _, _ = pCreateWindow.Call(0, uintptr(unsafe.Pointer(c.nom)), uintptr(unsafe.Pointer(c.nom)), 0, 0, 0, 0, 0, 0, 0, inst, 0)
 	poser()
 
+	verre, err := nouvelleVitrine(inst, ouvrirFil)
+	if err != nil {
+		log.Print("pas de goutte de verre : ", err)
+	}
 	n.mu.Lock()
-	n.notifier = func(titre, texte string, fil int64) {
-		dernierFil.Store(fil)
+	n.notifier = func(r avis) {
+		if err == nil && peutDeranger() {
+			verre.arrivee <- r
+			return
+		}
+		dernierFil.Store(r.Fil)
 		d := base(nifInfo)
 		d.drapeauxInfo = 0x4 | 0x20 // notre icône, en grand
 		d.iconeGrande = icone
-		copier(d.titre[:], titre)
-		if texte == "" {
-			texte = "Nouveau message"
-		}
-		copier(d.info[:], texte)
+		copier(d.titre[:], r.Nom)
+		copier(d.info[:], cmp.Or(r.Texte, "Nouveau message"))
 		if ok, _, err := pNotifyIcon.Call(1, uintptr(unsafe.Pointer(&d))); ok == 0 {
 			log.Printf("notification refusée : %v", err)
 		}

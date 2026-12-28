@@ -31,6 +31,7 @@ main { position: relative; min-width: 0; min-height: 0; }
 .fil { margin-top: auto; display: flex; flex-direction: column; }
 .sortie .fil { position: absolute; margin: 0; }
 #fond { position: absolute; inset: 0; overflow: hidden; }
+#fond:not([data-choix]) { display: none; } /* uni, tant qu'on n'a rien choisi */
 /* deux grandes courbes pâles, de la couleur du contact : le fond reste calme, et le verre a des lignes à courber */
 .courbe { --ton: light-dark(color-mix(in srgb, var(--pale, #d3e4ff) var(--p), var(--fond)), color-mix(in srgb, var(--vif, #0b57d0) calc(var(--p) * .42), var(--fond))); position: absolute; width: 76%; aspect-ratio: 1; border-radius: 50%; background: var(--ton); pointer-events: none; --p: 52%; }
 .courbe:first-child { left: 42%; bottom: calc(100% - 172px); --dehors: 20% -60%; }

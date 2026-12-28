@@ -93,7 +93,7 @@ func preparer(t *testing.T) (*noyau, *httptest.Server) {
 func TestAssociationEtQuestions(t *testing.T) {
 	n, srv := preparer(t)
 	notif := make(chan string, 1)
-	n.notifier = func(nom, texte string, fil int64) { notif <- nom + "|" + texte }
+	n.notifier = func(m avis) { notif <- m.Nom + "|" + m.Texte }
 	code, _ := n.associer()
 
 	if _, err := connecter(t, srv, code, true); err == nil {
