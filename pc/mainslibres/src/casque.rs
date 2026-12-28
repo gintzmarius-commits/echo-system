@@ -3,12 +3,13 @@
 //!   reçu : « pause », « reprendre », « lacher AABBCCDDEEFF », « prendre AABBCCDDEEFF »
 //!   écrit : « casque AABBCCDDEEFF 1 AABB…,CCDD… » : les écouteurs connectés ici ou « - », si de la musique joue, et tous ceux que Windows connaît
 //!           « casque-fait 1 » : l'ordre est exécuté, 0 s'il n'a pas marché
+//!           « casque-note … » : pour le journal
 
 use super::{attendre, dire_ligne};
 use std::collections::HashMap;
 use std::ptr::null_mut;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
-use std::thread::sleep;
+use std::thread::{sleep, spawn};
 use std::time::{Duration, Instant};
 use windows::core::{Interface, Result, GUID};
 use windows::Foundation::TypedEventHandler;
@@ -115,29 +116,66 @@ impl Casque {
     }
 
     /// Connecte ou déconnecte ces écouteurs. Windows répond tout de suite et agit ensuite : on regarde s'ils ont suivi.
+    /// Pour les connecter, on les appelle sans arrêt : tant que l'autre appareil les tient, et quelques secondes après, ils ne répondent pas.
     fn basculer(&mut self, adresse: &str, connecter: bool) -> bool {
         let ordre = if connecter { KSPROPERTY_ONESHOT_RECONNECT } else { KSPROPERTY_ONESHOT_DISCONNECT };
         let ordre = KSIDENTIFIER { Anonymous: KSIDENTIFIER_0 { Anonymous: KSIDENTIFIER_0_0 { Set: KSPROPSETID_BtAudio, Id: ordre.0 as u32, Flags: KSPROPERTY_TYPE_GET } } };
-        let fin = Instant::now() + Duration::from_secs(if connecter { 12 } else { 5 });
-        let mut encore = Instant::now();
+        let debut = Instant::now();
+        let note = |quoi: String| dire_ligne(&format!("casque-note {:.1} s : {quoi}", debut.elapsed().as_secs_f32()));
+        let duree = Duration::from_secs(if connecter { 25 } else { 5 });
+        let cible = u64::from_str_radix(adresse, 16).unwrap_or(0);
+        let mut appel = connecter.then(|| spawn(move || appeler(cible)));
+        let mut encore = debut;
         loop {
             let l: Vec<_> = self.sorties().unwrap_or_default().into_iter().filter(|(s, _)| s.adresse == adresse).collect();
             if l.iter().any(|(_, active)| *active) == connecter {
+                note(format!("{} sorties, {}", l.len(), if connecter { "connectés" } else { "déconnectés" }));
                 return !l.is_empty();
             }
-            if Instant::now() > fin {
+            if debut.elapsed() > duree {
+                note(format!("{} sorties, abandon", l.len()));
                 return false;
+            }
+            if appel.as_ref().is_some_and(|a| a.is_finished()) {
+                let code = appel.take().unwrap().join().unwrap_or(-1);
+                note(format!("appel {code}"));
+                if repond(code) {
+                    encore = Instant::now(); // la liaison radio est ouverte, c'est le moment
+                }
+                appel = Some(spawn(move || { sleep(Duration::from_millis(700)); appeler(cible) }));
             }
             if Instant::now() >= encore {
                 for (s, _) in &l {
                     let mut n = 0;
-                    unsafe { let _ = s.commande.KsProperty(&ordre, size_of::<KSIDENTIFIER>() as u32, null_mut(), 0, &mut n); }
+                    let r = unsafe { s.commande.KsProperty(&ordre, size_of::<KSIDENTIFIER>() as u32, null_mut(), 0, &mut n) };
+                    note(format!("demande {}", r.map_or_else(|e| format!("{:#x}", e.code().0), |_| "acceptée".into())));
                 }
                 encore = Instant::now() + Duration::from_secs(4);
             }
             sleep(Duration::from_millis(120));
         }
     }
+}
+
+/// Ouvre la liaison radio avec cette adresse, et renvoie l'erreur de Windows : il y en a toujours une, car le service demandé n'existe pas.
+/// Bloque jusqu'à la réponse, ou environ cinq secondes s'il n'y en a pas.
+fn appeler(adresse: u64) -> i32 {
+    use windows::Win32::Devices::Bluetooth::{AF_BTH, BTHPROTO_RFCOMM, SOCKADDR_BTH};
+    use windows::Win32::Networking::WinSock::{closesocket, connect, socket, WSAGetLastError, WSAStartup, SOCK_STREAM, WSADATA};
+    unsafe {
+        WSAStartup(0x202, &mut WSADATA::default());
+        let Ok(s) = socket(AF_BTH as i32, SOCK_STREAM, BTHPROTO_RFCOMM as i32) else { return WSAGetLastError().0 };
+        let a = SOCKADDR_BTH { addressFamily: AF_BTH, btAddr: adresse, serviceClassId: GUID::from_u128(0x5b7d1e0c_93a4_4f0e_8c55_2f6e1f0a7b31), port: 0 };
+        let r = connect(s, &a as *const _ as _, size_of::<SOCKADDR_BTH>() as i32);
+        let code = if r == 0 { 0 } else { WSAGetLastError().0 };
+        closesocket(s);
+        code
+    }
+}
+
+/// Les écouteurs ont-ils répondu ? Non si la radio est coupée ou l'attente dépassée.
+fn repond(code: i32) -> bool {
+    !matches!(code, -1 | 10050 | 10051 | 10060 | 10064 | 10065)
 }
 
 /// Le boîtier auquel appartient cette sortie : le même pour toutes celles d'un casque.
@@ -217,6 +255,11 @@ fn parler(c: &mut Casque, dit: &mut String) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn repond() {
+        assert!(super::repond(10049) && !super::repond(10060));
+    }
+
     #[test]
     fn adresse_dans_le_chemin() {
         let a = |s| super::adresse(s);
