@@ -65,7 +65,8 @@ object Fluidite : Window.OnFrameMetricsAvailableListener {
         ecarts.sort()
         rythme = (1e9 / ecarts[LOT / 2]).roundToInt()
         retard = tardives / LOT.toFloat()
-        if (lourdes > LOT / 6 && niveau > 0 && !BuildConfig.ESSAI) { // l'émulateur des essais n'a pas de carte graphique : il finirait toujours à 0 niveau--; reglages?.edit()?.clear()?.putInt("niveau ${BuildConfig.VERSION_CODE}", niveau)?.apply() }
+        // l'émulateur des essais n'a pas de carte graphique : il finirait toujours à 0
+        if (lourdes > LOT / 6 && niveau > 0 && !BuildConfig.ESSAI) { niveau--; reglages?.edit()?.clear()?.putInt("niveau ${BuildConfig.VERSION_CODE}", niveau)?.apply() }
         n = 0
         tardives = 0
         lourdes = 0

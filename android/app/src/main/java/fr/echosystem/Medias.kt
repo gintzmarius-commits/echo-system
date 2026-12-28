@@ -303,6 +303,7 @@ object Medias {
 
     /** Type et contenu d'une pièce pour le PC. Une photo énorme est réduite : la liaison coupe au-delà de 16 Mo. */
     fun pourPC(ctx: Context, id: String): Pair<String, ByteArray> {
+        if ('#' in id) return "image/jpeg" to ByteArrayOutputStream().also { feuille(ctx, id, 1800).compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
         val type = type(ctx, id)
         if (type in AMR) return "audio/wav" to wav(ctx, id)
         val b = octets(ctx, id)

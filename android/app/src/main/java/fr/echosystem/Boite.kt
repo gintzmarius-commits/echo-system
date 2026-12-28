@@ -475,8 +475,9 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
                 val texte = p.getString("texte")
                 envoyer(p.optJSONArray("a")?.textes() ?: listOf(p.getString("a")), texte, p.optLong("fil"), if (pieces.isEmpty()) pieces else Medias.reduire(pieces, limiteMms() - texte.length * 3))
             }
-            "image" -> { val id = p.getString("id"); check(Medias.interne(id)) { "Image inconnue." }
-                Medias.pourPC(ctx, id).let { (type, b) -> JSONObject().put("type", type).put("b", Base64.encodeToString(b, Base64.NO_WRAP)) } }
+            "image" -> Medias.pourPC(ctx, piece(p)).let { (type, b) -> JSONObject().put("type", type).put("b", Base64.encodeToString(b, Base64.NO_WRAP)) }
+            "feuilles" -> JSONArray(Medias.feuilles(ctx, piece(p)).map { (l, h) -> JSONArray(listOf(l, h)) })
+            "texte" -> Medias.texte(ctx, piece(p))
             "contacts" -> JSONArray((repertoire.liste.value ?: emptyList()).map { JSONObject().put("id", it.id).put("nom", it.nom).put("nums", JSONArray(it.nums)).put("photo", it.photo ?: "").put("favori", it.favori) })
             "fiche" -> (p.optLong("id").takeIf { it > 0 } ?: repertoire.qui(p.optString("num"))?.id)?.let(repertoire::fiche)?.json() ?: JSONObject().put("id", 0)
             "enregistrer" -> {
@@ -488,6 +489,9 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
             else -> error("Mets à jour Echo-system sur le téléphone.")
         }
     }
+
+    /** Le PC ne désigne que nos propres pièces, jamais un fichier du téléphone. */
+    private fun piece(p: JSONObject): String = p.getString("id").also { check(Medias.interne(it.substringBefore('#'))) { "Pièce inconnue." } }
 
     private companion object {
         val numero = AtomicInteger()
