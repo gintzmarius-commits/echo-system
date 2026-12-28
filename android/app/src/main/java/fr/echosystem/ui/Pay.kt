@@ -280,7 +280,7 @@ fun PageEditionCarte(id: Long, code: String, forme: BarcodeFormat) {
         ) {
             VueCarte(finie.copy(nom = c.nom.ifBlank { "Nom de la carte" }), Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp))
             Bloc {
-                Saisie(Icones.Carte, "Nom de la carte", c.nom) { c = c.copy(nom = it) }
+                Saisie(Icones.Carte, "Nom", c.nom) { c = c.copy(nom = it) }
                 Saisie(Icones.Note, "Note : date, place…", c.note) { c = c.copy(note = it) }
             }
             if (main) Bloc {

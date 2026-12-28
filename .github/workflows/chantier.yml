@@ -28,7 +28,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 35, vers: vues, faire: "pay" }
+          - { api: 35, vers: vues, faire: "pay parcourir" }
           - { api: 29, vers: vues-29, faire: "pay" }
     runs-on: ubuntu-latest
     steps:
