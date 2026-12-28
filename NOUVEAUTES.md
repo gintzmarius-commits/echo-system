@@ -1,4 +1,12 @@
-Les notifications deviennent du verre, tout s'ouvre dans l'appli, et chaque discussion prend le style que tu veux.
+Téléphone et Contacts arrivent sur le PC, les notifications deviennent du verre, et chaque discussion prend le style que tu veux.
+
+**Téléphone et Contacts for Windows**
+
+- Téléphone : tes appels, un clavier qui retrouve les noms, et l'appel en cours. Tu composes, réponds, refuses, coupes le micro et raccroches depuis le PC ; tu parles et tu entends sur ton téléphone.
+- Pour répondre et raccrocher depuis le PC, ouvre Téléphone sur ton smartphone et active « Répondre avec cette interface ».
+- Un appel qui arrive monte sur le PC en goutte de verre, avec les boutons refuser et répondre.
+- Contacts : tout ton répertoire, à lire, à modifier, à mettre en favori ou à compléter. Ce que tu changes est enregistré sur le téléphone.
+- Le PC relié voit donc aussi ton journal d'appels.
 
 **Les notifications**
 
@@ -16,4 +24,4 @@ Les notifications deviennent du verre, tout s'ouvre dans l'appli, et chaque disc
 - Ouvrir une discussion se fait en un seul mouvement, et elle est déjà lue quand ton doigt se lève.
 - Les applis demandent la vitesse la plus haute de ton écran, 120 images par seconde s'il le permet. En bas d'Echo-system, une ligne te dit combien il en affiche.
 - Les applis Android prennent la police de ton téléphone. Celle du PC est un peu plus grasse.
-- Les logos sont refaits : blancs, avec un symbole violet tout en dégradés.
+- Les logos sont refaits : blancs, avec un symbole violet à plat, tout en dégradés.

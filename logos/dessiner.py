@@ -9,7 +9,7 @@ import math, pathlib
 import cairocffi as cairo
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter as flou
+from scipy.ndimage import distance_transform_edt as distance, gaussian_filter as flou
 from svgpathtools import parse_path
 
 ICI = pathlib.Path(__file__).parent
@@ -62,6 +62,11 @@ def trace(d, echelle=1., dx=0., dy=0., trait=0.):
         c.fill_preserve()
         c.stroke()
     return dessin
+
+
+def adoucir(f, r):
+    """Arrondit les angles rentrants d'une forme, sans toucher aux autres."""
+    return np.maximum(f, np.clip(distance(distance(f < .5) <= r) - r, 0, 1))
 
 
 # ---- Les couleurs, mélangées dans OKLab : un fondu ne passe jamais par du gris
@@ -123,8 +128,8 @@ def messages():
     bulle = forme(cadre(512, 474, 612, 462, 168))
     pointe = forme(trace("M206 470V784C206 826 256 846 287 818C346 762 404 718 492 705L560 470Z"))
     couleur = fondu(512, 243, 512, 705, (0, LILAS), (.45, VIF), (.8, "#7d42fb"), (1, VIOLET))
-    return poser((fondu(206, 470, 206, 840, (0, "#6a35f2"), (1, FONCE)), pointe),
-                 (lueur(couleur, "#d9a2ff", flou(pointe * (1 - bulle), 60) * 2.2), bulle),
+    return poser((fondu(206, 560, 206, 840, (0, "#7d45fa"), (1, "#6630ee")), pointe),
+                 (lueur(couleur, "#b67aff", flou(pointe * (1 - bulle), 60) * 1.5), bulle),
                  (BLANC, forme(cadre(512, 416, 316, 58, 29), cadre(446, 532, 184, 58, 29))))
 
 
@@ -133,15 +138,11 @@ TEL = "M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1
 
 
 def telephone():
-    """Les deux bouts du combiné passent devant la poignée."""
-    u, gx, gy = 25.5, lambda v: 214 + v * 25.5, lambda v: 198 + v * 25.5
-    entre = lambda x0, y0, x1, y1: cadre((gx(x0) + gx(x1)) / 2, (gy(y0) + gy(y1)) / 2, gx(x1) - gx(x0), gy(y1) - gy(y0), 3.1 * u)
-    tout = forme(trace(TEL, u, gx(0), gy(0), 56))
-    haut, bas = forme(entre(.7, -3, 10.4, 10.05)) * tout, forme(entre(13.95, 13.6, 27, 23.3)) * tout
-    poignee = tout * (1 - np.maximum(haut, bas))
-    return poser((fondu(260, 360, 700, 800, (0, "#7f40fa"), (1, FONCE)), tout),
-                 (lueur(fondu(0, gy(.9), 0, gy(10), (0, LILAS), (.6, "#a868ff"), (1, "#8f50ff")), "#d9a2ff", flou(poignee, 44) * 1.6), haut),
-                 (lueur(fondu(gx(15), gy(14), gx(22), gy(23), (0, "#c98cff"), (.5, "#9152ff"), (1, VIOLET)), "#e6b0ff", flou(poignee, 52) * 1.9), bas))
+    """Le combiné d'un seul tenant : un seul fondu, d'un bout à l'autre."""
+    u = 25.5
+    g = lambda v: 214 + v * u
+    return poser((lueur(fondu(g(3), g(1), g(20), g(21), (0, LILAS), (.3, "#b070ff"), (.62, "#8445fc"), (1, VIOLET)),
+                        "#c48cff", np.exp(-((xx - g(22)) ** 2 + (yy - g(16)) ** 2) / (2 * 120 ** 2)) * .55), adoucir(forme(trace(TEL, u, g(0), g(0) - 16, 56)), 60)))
 
 
 def contacts():

@@ -583,7 +583,7 @@ func modeSombre() bool {
 // peutDeranger : pas de goutte par-dessus un jeu ou une présentation, ni en mode « Ne pas déranger ».
 func peutDeranger() bool {
 	var etat uint32
-	if r, _, _ := pEtatNotif.Call(uintptr(unsafe.Pointer(&etat))); int32(r) >= 0 && etat != 5 {
+	if r, _, _ := pEtatNotif.Call(uintptr(unsafe.Pointer(&etat))); int32(r) >= 0 && etat != 5 && etat != 6 { // 5 : rien ne gêne, 6 : la première heure d'un compte Windows neuf
 		return false
 	}
 	nom := [2]uint32{0xa3bf1c75, 0x0d83063e} // WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED : 0 quand rien n'est coupé
