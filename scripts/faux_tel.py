@@ -76,7 +76,7 @@ MESSAGES = {
     5: [m(f"s{100 + i}", "recu" if i % 3 else "envoye", 20 * J - i * H, f"Message numéro {i}") for i in range(130)],
     6: [m("s11", "recu", 9 * H, "N'oublie pas le pain en rentrant")],
     7: [m("s12", "envoye", 6 * J, "Ok ça marche"), m("m5", "recu", 5 * J, "", [dict(id="p21", type="audio/amr", nom="vocal.amr", l=0, h=0)]), m("m6", "envoye", 5 * J - 1e5, "", [dict(id="p21", type="audio/amr", nom="vocal.amr", l=0, h=0)]),
-        m("m7", "recu", 5 * J - 2e5, "La liste", [dict(id="p22", type="text/x-log", nom="liste.txt", l=0, h=0)]), m("m8", "recu", 5 * J - 3e5, "", [dict(id="p20", type="video/mp4", nom="vue.mp4", l=720, h=1280)])],
+        m("m7", "recu", 5 * J - 2e5, "La liste", [dict(id="p22", type="text/x-log", nom="liste.txt", l=0, h=0)]), m("m8", "recu", 5 * J - 3e5, "", [dict(id="p20", type="video/mp4", nom="vue.mp4", l=540, h=960)])],
     -5: [m("r1", "recu", 5 * H, "On joue ce soir ?")],
 }
 FICHES = {1: dict(id=1, nom="Inès Martin", prenom="Inès", famille="Martin", entreprise="Lycée Paul-Valéry", poste="", photo="", favori=True, modifiable=True, compte="", anniversaire="2008-05-12", note="",

@@ -291,7 +291,7 @@ object Survol {
     private class Vie : SavedStateRegistryOwner {
         private val registre = LifecycleRegistry(this)
         private val memoire = SavedStateRegistryController.create(this).apply { performRestore(Bundle()) }
-        override val lifecycle: Lifecycle = registre
+        override val lifecycle: Lifecycle get() = registre
         override val savedStateRegistry get() = memoire.savedStateRegistry
         init { registre.currentState = Lifecycle.State.RESUMED }
         fun fin() { registre.currentState = Lifecycle.State.DESTROYED }
