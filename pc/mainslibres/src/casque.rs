@@ -1,0 +1,226 @@
+//! Les écouteurs Bluetooth, côté PC : qui joue de la musique, et de quoi les lâcher ou les reprendre.
+//! C'est le noyau qui décide (pc/casque.go) : ce fil lui dit ce qu'il voit et exécute ses ordres.
+//!   reçu : « pause », « reprendre », « lacher AABBCCDDEEFF », « prendre AABBCCDDEEFF »
+//!   écrit : « casque AABBCCDDEEFF 1 AABB…,CCDD… » : les écouteurs connectés ici ou « - », si de la musique joue, et tous ceux que Windows connaît
+//!           « casque-fait 1 » : l'ordre est exécuté, 0 s'il n'a pas marché
+
+use super::{attendre, dire_ligne};
+use std::collections::HashMap;
+use std::ptr::null_mut;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
+use windows::core::{Interface, Result, GUID};
+use windows::Foundation::TypedEventHandler;
+use windows::Media::Control::{
+    GlobalSystemMediaTransportControlsSession as Session, GlobalSystemMediaTransportControlsSessionManager as Sessions, GlobalSystemMediaTransportControlsSessionPlaybackStatus as Lecture,
+};
+use windows::Win32::Media::Audio::{eRender, IDeviceTopology, IMMDevice, IMMDeviceEnumerator, IPart, MMDeviceEnumerator, DEVICE_STATE, DEVICE_STATE_ACTIVE, DEVICE_STATE_UNPLUGGED};
+use windows::Win32::Media::KernelStreaming::{
+    IKsControl, KSPROPSETID_BtAudio, KSIDENTIFIER, KSIDENTIFIER_0, KSIDENTIFIER_0_0, KSPROPERTY_ONESHOT_DISCONNECT, KSPROPERTY_ONESHOT_RECONNECT, KSPROPERTY_TYPE_GET,
+};
+use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL};
+use windows::core::PWSTR;
+
+/// Une sortie audio Bluetooth. Un même casque en a parfois deux : la musique et les appels.
+#[derive(Clone)]
+struct Sortie {
+    adresse: String,
+    boitier: GUID,
+    commande: IKsControl,
+}
+
+pub struct Casque {
+    audio: IMMDeviceEnumerator,
+    sessions: Option<Sessions>,
+    /// Ce qu'on a déjà appris de chaque sortie de Windows : None si elle n'est pas Bluetooth.
+    connues: HashMap<String, Option<Sortie>>,
+}
+
+fn texte(p: PWSTR) -> String {
+    unsafe {
+        let s = p.to_string().unwrap_or_default();
+        CoTaskMemFree(Some(p.0 as _));
+        s
+    }
+}
+
+/// L'adresse Bluetooth se cache dans le chemin de l'appareil : …#7&1a2b3c4d&0&aabbccddeeff_c00000000#…
+pub fn adresse(chemin: &str) -> Option<String> {
+    chemin.split(['&', '#', '_', '\\']).find(|m| m.len() == 12 && m.bytes().all(|c| c.is_ascii_hexdigit())).map(str::to_uppercase)
+}
+
+impl Casque {
+    pub fn new() -> Result<Self> {
+        let sessions = Sessions::RequestAsync().and_then(|op| attendre(op, 10)).ok();
+        Ok(Casque { audio: unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)? }, sessions, connues: HashMap::new() })
+    }
+
+    fn sortie(&self, d: &IMMDevice) -> Result<Option<Sortie>> {
+        unsafe {
+            let topo: IDeviceTopology = d.Activate(CLSCTX_ALL, None)?;
+            let chemin = texte(topo.GetConnector(0)?.GetConnectedTo()?.cast::<IPart>()?.GetTopologyObject()?.GetDeviceId()?);
+            if !chemin.to_lowercase().contains(r"\\?\bth") {
+                return Ok(None);
+            }
+            let large: Vec<u16> = chemin.encode_utf16().chain([0]).collect();
+            let commande = self.audio.GetDevice(windows::core::PCWSTR(large.as_ptr()))?.Activate(CLSCTX_ALL, None)?;
+            Ok(Some(Sortie { adresse: adresse(&chemin).unwrap_or_default(), boitier: boitier(d)?, commande }))
+        }
+    }
+
+    /// Les sorties Bluetooth, et si chacune est connectée. Celle des appels n'a pas d'adresse : elle prend celle du même boîtier.
+    fn sorties(&mut self) -> Result<Vec<(Sortie, bool)>> {
+        let mut l = Vec::new();
+        unsafe {
+            let c = self.audio.EnumAudioEndpoints(eRender, DEVICE_STATE(DEVICE_STATE_ACTIVE.0 | DEVICE_STATE_UNPLUGGED.0))?;
+            for i in 0..c.GetCount()? {
+                let d = c.Item(i)?;
+                let id = texte(d.GetId()?);
+                if !self.connues.contains_key(&id) {
+                    let s = self.sortie(&d).unwrap_or(None);
+                    self.connues.insert(id.clone(), s);
+                }
+                if let Some(s) = &self.connues[&id] {
+                    l.push((s.clone(), d.GetState()? == DEVICE_STATE_ACTIVE));
+                }
+            }
+        }
+        let adresses: HashMap<GUID, String> = l.iter().filter(|(s, _)| !s.adresse.is_empty()).map(|(s, _)| (s.boitier, s.adresse.clone())).collect();
+        for (s, _) in &mut l {
+            if s.adresse.is_empty() {
+                s.adresse = adresses.get(&s.boitier).cloned().unwrap_or_default();
+            }
+        }
+        Ok(l.into_iter().filter(|(s, _)| !s.adresse.is_empty()).collect())
+    }
+
+    fn lectures(&self) -> Vec<Session> {
+        let Some(l) = self.sessions.as_ref().and_then(|s| s.GetSessions().ok()) else { return vec![] };
+        l.into_iter().filter(|s| s.GetPlaybackInfo().and_then(|i| i.PlaybackStatus()) == Ok(Lecture::Playing)).collect()
+    }
+
+    fn etat(&mut self) -> String {
+        let l = self.sorties().unwrap_or_default();
+        let ici = l.iter().find(|(_, active)| *active).map_or("-", |(s, _)| s.adresse.as_str()).to_string();
+        let mut tous: Vec<String> = l.into_iter().map(|(s, _)| s.adresse).collect();
+        tous.sort();
+        tous.dedup();
+        format!("casque {ici} {} {}", !self.lectures().is_empty() as u8, tous.join(","))
+    }
+
+    /// Met la musique en pause et dit laquelle.
+    fn pause(&self) -> Vec<Session> {
+        self.lectures().into_iter().filter(|s| s.TryPauseAsync().and_then(|op| attendre(op, 3)) == Ok(true)).collect()
+    }
+
+    /// Connecte ou déconnecte ces écouteurs. Windows répond tout de suite et agit ensuite : on regarde s'ils ont suivi.
+    fn basculer(&mut self, adresse: &str, connecter: bool) -> bool {
+        let ordre = if connecter { KSPROPERTY_ONESHOT_RECONNECT } else { KSPROPERTY_ONESHOT_DISCONNECT };
+        let ordre = KSIDENTIFIER { Anonymous: KSIDENTIFIER_0 { Anonymous: KSIDENTIFIER_0_0 { Set: KSPROPSETID_BtAudio, Id: ordre.0 as u32, Flags: KSPROPERTY_TYPE_GET } } };
+        let fin = Instant::now() + Duration::from_secs(if connecter { 12 } else { 5 });
+        let mut encore = Instant::now();
+        loop {
+            let l: Vec<_> = self.sorties().unwrap_or_default().into_iter().filter(|(s, _)| s.adresse == adresse).collect();
+            if l.iter().any(|(_, active)| *active) == connecter {
+                return !l.is_empty();
+            }
+            if Instant::now() > fin {
+                return false;
+            }
+            if Instant::now() >= encore {
+                for (s, _) in &l {
+                    let mut n = 0;
+                    unsafe { let _ = s.commande.KsProperty(&ordre, size_of::<KSIDENTIFIER>() as u32, null_mut(), 0, &mut n); }
+                }
+                encore = Instant::now() + Duration::from_secs(4);
+            }
+            sleep(Duration::from_millis(120));
+        }
+    }
+}
+
+/// Le boîtier auquel appartient cette sortie : le même pour toutes celles d'un casque.
+fn boitier(d: &IMMDevice) -> Result<GUID> {
+    use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_ContainerId;
+    use windows::Win32::System::Com::STGM_READ;
+    unsafe {
+        let v = d.OpenPropertyStore(STGM_READ)?.GetValue(&PKEY_Device_ContainerId)?;
+        let p = v.Anonymous.Anonymous.Anonymous.puuid as *const GUID; // VT_CLSID
+        Ok(if p.is_null() { GUID::zeroed() } else { *p })
+    }
+}
+
+/// Prévenu dès qu'une lecture commence ou s'arrête, dans n'importe quelle appli.
+fn suivre(sessions: &Sessions, tx: &Sender<String>) {
+    let Ok(l) = sessions.GetSessions() else { return };
+    for s in l {
+        let tx = tx.clone();
+        let _ = s.PlaybackInfoChanged(&TypedEventHandler::new(move |_, _| { let _ = tx.send(String::new()); Ok(()) }));
+    }
+}
+
+pub fn conduire(rx: Receiver<String>, tx: Sender<String>) {
+    let mut c = match Casque::new() {
+        Ok(c) => c,
+        Err(e) => return dire_ligne(&format!("casque-erreur {e}")),
+    };
+    if let Some(s) = c.sessions.clone() {
+        suivre(&s, &tx);
+        let t = tx.clone();
+        // shortcut : une session gardée est écoutée plusieurs fois, un réveil de trop ne coûte qu'une lecture de l'état.
+        let _ = s.SessionsChanged(&TypedEventHandler::new(move |s: windows::core::Ref<Sessions>, _| { if let Some(s) = s.as_ref() { suivre(s, &t); } let _ = t.send(String::new()); Ok(()) }));
+    }
+    let (mut dit, mut en_pause) = (String::new(), Vec::new());
+    loop {
+        match rx.recv_timeout(Duration::from_secs(3)) {
+            Ok(l) => {
+                let mut m = l.split_whitespace();
+                let fait = match (m.next(), m.next()) {
+                    (Some("pause"), _) => { en_pause = c.pause(); true }
+                    (Some("reprendre"), _) => { reprendre(&mut en_pause); true }
+                    (Some("lacher"), Some(a)) => { c.pause(); c.basculer(a, false) }
+                    (Some("prendre"), Some(a)) => {
+                        let la = c.basculer(a, true);
+                        if la { reprendre(&mut en_pause); }
+                        la
+                    }
+                    _ => { // un simple réveil
+                        sleep(Duration::from_millis(250)); // un morceau qui s'enchaîne s'arrête un instant
+                        while rx.try_recv().is_ok_and(|l| l.is_empty()) {}
+                        parler(&mut c, &mut dit);
+                        continue;
+                    }
+                };
+                parler(&mut c, &mut dit);
+                dire_ligne(&format!("casque-fait {}", fait as u8));
+            }
+            Err(RecvTimeoutError::Timeout) => parler(&mut c, &mut dit),
+            Err(RecvTimeoutError::Disconnected) => return,
+        }
+    }
+}
+
+fn reprendre(l: &mut Vec<Session>) {
+    for s in l.drain(..) {
+        let _ = s.TryPlayAsync();
+    }
+}
+
+fn parler(c: &mut Casque, dit: &mut String) {
+    let e = c.etat();
+    if e != *dit {
+        dire_ligne(&e);
+        *dit = e;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn adresse_dans_le_chemin() {
+        let a = |s| super::adresse(s);
+        assert_eq!(a(r"{2}.\\?\bthenum#{0000110b-0000-1000-8000-00805f9b34fb}_vid&00010075_pid&a013#7&2f5d1e3a&0&a4c6f0112233_c00000000#{6994ad04-93ef-11d0-a3cc-00a0c9223196}\src"), Some("A4C6F0112233".into()));
+        assert_eq!(a(r"{2}.\\?\bthhfenum#bthhfpaudio#8&26ab4f3&0&97#{6994ad04-93ef-11d0-a3cc-00a0c9223196}\wave"), None);
+    }
+}

@@ -95,6 +95,7 @@ FICHES = {p["id"]: p for p in [
 JOURNAL = [dict(id=100 + i, num=n, type=t, date=int(T0 - a), duree=d, nombre=k) for i, (n, t, a, d, k) in enumerate([
     ("0639981203", 3, .6 * H, 0, 2), ("0639981201", 2, 2.2 * H, 312, 1), ("0467000000", 1, 5 * H, 45, 1), ("", 3, 7 * H, 0, 1), ("0639981202", 1, 1.1 * J, 1260, 1), ("0639981205", 2, 1.3 * J, 0, 1),
     ("0639981203", 1, 2 * J, 4020, 3), ("0465712208", 2, 4 * J, 1920, 1), ("0639981208", 5, 9 * J, 0, 1)])]
+CASQUE = dict(ici="", joue=False, noms={"A4C6F0112233": "Galaxy Buds3 Pro"})
 APPELS = dict(defaut=True, pc=False, muet=False, hautparleur=False, liste=[])
 
 
@@ -200,6 +201,12 @@ async def main():
             if q == "lu":
                 FILS[a["fil"]]["nonlus"] = 0
                 return True
+            if q == "casque":
+                print("CASQUE", a, flush=True)
+                if a["faire"] in ("lacher", "prendre"):
+                    CASQUE["ici"] = a["adresse"] if a["faire"] == "prendre" else ""
+                    asyncio.create_task(envoyer({"ev": "casque", "p": CASQUE}))
+                return True
             if q == "effacer":
                 print("EFFACE", a["fil"], a["partout"], flush=True)
                 del FILS[a["fil"]]
@@ -251,6 +258,9 @@ async def main():
                     APPELS["pc"] = False
                     await envoyer({"ev": "appels", "p": appels()})
                     continue
+                if quoi == "musique":  # elle démarre sur le téléphone
+                    await envoyer({"ev": "casque", "p": dict(CASQUE, joue=True)})
+                    continue
                 if quoi == "ailleurs":  # l'appel se mène sur le téléphone
                     APPELS["liste"] or sonner("0639981203", "actif")
                     APPELS["liste"][0].update(etat="actif", debut=time.time())
@@ -264,6 +274,7 @@ async def main():
 
         await envoyer({"ev": "bonjour", "p": {"nom": "Xiaomi 14T"}})
         print("PC", await recevoir(), flush=True)
+        await envoyer({"ev": "casque", "p": CASQUE})
         asyncio.create_task(pousser())
         while True:
             asyncio.create_task(traiter(await recevoir()))

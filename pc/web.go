@@ -136,6 +136,15 @@ func (n *noyau) web() http.Handler {
 		repondreJSON(w, true, err)
 	})
 
+	mux.HandleFunc("POST /api/casque", func(w http.ResponseWriter, r *http.Request) {
+		var ou string
+		err := json.NewDecoder(r.Body).Decode(&ou)
+		if err == nil {
+			err = n.demanderCasque(ou)
+		}
+		repondreJSON(w, true, err)
+	})
+
 	mux.HandleFunc("POST /api/bluetooth", func(w http.ResponseWriter, r *http.Request) {
 		repondreJSON(w, true, ouvrirLien("ms-settings:bluetooth"))
 	})

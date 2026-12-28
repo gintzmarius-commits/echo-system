@@ -25,7 +25,7 @@ object Bluetooth {
     /** L'essai automatique remplace le canal Bluetooth par une prise réseau : l'émulateur n'a pas de PC à portée. */
     var simulee: (() -> Socket)? = null
 
-    private fun radio(ctx: Context) = ctx.getSystemService(BluetoothManager::class.java)?.adapter
+    fun radio(ctx: Context) = ctx.getSystemService(BluetoothManager::class.java)?.adapter
 
     /** ABSENT : pas de Bluetooth, ou un PC qui n'a pas dit son adresse. */
     fun etat(ctx: Context): Etat {

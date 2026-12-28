@@ -53,6 +53,10 @@ jobs:
 
   essai-android:
     needs: android
+    strategy:
+      fail-fast: false
+      matrix:
+        essai: [android, casque]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -63,7 +67,7 @@ jobs:
         with: { name: android }
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
-      - run: cd pc && go build -o echo-system . && pip install -q playwright pillow
+      - run: cd pc && go build -o echo-system . && pip install -q playwright pillow 'bumble[android]'
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         env: { ECHO_DIR: /tmp/echo }
@@ -72,11 +76,11 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 -u scripts/essai_android.py essai.apk 2>&1 | tee captures.txt; mkdir -p captures; mv captures.txt captures/android-essai.txt; grep -q 'TOUT EST BON' captures/android-essai.txt
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none ${{ matrix.essai == 'casque' && '-packet-streamer-endpoint default' || '' }}
+          script: python3 -u scripts/essai_${{ matrix.essai }}.py essai.apk 2>&1 | tee captures.txt; mkdir -p captures; mv captures.txt captures/${{ matrix.essai }}-essai.txt; grep -q 'TOUT EST BON' captures/${{ matrix.essai }}-essai.txt
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: captures-android, path: captures }
+        with: { name: captures-${{ matrix.essai }}, path: captures }
 
   essai-windows:
     needs: pc

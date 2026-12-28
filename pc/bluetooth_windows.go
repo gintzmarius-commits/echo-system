@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -187,6 +188,18 @@ func accepter(c *canal, vers attente) {
 }
 
 // cheminMainsLibres : le nom sous lequel Windows lance echo-mains-libres.exe avec son identité (mainslibres/AppxManifest.xml).
-func cheminMainsLibres() string {
-	return filepath.Join(os.Getenv("LOCALAPPDATA"), "Microsoft", "WindowsApps", "echo-mains-libres.exe")
+// Si son paquet n'a pas pu être posé, le programme nu s'occupe des écouteurs, mais pas du son des appels : manque dit pourquoi (mainslibres/poser.ps1).
+func cheminMainsLibres() (chemin, manque string) {
+	chemin = filepath.Join(os.Getenv("LOCALAPPDATA"), "Microsoft", "WindowsApps", "echo-mains-libres.exe")
+	if _, err := os.Lstat(chemin); err == nil {
+		return chemin, ""
+	}
+	appli, _ := os.Executable()
+	manque = "non installé"
+	b, _ := os.ReadFile(filepath.Join(filepath.Dir(appli), "pose.txt"))
+	if l := strings.Fields(string(b)); len(l) > 0 {
+		manque += " : " + l[len(l)-1]
+	}
+	log.Printf("mains libres : %s\n%s", manque, b)
+	return filepath.Join(filepath.Dir(appli), "echo-mains-libres.exe"), manque
 }

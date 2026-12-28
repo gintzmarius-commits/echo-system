@@ -5,7 +5,7 @@ Une suite pour relier ses appareils, quelle que soit leur marque.
 | Dossier | Contenu |
 |---|---|
 | `android/` | Echo-system, Messages, Téléphone, Contacts et Echo-pay pour Android (Kotlin, Jetpack Compose), dans un seul APK |
-| `pc/` | Echo-system, Messages, Téléphone et Contacts for Windows (Go, WebView2) ; l'interface est dans `pc/ui/`. `pc/mainslibres/` (Rust) fait du PC le kit mains libres du téléphone |
+| `pc/` | Echo-system, Messages, Téléphone et Contacts for Windows (Go, WebView2) ; l'interface est dans `pc/ui/`. `pc/mainslibres/` (Rust) fait du PC le kit mains libres du téléphone, et lui fait prendre ou lâcher les écouteurs |
 | `logos/` | Les logos et les icônes, avec les programmes qui les produisent |
 | `scripts/` | Essais automatiques sur un vrai Windows et un Android émulé |
 

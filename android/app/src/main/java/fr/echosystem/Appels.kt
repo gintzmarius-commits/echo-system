@@ -193,7 +193,7 @@ class ServiceAppels : InCallService() {
         val pc = pc(s) ?: return
         val dessus = s.route == CallAudioState.ROUTE_BLUETOOTH && s.activeBluetoothDevice == pc
         if (Appels.surPC.value && !dessus) requestBluetoothAudio(pc)
-        else if (!Appels.surPC.value && dessus) setAudioRoute(CallAudioState.ROUTE_WIRED_OR_EARPIECE)
+        else if (!Appels.surPC.value && dessus) s.supportedBluetoothDevices.firstOrNull { it != pc }?.let(::requestBluetoothAudio) ?: setAudioRoute(CallAudioState.ROUTE_WIRED_OR_EARPIECE) // dans les écouteurs s'ils sont là
     }
 
     override fun onDestroy() {

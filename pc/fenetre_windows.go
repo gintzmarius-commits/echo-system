@@ -186,6 +186,10 @@ func zoneNotification(n *noyau) {
 		}
 	}
 	ouvrirFil := func(fil int64) {
+		if fil == 0 { // la goutte des écouteurs
+			ouvrir("echo-system")
+			return
+		}
 		n.diffuser("ouvrir", fil)
 		ouvrir("messages", "--fil", strconv.FormatInt(fil, 10))
 	}

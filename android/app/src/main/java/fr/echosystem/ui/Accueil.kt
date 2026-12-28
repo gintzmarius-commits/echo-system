@@ -42,6 +42,7 @@ import fr.echosystem.Appels
 import fr.echosystem.Association
 import fr.echosystem.Bluetooth
 import fr.echosystem.BuildConfig
+import fr.echosystem.Casque
 import fr.echosystem.ContactsActivity
 import fr.echosystem.EchoActivity
 import fr.echosystem.MessagesActivity
@@ -79,12 +80,17 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(top = 22.dp, bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Texte("Echo-system", Modifier.padding(horizontal = 24.dp).fillMaxWidth(), Style.titre)
             val messages by a.app.boite.version.collectAsState()
-            Gouttes(pc != null, connecte, messages, Modifier.padding(top = 10.dp))
+            val casque by Casque.vue.collectAsState()
+            Gouttes(pc != null, connecte, messages, casque)
             Texte(pc ?: "Aucun PC relié", Modifier.padding(horizontal = 24.dp), Style.page, align = TextAlign.Center)
             Texte(
                 when { pc == null -> "Ouvre Echo-system sur ton PC et scanne le code affiché."; connecte -> if (parBluetooth) "Relié en Bluetooth. Tes messages sont sur ton PC." else "Relié par le Wi-Fi. Tes messages sont sur ton PC."; a.bluetooth == Bluetooth.Etat.PRET -> "En attente du PC. La liaison revient toute seule quand il est à côté."; else -> "En attente du PC. La liaison revient toute seule sur le même Wi-Fi." },
                 Modifier.padding(horizontal = 40.dp).padding(top = 4.dp), Style.petit, couleurs.doux, align = TextAlign.Center,
             )
+            casque?.let { e ->
+                Texte(when (e.ou) { "tel" -> "${e.nom} : le son sort de ce téléphone. Touche leur bulle pour les passer au PC."; "pc" -> "${e.nom} : le son sort de ton PC. Touche leur bulle pour les avoir ici."; else -> "${e.nom} : ils changent d'appareil…" },
+                    Modifier.padding(horizontal = 40.dp).padding(top = 6.dp).arrivee(y = 60.dp), Style.petit, couleurs.doux, align = TextAlign.Center)
+            }
             if (pc == null) BoutonPlein("Scanner le code", Modifier.padding(top = 18.dp), actif = sms) { scanner.launch(options()) }
             else Texte("Retirer ce PC", Modifier.touche { retirer = true }.padding(top = 8.dp).padding(10.dp), Style.petit, couleurs.rouge)
             Row(Modifier.padding(16.dp).padding(top = 6.dp).fillMaxWidth().carte(36.dp).padding(vertical = 12.dp), Arrangement.SpaceEvenly) {

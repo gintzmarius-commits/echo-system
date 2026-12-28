@@ -35,6 +35,7 @@ import androidx.core.view.WindowCompat
 import com.google.zxing.BarcodeFormat
 import fr.echosystem.Annonce
 import fr.echosystem.Echo
+import fr.echosystem.EchoActivity
 import fr.echosystem.Fil
 import fr.echosystem.Journal
 import fr.echosystem.Piece
@@ -119,7 +120,7 @@ abstract class Activite : ComponentActivity() {
                                 }
                             }
                         }
-                        GoutteAnnonce(annonces, tout, WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), "annonce") { pile.ouvrir(Route.Conversation(app.boite.fil(it)), "annonce") }
+                        GoutteAnnonce(annonces, tout, WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), "annonce") { if (it.fil == 0L) startActivity(Intent(this@Activite, EchoActivity::class.java)) else pile.ouvrir(Route.Conversation(app.boite.fil(it)), "annonce") }
                     }
                 }
             }

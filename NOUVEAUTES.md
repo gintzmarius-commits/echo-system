@@ -1,18 +1,16 @@
-Ton téléphone et ton PC se relient en Bluetooth, et tu parles au téléphone depuis ton PC.
+Tes Galaxy Buds suivent la musique : ils passent tout seuls du téléphone au PC, et inversement.
 
-**Le Bluetooth**
+**Les écouteurs**
 
-- Plus besoin de Wi-Fi : Echo-system relie les deux appareils en Bluetooth. Ouvre la page Bluetooth des réglages de Windows, touche « Relier le PC en Bluetooth » sur le téléphone, et accepte le même code sur les deux écrans.
-- S'il y a aussi du Wi-Fi, il sert à faire passer les photos plus vite.
+- Lance de la musique ou une vidéo sur l'appareil que tu veux : les écouteurs quittent l'autre et s'y connectent. La musique attend en pause le temps du passage, elle ne sort pas par les haut-parleurs.
+- Pendant un appel, ils ne bougent pas.
+- Ça marche avec tous les écouteurs Bluetooth appairés avec le téléphone et avec le PC. À faire une seule fois, dans les réglages Bluetooth de chacun.
 
-**Les appels**
+**La bulle**
 
-- Quand tu appelles depuis le PC, la carte du contact s'y affiche, et le son passe par ses haut-parleurs et son micro. Il faut Windows 11 et le Bluetooth.
-- « Au téléphone » rend l'appel à ton téléphone, sans raccrocher.
-- Un appel mené sur un appareil ne s'ouvre plus sur l'autre. Seule la sonnerie est commune.
+- Dans Echo-system, sur le PC et sur le téléphone, les écouteurs ont leur bulle. Elle est collée à l'appareil où ils sont, et saute sur l'autre quand ils changent.
+- Touche-la, ou tire-la vers l'autre appareil, pour les faire passer toi-même.
 
-**Les messages**
+**Réparé**
 
-- Clic droit sur une discussion (PC) ou appui long (téléphone) pour l'appeler, voir le contact ou la supprimer, d'un appareil ou des deux. Android ne laisse que Google Messages effacer les SMS : ils y restent.
-- Les messages WhatsApp ne s'affichent plus.
-- La couleur et le fond d'une discussion se choisissent maintenant sur chaque appareil.
+- Sur certains PC, le programme du son des appels ne s'installait pas (« non installé »). Il se pose maintenant avec le bon compte Windows, et si Windows refuse encore, Echo-system affiche pourquoi.

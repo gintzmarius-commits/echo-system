@@ -3,7 +3,7 @@ import ctypes, pathlib, subprocess, sys, tempfile, time
 
 from PIL import ImageGrab
 
-from pc import api, attendre
+from pc import api, attendre, dossier
 
 SORTIE = pathlib.Path("captures")
 SORTIE.mkdir(exist_ok=True)
@@ -27,7 +27,21 @@ capture("win-1-qr")
 attendre("le programme mains libres répond", lambda: api("etat")["mains"]["etat"] == "libre", 40)
 certificats = subprocess.run(["powershell", "-c", "Get-ChildItem Cert:\\LocalMachine\\TrustedPeople | Select -Expand Subject"], capture_output=True, text=True).stdout
 assert "Echo-system" not in certificats, certificats
+print((APPLI / "pose.txt").read_text("utf-8"))
 assert api("etat")["radio"] is False  # ce Windows n'a pas de Bluetooth
+
+# Les écouteurs : une vidéo qui démarre dans une autre appli est remarquée.
+video = pathlib.Path("android/app/src/essai/assets/vue.mp4").resolve().as_uri()
+lecteur = subprocess.Popen(["powershell", "-c", f"""
+[void][Windows.Media.Playback.MediaPlayer,Windows.Media.Playback,ContentType=WindowsRuntime]
+[void][Windows.Media.Core.MediaSource,Windows.Media.Core,ContentType=WindowsRuntime]
+$p = [Windows.Media.Playback.MediaPlayer]::new()
+$p.IsLoopingEnabled = $true
+$p.Source = [Windows.Media.Core.MediaSource]::CreateFromUri('{video}')
+$p.Play()
+Start-Sleep 90"""])
+attendre("la lecture d'une autre appli est remarquée", lambda: "une lecture démarre sur le PC" in (dossier() / "journal.txt").read_text("utf-8", "replace"), 40)
+lecteur.kill()
 
 pousse = pathlib.Path(tempfile.mkdtemp()) / "pousse"
 subprocess.Popen([sys.executable, "scripts/faux_tel.py", api("associer", {})["code"], str(pousse)])
@@ -89,6 +103,11 @@ assert all(any(t in f for f in avant) for t in ("Messages for Windows", "Contact
 subprocess.run([APPLI / "messages.exe"], timeout=20)
 assert fenetres() == avant, "une deuxième fenêtre s'est ouverte"
 print("ok : relancer Messages remet la fenêtre devant")
+
+# Si Windows refuse le paquet, on le dit, et le programme nu s'occupe quand même des écouteurs.
+subprocess.run(["powershell", "-c", "Get-AppxPackage EchoSystem.MainsLibres | Remove-AppxPackage"])
+attendre("sans son paquet, la raison s'affiche", lambda: api("etat")["mains"]["etat"].startswith("non installé"), 60)
+attendre("et les écouteurs marchent encore", lambda: b"echo-mains-libres" in subprocess.run(["tasklist"], capture_output=True).stdout)
 
 subprocess.run(f'"{APPLI}\\desinstaller.exe" /S _?={APPLI}', timeout=60)  # _? sans guillemets, exigé par NSIS
 assert not (APPLI / "echo-system.exe").exists()

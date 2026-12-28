@@ -12,6 +12,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -24,7 +25,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -250,7 +253,8 @@ private fun BoxScope.Chute(a: Annonce, etat: Annonces, fond: Decor?, heure: Dp, 
                 .heightIn(min = 72.dp).padding(horizontal = 13.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Avatar(a.nom, a.photo, 46.dp, Modifier.graphicsLayer { translationX = -7.dp.toPx() * (1f - ouvre.value); if (vole) translationY = -glisse.value.y }, a.groupe, vol)
+            if (a.fil == 0L) Box(Modifier.graphicsLayer { translationX = -7.dp.toPx() * (1f - ouvre.value) }.size(46.dp).background(couleurs.lien.copy(alpha = .16f), CircleShape), Alignment.Center) { Icone(Icones.Ecouteurs, null, couleur = couleurs.lien, taille = 24.dp) }
+            else Avatar(a.nom, a.photo, 46.dp, Modifier.graphicsLayer { translationX = -7.dp.toPx() * (1f - ouvre.value); if (vole) translationY = -glisse.value.y }, a.groupe, vol)
             Column(Modifier.padding(start = 13.dp).weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Texte(a.nom, Modifier.weight(1f), Style.nom, graisse = FontWeight.SemiBold, lignes = 1)
