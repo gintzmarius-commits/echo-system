@@ -2,7 +2,8 @@
 import { $, el, icone, pastille } from "./base.js";
 import { DOUX, REBOND, SORTIE, venir, partir, cascade, etirer } from "./mouvement.js";
 import { vitrer } from "./verre.js";
-import { appeler, bandeau, ecrireA, joliNumero, tel } from "./messages.js";
+import { appeler, bandeau, courante, ecrireA, joliNumero, tel } from "./messages.js";
+import { choixAllure } from "./allure.js";
 import { ouvrirPhoto } from "./photo.js";
 
 const volet = $("#contact"), page = volet.firstElementChild;
@@ -12,14 +13,24 @@ const rond = (ic, nom, clic, bleu = false) => vitrer(el("button", { className: "
 const carte = (...l) => el("div", { className: "carte" }, ...l);
 const lien = (ic, texte, clic) => el("button", { className: "lien touche", onclick: clic }, icone(ic), texte);
 
-export async function ouvrirContact(num, nom, photo) {
-  if (ouvert === num) return fermerContact();
-  ouvert = num;
-  montrer({ id: 0, nom, photo, nums: [{ valeur: num, etiquette: "" }], mails: [], adresses: [] });
+function deplier() {
   volet.hidden = false;
   venir(volet, { translate: "110% 0" }, DOUX);
   etirer(volet, "1.03 .985");
   cascade([...page.querySelectorAll(".grand, h2, .actions button, .carte")], { translate: "110% 0" }, 28);
+}
+/** Un groupe, ou la conversation d'une autre messagerie : seulement son nom, sa couleur et son fond. */
+export function ouvrirGroupe(f) {
+  if (ouvert === f.id) return fermerContact();
+  ouvert = f.id;
+  page.replaceChildren(el("header", {}, rond("Croix", "Fermer", fermerContact)), pastille(el("span", { className: "pastille grand" }), f.nom, f.photo, f.nums.length > 1), el("h2", { textContent: f.nom }), choixAllure(f));
+  deplier();
+}
+export async function ouvrirContact(num, nom, photo) {
+  if (ouvert === num) return fermerContact();
+  ouvert = num;
+  montrer({ id: 0, nom, photo, nums: [{ valeur: num, etiquette: "" }], mails: [], adresses: [] });
+  deplier();
   const f = await tel("fiche", { num }).catch((e) => void bandeau(e.message, 6000));
   if (ouvert === num && f?.id) montrer(f);
 }
@@ -46,6 +57,7 @@ function montrer(f) {
     p, el("h2", { textContent: f.nom }),
     [f.poste, f.entreprise].some(Boolean) && el("p", { className: "sous discret", textContent: [f.poste, f.entreprise].filter(Boolean).join(", ") }),
     el("div", { className: "actions" }, action("Appeler", "Appeler", () => appeler(num)), action("Bulle", "Message", () => { fermerContact(); ecrireA(num, f.nom); })),
+    courante() && choixAllure(courante()),
     f.id > 0 ? carte(...f.nums.map((n, i) => donnee(i ? null : "Appeler", joliNumero(n.valeur), n.etiquette, el("button", { title: "Appeler", ariaLabel: "Appeler", onclick: () => appeler(n.valeur) }, icone("Appeler")))))
       : carte(donnee("Appeler", joliNumero(num)), lien("Personne", "Ajouter aux contacts", () => modifier({ id: 0, nom: "", prenom: "", famille: "", entreprise: "", nums: [{ id: 0, valeur: num, modifiable: true }], mails: [], adresses: [], note: "" }))),
     f.mails.length > 0 && carte(...f.mails.map((m, i) => donnee(i ? null : "Mail", el("a", { className: "lien", href: "mailto:" + m.valeur, textContent: m.valeur }), m.etiquette))),

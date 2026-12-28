@@ -84,20 +84,32 @@ export function vitrer(e) {
 if (actif) document.body.append(svg);
 for (const e of document.querySelectorAll(".verre")) vitrer(e);
 
-// Un petit ordinateur peut peiner avec ce verre quand une liste défile. On le mesure, et on simplifie s'il le faut, un cran à la fois.
+// Un petit ordinateur peut peiner avec ce verre. On surveille ce qui bouge après un défilement ou un clic, et on simplifie s'il le faut, un cran à la fois.
 function regler(n) {
   niveau = n;
   document.documentElement.classList.toggle("leger", !n);
   if (actif) document.querySelectorAll(".verre").forEach(poser);
 }
-let precedente = 0, durees = null;
-function mesurer(t) {
-  if (precedente) durees.push(t - precedente);
-  precedente = t;
-  if (durees.length < 45) return requestAnimationFrame(mesurer);
-  const mediane = durees.sort((a, b) => a - b)[22];
-  if (mediane > 21) { regler(niveau - 1); localStorage.setItem("verre", niveau); } // moins de 48 images par seconde
-  durees = null;
+const images = (combien, suite) => {
+  let avant = 0;
+  const l = [];
+  requestAnimationFrame(function image(t) {
+    if (avant) l.push(t - avant);
+    avant = t;
+    l.length < combien ? requestAnimationFrame(image) : suite(l);
+  });
+};
+let rythme = 0, occupe = false; // rythme : la durée d'une image quand rien ne bouge, 16,7 ms à 60 Hz, 8,3 à 120
+setTimeout(() => images(40, (l) => (rythme = l.sort((a, b) => a - b)[8])), 1500);
+function surveiller() {
+  if (occupe || !niveau || !rythme) return;
+  occupe = true;
+  images(45, (l) => {
+    occupe = false;
+    if (l.filter((d) => d > rythme * 1.5).length <= 9) return; // une image sur cinq en retard : trop pour cet ordinateur
+    regler(niveau - 1);
+    localStorage.setItem("verre", niveau);
+  });
 }
 regler(niveau);
-addEventListener("scroll", () => { if (!durees && niveau) { durees = []; precedente = 0; requestAnimationFrame(mesurer); } }, { capture: true, passive: true });
+for (const ev of ["scroll", "click"]) addEventListener(ev, surveiller, { capture: true, passive: true });

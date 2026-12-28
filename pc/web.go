@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/subtle"
 	"embed"
@@ -14,6 +15,8 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
+	"sync"
 	"time"
 
 	qrcode "github.com/skip2/go-qrcode"
@@ -26,8 +29,14 @@ const lienAPK = "https://github.com/gintzmarius-commits/echo-system/releases/lat
 
 var (
 	typesImage = regexp.MustCompile(`^image/(jpeg|jpg|png|gif|webp|bmp)$`)
+	typesMedia = regexp.MustCompile(`^((audio|video)/[a-z0-9.+-]+|application/ogg)$`)
 	lienSur    = regexp.MustCompile(`^(https?://|mailto:)[^\s"<>]+$`)
 )
+
+type media struct {
+	id, typ string
+	b       []byte
+}
 
 func repondreJSON(w http.ResponseWriter, v any, err error) {
 	w.Header().Set("Content-Type", "application/json")
@@ -156,7 +165,42 @@ func (n *noyau) web() http.Handler {
 		w.Header().Set("Cache-Control", "private, max-age=600")
 		w.Write(b)
 	})
-	// Toute autre pièce s'enregistre, elle ne s'affiche jamais dans nos fenêtres.
+	// Un son ou une vidéo se lit dans la fenêtre. Le lecteur les demande par petits bouts : on garde les derniers.
+	var garde struct {
+		sync.Mutex
+		l []media
+	}
+	mux.HandleFunc("GET /api/media/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+		garde.Lock()
+		i := slices.IndexFunc(garde.l, func(m media) bool { return m.id == id })
+		var m media
+		if i >= 0 {
+			m = garde.l[i]
+		}
+		garde.Unlock()
+		if i < 0 {
+			typ, b, ok := piece(w, r)
+			if !ok {
+				return
+			}
+			if !typesMedia.MatchString(typ) {
+				http.Error(w, "ce n'est ni un son ni une vidéo", http.StatusUnsupportedMediaType)
+				return
+			}
+			m = media{id, typ, b}
+			garde.Lock()
+			garde.l = append(garde.l, m)
+			if len(garde.l) > 6 {
+				garde.l = garde.l[1:]
+			}
+			garde.Unlock()
+		}
+		w.Header().Set("Content-Type", m.typ)
+		w.Header().Set("Cache-Control", "private, max-age=600")
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(m.b))
+	})
+	// Toute autre pièce s'enregistre, elle ne s'affiche jamais telle quelle dans nos fenêtres.
 	mux.HandleFunc("GET /api/piece/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if _, b, ok := piece(w, r); ok {
 			w.Header().Set("Content-Type", "application/octet-stream")
@@ -189,7 +233,7 @@ func (n *noyau) proteger(h http.Handler) http.Handler {
 		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
 		bon := func(s string) bool { return subtle.ConstantTimeCompare([]byte(s), []byte(n.cfg.Jeton)) == 1 }
 		if r.URL.Path == "/entrer" && bon(r.URL.Query().Get("jeton")) {
 			http.SetCookie(w, &http.Cookie{Name: "echo", Value: n.cfg.Jeton, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})

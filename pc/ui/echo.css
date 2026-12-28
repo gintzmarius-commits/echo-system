@@ -10,21 +10,21 @@ main > section { grid-area: 1 / 1; }
 .dedans:active { cursor: grabbing; }
 .dedans.verre { position: absolute; width: 190px; height: 190px; border-radius: 50%; }
 #d-tel.verre { width: 156px; height: 156px; }
-.dedans strong { max-width: 128px; overflow-wrap: anywhere; font-weight: 600; }
+.dedans strong { max-width: 128px; overflow-wrap: anywhere; font-weight: 680; }
 .dedans .ic { width: 50px; height: 50px; stroke-width: 1.7; }
 #d-tel .ic { width: 40px; height: 40px; stroke-width: 1.9; }
 .connecte .dedans .ic { color: var(--lien); }
-#etat { font-size: 17px; font-weight: 500; min-height: 1.5em; text-align: center; }
-#relie .lien { padding: 10px 16px; margin-top: 4px; font-weight: 500; color: var(--rouge); }
+#etat { font-size: 17px; font-weight: 580; min-height: 1.5em; text-align: center; }
+#relie .lien { padding: 10px 16px; margin-top: 4px; font-weight: 580; color: var(--rouge); }
 
 #associer { width: 366px; border-radius: 44px; padding: 28px 28px 18px; text-align: center; clip-path: inset(-60px round 90px); }
 .qr { position: relative; width: 236px; aspect-ratio: 1; margin: 0 auto 16px; transform-style: preserve-3d; transition: transform var(--ressort-duree) var(--ressort); }
 .qr img { position: absolute; inset: 0; width: 100%; background: #fff; border-radius: 28px; padding: 8px; backface-visibility: hidden; }
 .qr img:last-child, .qr.dos { transform: rotateY(180deg); }
 #qr-aide { min-height: 2.9em; max-width: 30ch; margin: 6px auto 4px; }
-#associer .lien { padding: 10px 16px; font-weight: 500; }
+#associer .lien { padding: 10px 16px; font-weight: 580; }
 
-#ouvrir-messages { position: fixed; bottom: 26px; left: 0; right: 0; margin: auto; width: fit-content; height: 78px; border-radius: 30px; display: flex; align-items: center; gap: 13px; padding: 0 26px 0 13px; font-weight: 600; font-size: 17px; }
+#ouvrir-messages { position: fixed; bottom: 26px; left: 0; right: 0; margin: auto; width: fit-content; height: 78px; border-radius: 30px; display: flex; align-items: center; gap: 13px; padding: 0 26px 0 13px; font-weight: 680; font-size: 17px; }
 #ouvrir-messages img { width: 54px; height: 54px; filter: drop-shadow(0 6px 10px var(--ombre)); }
 
 dialog { --verre: color-mix(in srgb, var(--fond) 70%, transparent); --flou: 10; position: fixed !important; margin: auto; border: 0; border-radius: 36px; padding: 26px; width: 390px; color: var(--texte); }

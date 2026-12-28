@@ -165,3 +165,41 @@ func TestPortLocalProtege(t *testing.T) {
 		t.Fatal("protection du port local incorrecte")
 	}
 }
+
+// Le lecteur demande un son ou une vidéo par morceaux ; le téléphone n'est sollicité qu'une fois, et rien d'autre ne passe par là.
+func TestMediaParMorceaux(t *testing.T) {
+	n, srv := preparer(t)
+	code, _ := n.associer()
+	tel, err := connecter(t, srv, code, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		for _, r := range []string{`{"type":"video/mp4","b":"MDEyMzQ1Njc4OQ=="}`, `{"type":"text/html","b":"PGI+"}`} {
+			p, err := tel.s.lire(tel.ctx)
+			if err != nil {
+				return
+			}
+			tel.s.ecrire(paquet{ID: p.ID, R: json.RawMessage(r)})
+		}
+	}()
+	h := n.web()
+	demander := func(id, morceau string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "/api/media/"+id, nil)
+		r.Host = "127.0.0.1:" + portLocal
+		r.Header.Set("Range", morceau)
+		r.AddCookie(&http.Cookie{Name: "echo", Value: n.cfg.Jeton})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	if w := demander("p1", "bytes=2-4"); w.Code != 206 || w.Body.String() != "234" || w.Header().Get("Content-Type") != "video/mp4" {
+		t.Fatalf("%d %q %s", w.Code, w.Body, w.Header())
+	}
+	if w := demander("p1", "bytes=8-"); w.Code != 206 || w.Body.String() != "89" {
+		t.Fatalf("deuxième morceau : %d %q", w.Code, w.Body)
+	}
+	if w := demander("p2", "bytes=0-"); w.Code != 415 {
+		t.Fatalf("une page web ne doit pas passer par là : %d", w.Code)
+	}
+}

@@ -1,9 +1,9 @@
 import { $, el, api, ecouter, icone, image, pastille, synchroniser } from "./base.js";
-import { VIF, DOUX, REBOND, SORTIE, venir, partir, glisser, cadre, cascade, basculer, etirer } from "./mouvement.js";
-import { ouvrirContact, fermerContact } from "./contact.js";
+import { VIF, DOUX, NET, REBOND, SORTIE, venir, partir, glisser, cadre, cascade, basculer, etirer } from "./mouvement.js";
+import { ouvrirContact, ouvrirGroupe, fermerContact } from "./contact.js";
+import { habiller } from "./allure.js";
+import { film, ouvrirDocument, silence, son } from "./lecteur.js";
 import { ouvrirPhoto } from "./photo.js";
-import { detacher } from "./liquide.js";
-import { actif as verreVrai } from "./verre.js";
 
 let fils = [];
 let contacts = null;
@@ -13,6 +13,7 @@ let locaux = []; // envois en cours ou ratés
 let suite = false;
 let charge = false;
 let connecte = false;
+const vus = new Map(); // les messages des conversations déjà lues, pour les rouvrir aussitôt
 const brouillons = new Map(); // texte et pièces jointes pas encore envoyés, par conversation
 
 export const tel = (m, p) => api("tel/" + m, p);
@@ -35,7 +36,9 @@ const memeNumero = (a, b) => {
   const [x, y] = [chiffres(a), chiffres(b)];
   return x === y ? x !== "" || a === b : x.length >= 9 && y.length >= 9 && x.slice(-9) === y.slice(-9);
 };
-const nature = (t) => (t.startsWith("image/") ? "Photo" : t.startsWith("video/") ? "Vidéo" : t.startsWith("audio/") ? "Message vocal" : t.includes("vcard") ? "Contact" : t.includes("pdf") ? "Document PDF" : "Fichier");
+// Mêmes natures que sur Android (Modeles.kt).
+const nature = ({ type: t, nom = "" }) => (t.startsWith("image/") ? "Photo" : t.startsWith("video/") ? "Vidéo" : t.startsWith("audio/") || t === "application/ogg" ? "Message vocal" : t.includes("vcard") ? "Contact" : t.includes("pdf") ? "Document PDF"
+  : (t.startsWith("text/") && !t.includes("calendar")) || /(json|xml)$/.test(t) || /\.(txt|csv|log|md|json|xml|ini)$/i.test(nom) ? "Texte" : "Fichier");
 
 function jour(d) {
   const n = Math.round((minuit(Date.now()) - minuit(d)) / 864e5);
@@ -55,10 +58,13 @@ function ligne() {
     el("span", { className: "corps" }, el("span", { className: "nom" }), el("span", { className: "extrait" })),
     el("time"), el("i")));
 }
+let survol = 0;
 function remplir(li, f, extrait, date, nonlu, clic) {
   const b = li.firstChild;
   b.className = "touche" + (nonlu ? " nonlu" : "");
   b.onclick = clic;
+  b.onpointerenter = () => (survol = setTimeout(precharger, 50, f));
+  b.onpointerleave = () => clearTimeout(survol);
   pastille(b.querySelector(".pastille"), f.nom, f.photo, f.nums.length > 1);
   b.querySelector(".nom").textContent = f.nom;
   b.querySelector(".extrait").textContent = f.app ? `${f.app} : ${extrait}` : extrait;
@@ -90,7 +96,6 @@ function dessinerFils() {
 const choisie = () => $("#fils [aria-current=true]")?.parentElement;
 function deplacerChoix() {
   const c = $("#choisi"), li = choisie();
-  if (enVol === "liste") return; // elle suit déjà sa ligne
   if (!li) return void (c.hidden || partir(c, DE_GAUCHE, SORTIE).then(() => (c.hidden = !choisie())));
   const nouvelle = c.hidden;
   c.hidden = false;
@@ -99,8 +104,7 @@ function deplacerChoix() {
   c.style.transform = `translateY(${$("#fils").offsetTop + li.offsetTop}px)`;
   if (nouvelle) return void venir(c, DE_GAUCHE);
   if (Math.abs(avant.y - cadre(c).y) < 1) return;
-  glisser(c, avant, DOUX);
-  c.animate([{ scale: "1 1" }, { scale: ".97 1.14", offset: 0.22 }, { scale: "1 1" }], { duration: DOUX.duration * 0.7, easing: "ease-out" });
+  glisser(c, avant, NET);
 }
 
 // Le téléphone cherche aussi dans le texte des messages.
@@ -135,7 +139,7 @@ async function chargerFils() {
     if (f) actif = { ...f };
   }
   const f = fils.find((f) => f.id === actif?.id);
-  if (f && f.nom !== actif.nom) { actif = { ...f }; montrerPanneau(); }
+  if (f && (f.nom !== actif.nom || f.couleur !== actif.couleur || f.fond !== actif.fond)) { Object.assign(actif, f); montrerPanneau(); }
   marquerVu();
   dessinerFils();
 }
@@ -149,174 +153,105 @@ function marquerVu() {
 
 /* ---- La conversation */
 
-const EN_BAS = { translate: "0 130px" };
-function montrerPanneau() {
-  const nouveau = actif?.id === null && !actif.nums.length;
+const EN_BAS = { translate: "0 130px" }, EN_HAUT = { translate: "0 -90px" };
+// sens : 1 si la conversation qu'on ouvre est plus bas dans la liste, -1 si elle est plus haut, 0 dans une fenêtre étroite, où la page arrive toute prête.
+function montrerPanneau(sens) {
+  const nouveau = actif?.id === null && !actif.nums.length, nomme = !!actif && !nouveau;
+  const prete = etroit.matches && !document.body.classList.contains("ouvert");
+  const montrer = (e, la, ...reste) => (prete ? Object.assign(e, { hidden: !la, voulu: la }) : basculer(e, la, ...reste));
   document.body.classList.toggle("ouvert", !!actif);
-  $("#destinataire").hidden = !nouveau;
+  montrer($("#destinataire"), nouveau, EN_HAUT, REBOND);
   if (!nouveau) synchroniser($("#propositions"), []);
-  $("#entete").hidden = !actif || nouveau;
-  const direct = !!actif && !nouveau && actif.nums.length === 1 && !actif.app && estNumero(actif.nums[0]);
-  basculer($("#appeler"), direct, { translate: "80px 0" }, REBOND);
+  if (nomme) nommer(sens);
+  montrer($("#entete"), nomme, EN_HAUT, REBOND);
+  montrer($("#appeler"), nomme && actif.nums.length === 1 && !actif.app && estNumero(actif.nums[0]), { translate: "80px 0" }, REBOND);
   $("#joindre").hidden = !!actif?.app;
-  if (!actif) return void [$("#ecrire"), $("#lecture-seule")].forEach((e) => basculer(e, false, EN_BAS));
+  habiller(actif, sens);
+  if (!actif) return void [$("#ecrire"), $("#lecture-seule")].forEach((e) => montrer(e, false, EN_BAS));
   const muet = !nouveau && !actif.rep && !actif.nums.some(estNumero);
-  basculer($("#ecrire"), !muet, EN_BAS);
+  montrer($("#ecrire"), !muet, EN_BAS);
   if (muet) $("#lecture-seule").textContent = "Cet expéditeur n'accepte pas de réponse.";
-  basculer($("#lecture-seule"), muet, EN_BAS);
-  $("#titre").textContent = actif.nom;
+  montrer($("#lecture-seule"), muet, EN_BAS);
   $("#texte").placeholder = actif.app ? `Répondre sur ${actif.app}` : actif.nums.length > 1 ? "Message au groupe" : "Message";
+}
+// Le verre du haut reste en place : son contenu roule vers le nouveau nom, et il s'ajuste à sa longueur.
+function nommer(sens) {
+  const h = $("#entete"), place = [$("#entete-pastille"), $("#titre")], roule = sens && !h.hidden, avant = h.offsetWidth;
+  const ancien = roule && el("span", { className: "partant" }, ...place.map((e) => e.cloneNode(true)));
+  h.querySelector(".partant")?.remove();
+  $("#titre").textContent = actif.nom;
   pastille($("#entete-pastille"), actif.nom, actif.photo, actif.nums.length > 1);
-  teinter(nouveau ? "" : $("#entete-pastille").style.cssText);
+  if (!roule) return;
+  h.append(ancien);
+  partir(ancien, { translate: `0 ${-48 * sens}px` }, NET, { fill: "forwards" }).then(() => ancien.remove());
+  for (const e of place) venir(e, { translate: `0 ${48 * sens}px` }, NET);
+  venir(h, { width: avant + "px" }, NET);
 }
-// Les courbes du fond sortent par leur coin et reviennent à la couleur du contact.
-let teinte = "";
-function teinter(couleurs) {
-  if (couleurs === teinte) return;
-  teinte = couleurs;
-  for (const c of document.querySelectorAll(".courbe")) {
-    const dehors = { translate: getComputedStyle(c).getPropertyValue("--dehors") };
-    partir(c, dehors, SORTIE).then(() => {
-      if (couleurs !== teinte) return;
-      c.style.cssText = couleurs;
-      venir(c, dehors);
-    });
-  }
-}
-
-// Les bulles partent et arrivent chacune par son bord.
-const versBord = (e) => ({ translate: `${e.matches(".moi, .etat") ? "" : "-"}104vw 0` });
-const visibles = (fil) => { const m = cadre($("main")); return [...fil.children].filter((e) => { const r = cadre(e); return r.bottom > m.y && r.y < m.bottom; }); };
+// Changer de conversation : la sélection, le nom et les messages glissent ensemble, d'un seul mouvement, dans l'ordre de la liste.
+let arrivee = 1;
+const rang = (c) => fils.findIndex((f) => f.id === c?.id);
 function changer(cible) {
   garderBrouillon();
   fermerContact();
+  silence();
+  arrivee = etroit.matches ? 0 : rang(cible) < rang(actif) ? -1 : 1;
   actif = cible;
-  msgs = new Map();
+  const connue = vus.get(cible?.id);
+  msgs = new Map(connue?.msgs);
   locaux = [];
-  suite = false;
+  suite = connue?.suite ?? false;
   vueDe.clear();
-  const vieux = $("#fil"), m = cadre($("main")), b = cadre(vieux);
+  const zone = $("main"), vieux = $("#fil"), m = cadre(zone), b = cadre(vieux);
   const neuf = el("div", { id: "fil", className: "fil" });
   vieux.replaceWith(neuf);
   if (vieux.children.length && !etroit.matches) {
     vieux.id = "";
     vieux.style.cssText = `left:${b.x - m.x}px;top:${b.y - m.y}px;width:${b.width}px`;
-    const sortie = el("div", { className: "sortie" }, vieux);
+    // elle s'en va avec ses propres couleurs
+    const st = getComputedStyle(zone), sortie = el("div", { className: "sortie " + zone.className }, vieux);
+    for (const v of ["--accent", "--lien", "--carte"]) sortie.style.setProperty(v, st.getPropertyValue(v));
+    sortie.style.colorScheme = st.colorScheme;
     $("#conversation").before(sortie);
-    Promise.all(visibles(vieux).map((e) => partir(e, versBord(e), SORTIE, { fill: "forwards" }))).then(() => sortie.remove());
+    partir(vieux, { translate: `0 ${-arrivee * m.height}px` }, NET, { fill: "forwards" }).then(() => sortie.remove());
   }
   const d = brouillons.get(cible?.id ?? "nouveau");
   $("#texte").value = d?.texte ?? "";
   joints = d?.joints ?? [];
   dessinerJoints();
-  montrerPanneau();
+  montrerPanneau(arrivee);
   ajusterTexte(); // après l'affichage, sinon sa hauteur vaut zéro
+  if (msgs.size) dessiner(true);
 }
 function garderBrouillon() {
   if (actif) brouillons.set(actif.id ?? "nouveau", { texte: $("#texte").value, joints });
 }
 async function ouvrir(f) {
   if (f.id === actif?.id) return $("#texte").focus(SUR_PLACE);
-  const photo = $("#fils").connus?.get(f.id)?.querySelector(".pastille");
-  const depart = photo && cadre(photo), avant = liquide() && regarder();
   changer({ ...f });
   marquerVu();
-  if (avant) enVol = "liste"; // la bulle attend le départ
   dessinerFils();
-  if (avant) verser(avant);
-  else envol(photo, depart, 1);
   $("#texte").focus(SUR_PLACE);
   await charger(true);
 }
-const liquide = () => verreVrai && !etroit.matches && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-let enVol = ""; // d'où part la goutte en ce moment : "liste" ou "crayon"
-// Ce qu'on voit avant de changer de conversation : la bulle de la liste, et le verre du haut avec une copie de son contenu.
-function regarder() {
-  const c = $("#choisi"), m = cadre($("main")), haut = [$("#entete"), $("#destinataire")].find((e) => !e.hidden), t = cadre(haut);
-  const avant = { choix: c.hidden ? null : cadre(c), haut: t };
-  if (haut && !enVol) {
-    const a = (avant.ancien = haut.cloneNode(true));
-    a.className = "vol partant";
-    a.inert = true;
-    a.style.cssText = `left:${t.x - m.x}px;top:${t.y - m.y}px;width:${t.width}px;margin:0`;
-    if (haut.control) a.control.value = haut.control.value;
-  }
-  return avant;
+// La conversation se lit dès que la souris s'arrête sur sa ligne : elle est prête au clic.
+async function precharger(f) {
+  if (vus.has(f.id) || !connecte) return;
+  const r = await tel("messages", { fil: f.id, avant: 0 }).catch(() => null);
+  if (r && !vus.has(f.id)) retenir(f.id, new Map(r.liste.map((m) => [m.cle, m])), r.suite);
 }
-// Une goutte de verre se détache d'une pièce et devient `vers`, en haut, où elle rejoint celle qui y était.
-// porter(o, x, y) place ce qu'elle transporte : x et y, son écart à sa place finale.
-async function couler(nom, { haut, ancien }, vers, depart, porter) {
-  enVol = nom;
-  const but = cadre(vers), hauts = [$("#entete"), $("#destinataire")];
-  for (const e of hauts) e.classList.toggle("vol", e === vers);
-  if (ancien) $("main").append(ancien);
-  let parti = false;
-  const seul = await detacher({
-    ...depart, nom, but, vieille: haut,
-    suivre(o) {
-      vers.style.visibility = o.libre ? "" : "hidden";
-      porter(o, o.goutte.x - o.goutte.l / 2 - but.x, o.goutte.y - but.y - but.height / 2);
-      if (!o.rompu || !ancien || parti) return;
-      parti = true;
-      Promise.all([...ancien.children].map((e) => partir(e, { translate: "0 -52px" }, { ...SORTIE, duration: 150 }, { fill: "forwards" }))).then(() => ancien.remove());
-    },
-  });
-  if (!seul) return void ancien?.remove();
-  enVol = "";
-  vers.classList.remove("vol");
-  vers.style.cssText = "";
-  deplacerChoix();
+function retenir(id, msgs, suite) {
+  vus.delete(id);
+  vus.set(id, { msgs, suite });
+  if (vus.size > 20) vus.delete(vus.keys().next().value);
 }
-// La bulle de la liste glisse sur la conversation choisie, s'étire et se coupe en deux : une moitié reste, l'autre file en en-tête.
-async function verser(avant) {
-  const c = $("#choisi"), photo = $("#entete-pastille"), titre = $("#titre");
-  const li = choisie(), liste = $("#liste"), v = cadre(liste), r = li && cadre(li);
-  const vue = r && r.bottom > v.y + 30 && r.y < v.bottom - 80, haut = li?.offsetHeight, large = li?.offsetWidth, bord = titre.offsetLeft + titre.offsetWidth;
-  if (vue) { c.hidden = false; c.style.height = haut + "px"; }
-  await couler(vue ? "liste" : "haut", avant, $("#entete"), {
-    base: vue && (() => cadre(li)),
-    de: avant.choix ?? (r && new DOMRect(r.x - r.width - 40, r.y, r.width, r.height)),
-    rayon: 22,
-    bout: (b) => ({ x: b.x - b.l / 2 + 36, y: b.y, l: 58, h: 58 }), // autour de la photo
-  }, ({ base: b, plate, goutte: g }, x, y) => {
-    if (b) {
-      c.classList.toggle("vol", !plate);
-      c.style.transform = `translate(${b.x - b.l / 2 - v.x - 10}px, ${b.y - b.h / 2 - v.y + liste.scrollTop}px) scale(${b.l / large}, ${b.h / haut})`;
-    }
-    photo.style.transform = `translate(${x + g.h / 2 - 24}px, ${y}px) scale(${1 + (g.h - 48) / 30})`;
-    titre.style.transform = `translate(${x}px, ${y}px)`;
-    titre.style.clipPath = `inset(-9px ${Math.max(0, bord - g.l + 12)}px -9px -9px)`;
-  });
-  if (!enVol) photo.style.transform = titre.style.cssText = "";
-}
-// La photo quitte sa ligne et s'ouvre en pastille de verre dans l'en-tête (sens 1), ou l'inverse (sens -1).
-async function envol(ligne, place, sens) {
-  const h = $("#entete"), e = cadre(h), p = cadre($("#entete-pastille"));
-  if (!place?.width) return void venir(h, { translate: "0 -90px" }, REBOND);
-  const zoom = place.width / p.width;
-  const axe = (o, t) => place[o] + place[t] / 2 - (e[o] + e[t] / 2) - (p[o] + p[t] / 2 - e[o] - e[t] / 2) * zoom;
-  const photo = {
-    transform: `translate(${axe("x", "width")}px, ${axe("y", "height")}px) scale(${zoom})`,
-    clipPath: `inset(${p.y - e.y}px ${e.right - p.right}px ${e.bottom - p.bottom}px ${p.x - e.x}px round 60px)`,
-  };
-  ligne.style.visibility = "hidden"; // une seule photo à l'écran
-  if (sens > 0) {
-    etirer(h, ".94 1.1");
-    await venir(h, photo)?.finished.catch(() => {});
-  } else await partir(h, photo, DOUX);
-  ligne.style.visibility = "";
-}
-$("#retour").onclick = async () => {
-  const photo = $("#fils").connus.get(actif.id)?.querySelector(".pastille"), h = $("#entete");
+$("#retour").onclick = () => {
   garderBrouillon();
   fermerContact();
+  silence();
   actif = null;
-  montrerPanneau();
+  document.body.classList.remove("ouvert"); // la page s'en va telle quelle, puis se vide
   dessinerFils();
-  if (!photo) return;
-  h.hidden = false;
-  await envol(photo, cadre(photo), -1);
-  h.hidden = !actif;
+  setTimeout(() => actif || montrerPanneau(), NET.duration);
 };
 
 // Recharge les derniers messages, ou la page d'avant si plusAncien.
@@ -346,6 +281,7 @@ async function charger(auBout, plusAncien = false) {
       }
       return !m;
     });
+    if (!plusAncien) retenir(cible.id, new Map(msgs), suite);
     dessiner(auBout);
   } catch (e) {
     if (cible.id === actif?.id && !msgs.size) $("#fil").replaceChildren(el("p", { className: "heure", textContent: e.message }));
@@ -394,12 +330,7 @@ function dessiner(auBout) {
   c.scrollTop = colle ? c.scrollHeight : c.scrollHeight - distance;
   enBas = colle;
 
-  if (premiere) {
-    // la plus récente d'abord, puis chacune un peu après sa voisine
-    const vues = etroit.matches ? [] : visibles(fil).reverse();
-    vues.forEach((e, i) => venir(e, e.matches(".heure") ? { scale: "0" } : versBord(e), DOUX, { delay: i * 22 }));
-    return;
-  }
+  if (premiere) return void (arrivee && venir(fil, { translate: `0 ${arrivee * c.clientHeight}px` }, NET));
   if (!colle || !ancre) return;
   // Le fil monte d'un bloc, la nouvelle bulle le rejoint avec son propre élan.
   const monte = avant - cadre(ancre).y;
@@ -432,25 +363,30 @@ function avecLiens(t) {
 }
 function message(m) {
   const e = el("div", { title: heure.format(m.date) });
-  for (const p of m.pieces) e.append(p.type.startsWith("image/") ? photo(p) : fichier(p));
+  for (const p of m.pieces) {
+    const n = nature(p);
+    e.append(n === "Photo" ? photo(p) : n === "Vidéo" ? film(p, taille(p), () => fichier(p)) : n === "Message vocal" ? son(p, () => fichier(p)) : fichier(p));
+  }
   if (m.texte) e.append(el("div", { className: "bulle" }, ...avecLiens(m.texte)));
   return e;
 }
+// La place d'une photo ou d'une vidéo est réservée d'avance : rien ne saute quand elle arrive.
+function taille(p) {
+  const [l, h] = p.l && p.h ? [p.l, p.h] : [240, 240], k = Math.min(300 / l, 360 / h);
+  return `width:${Math.max(120, l * k)}px;height:${Math.max(90, h * k)}px`;
+}
 function photo(p) {
-  // la place est réservée d'avance : rien ne saute quand la photo arrive
-  const [l, h] = p.l && p.h ? [p.l, p.h] : [240, 240];
-  const k = Math.min(300 / l, 360 / h);
-  const src = p.url ?? image(p.id);
-  const img = el("img", { src, alt: "Photo", loading: "lazy", draggable: false });
-  const b = el("button", { className: "image touche", style: `width:${Math.max(120, l * k)}px;height:${Math.max(90, h * k)}px`, onclick: () => img.naturalWidth && ouvrirPhoto(img, p.nom || "photo.jpg") }, img);
+  const img = el("img", { src: p.url ?? image(p.id), alt: "Photo", loading: "lazy", draggable: false });
+  const b = el("button", { className: "image touche", style: taille(p), onclick: () => img.naturalWidth && ouvrirPhoto(img, p.nom || "photo.jpg") }, img);
   img.onerror = () => b.replaceWith(fichier(p));
   return b;
 }
 function fichier(p) {
-  const ic = p.type.startsWith("video/") ? "Reprendre" : p.type.startsWith("audio/") ? "Micro" : p.type.includes("vcard") ? "Personne" : "Fichier";
-  const nom = p.nom || nature(p.type);
-  return el("a", { className: "fichier touche", href: p.url ?? `/api/piece/${encodeURIComponent(p.id)}?nom=${encodeURIComponent(nom)}`, download: nom, title: "Enregistrer" },
-    icone(ic), el("span", {}, el("strong", { textContent: nature(p.type) }), p.nom && el("span", { className: "discret", textContent: p.nom })));
+  const n = nature(p), nom = p.nom || n, lisible = !p.url && (n === "Document PDF" || n === "Texte");
+  const e = el("a", { className: "fichier touche", href: p.url ?? `/api/piece/${encodeURIComponent(p.id)}?nom=${encodeURIComponent(nom)}`, download: nom, title: lisible ? "Ouvrir" : "Enregistrer" },
+    icone({ Vidéo: "Reprendre", "Message vocal": "Micro", Contact: "Personne", Texte: "Texte" }[n] ?? "Fichier"), el("span", {}, el("strong", { textContent: n }), p.nom && el("span", { className: "discret", textContent: p.nom })));
+  if (lisible) e.onclick = (ev) => { ev.preventDefault(); ouvrirDocument(p, e, e); };
+  return e;
 }
 
 /* ---- Écrire */
@@ -545,24 +481,16 @@ export async function appeler(num) {
   await tel("appeler", { num }).then(() => bandeau(`Le téléphone appelle ${joliNumero(num)}`, 5000), (e) => bandeau(e.message, 6000));
 }
 $("#appeler").onclick = () => appeler(actif.nums[0]);
-$("#entete").onclick = () => actif.nums.length === 1 && !actif.app && ouvrirContact(actif.nums[0], actif.nom, actif.photo);
+$("#entete").onclick = () => (actif.nums.length === 1 && !actif.app ? ouvrirContact(actif.nums[0], actif.nom, actif.photo) : ouvrirGroupe(actif));
+/** La conversation affichée, si le téléphone la connaît déjà. */
+export const courante = () => (actif?.id ? actif : null);
 
 /* ---- Nouveau message */
 
 async function nouveau() {
   if (actif?.id === null && !actif.nums.length) return $("#a").focus(SUR_PLACE);
-  const crayon = cadre($("#nouveau")), avant = liquide() && regarder();
   changer({ id: null, nums: [], nom: "" });
-  if (avant) enVol = "crayon";
   dessinerFils();
-  // une goutte se détache du crayon et devient le champ « À »
-  const d = $("#destinataire"), b = cadre(d);
-  if (avant) {
-    couler("crayon", avant, d, { base: () => crayon, de: crayon, rayon: 25, bout: (g) => ({ x: g.x, y: g.y, l: g.l, h: g.h }), encre: "var(--accent)" }, ({ goutte: g }, x, y) => {
-      d.style.transform = `translate(${x}px, ${y}px)`;
-      d.style.clipPath = `inset(0 ${g.l < 70 ? b.width : Math.max(0, b.width - g.l)}px 0 0 round 25px)`; // elle s'écrit quand la goutte s'ouvre
-    });
-  } else venir(d, { translate: `${crayon.x - b.x}px ${crayon.y - b.y}px`, clipPath: `inset(0 ${b.width - crayon.width}px 0 0 round 25px)` });
   $("#a").value = "";
   choix = 0;
   proposer();
@@ -600,12 +528,7 @@ function choisir(c) {
   const f = fils.find((f) => f.nums.length === 1 && !f.app && memeNumero(f.nums[0], c.num));
   if (deja) { $("#texte").value = ""; joints = []; }
   if (f) ouvrir(f);
-  else {
-    const avant = liquide() && regarder();
-    changer({ id: null, nums: [c.num], nom: c.nom, photo: c.photo });
-    if (avant) verser(avant);
-    else envol();
-  }
+  else changer({ id: null, nums: [c.num], nom: c.nom, photo: c.photo });
   if (deja && (texte || pieces.length)) { $("#texte").value = texte; joints = pieces; dessinerJoints(); }
   $("#texte").focus(SUR_PLACE);
 }
@@ -680,7 +603,7 @@ ecouter("messages", {
     $("#envoyer").disabled = !connecte;
     horsLigne = connecte ? "" : e.relie ? `${e.nom} n'est pas joignable. Même Wi-Fi que le PC ?` : "Relie un téléphone dans Echo-system.";
     bandeau(horsLigne);
-    if (!e.relie) { fils = []; contacts = null; changer(null); dessinerFils(); }
+    if (!e.relie) { fils = []; contacts = null; vus.clear(); changer(null); dessinerFils(); }
     if (connecte) { contacts = null; toutCharger(); }
     lecture();
   },
