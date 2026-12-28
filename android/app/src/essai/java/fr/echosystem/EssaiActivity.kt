@@ -47,10 +47,10 @@ class EssaiActivity : Activity() {
         intent.getIntExtra("niveau", -1).let { if (it >= 0) Fluidite.niveau = it }
         intent.getStringExtra("rcs")?.let { rcs(it, intent.getStringExtra("num")!!) }
         // On reste à l'écran pendant le travail : Android gèle les applis passées derrière.
-        if (intent.hasExtra("semer")) thread {
+        if (b == null && intent.hasExtra("semer")) thread { // une seule fois, même si Android recrée la page
             runCatching { semer(e) }.onSuccess { Log.i("Echo", "semis fini") }.onFailure { Log.e("Echo", "semis raté", it) }
             runOnUiThread(::finish)
-        } else finish()
+        } else if (b == null) finish()
     }
 
     private fun rcs(texte: String, num: String) {

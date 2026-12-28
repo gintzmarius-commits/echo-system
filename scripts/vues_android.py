@@ -100,7 +100,7 @@ def nouveautes(d):
     lent(8)
     with Film(d, "g2-annonce-ouvrir"):
         annoncer("Lucas Bernard", "Tu me dis ?")
-        time.sleep(5)
+        time.sleep(3.5)
         adb("shell", "input", "tap", "540", "200")
         time.sleep(9)
     lent(1)
@@ -138,8 +138,8 @@ def nouveautes(d):
         toucher("Vidéo")
         time.sleep(7)
     lent(1)
+    adb("shell", "input", "tap", "540", "500")  # ses boutons se cachent pendant la lecture
     c("45-video")
-    voir("Fermer")
     retour()
     time.sleep(1.5)
     toucher("Document PDF")

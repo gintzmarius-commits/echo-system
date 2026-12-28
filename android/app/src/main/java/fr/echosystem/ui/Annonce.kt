@@ -237,7 +237,12 @@ private fun BoxScope.Chute(a: Annonce, etat: Annonces, fond: Decor?, heure: Dp, 
                 }
                 .clickable(null, null, !part, "Ouvrir la conversation", Role.Button) {
                     ouvrir(a)
-                    portee.launch { attendre(if (vol == null) 0 else 160); remonter() }
+                    if (vol == null) portee.launch { remonter() }
+                    else if (!part) {
+                        // sa photo s'envole vers la page : le reste sort par le haut, d'un seul mouvement
+                        part = true
+                        portee.launch { glisse.animateTo(Offset(glisse.value.x, -(boite?.size?.height ?: 0).toFloat()), spring(1f, 300f, Offset(4f, 4f))); etat.suite() }
+                    }
                 }
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .heightIn(min = 72.dp).padding(horizontal = 13.dp, vertical = 11.dp),
