@@ -46,11 +46,11 @@ class EssaiActivity : Activity() {
         val e = application as Echo
         intent.getStringExtra("code")?.let { e.relier(Association.depuisQR(it)!!) }
         intent.getIntExtra("niveau", -1).let { if (it >= 0) Fluidite.niveau = it }
-        if (b == null && intent.hasExtra("cartes")) thread { runCatching { cartes(e) }.onSuccess { Log.i("Echo", "cartes rangées") }.onFailure { Log.e("Echo", "cartes ratées", it) } }
         intent.getStringExtra("rcs")?.let { rcs(it, intent.getStringExtra("num")!!) }
         // On reste à l'écran pendant le travail : Android gèle les applis passées derrière.
-        if (b == null && intent.hasExtra("semer")) thread { // une seule fois, même si Android recrée la page
-            runCatching { semer(e) }.onSuccess { Log.i("Echo", "semis fini") }.onFailure { Log.e("Echo", "semis raté", it) }
+        val pay = intent.hasExtra("cartes")
+        if (b == null && (pay || intent.hasExtra("semer"))) thread { // une seule fois, même si Android recrée la page
+            runCatching { if (pay) cartes(e) else semer(e) }.onSuccess { Log.i("Echo", if (pay) "cartes rangées" else "semis fini") }.onFailure { Log.e("Echo", "semis raté", it) }
             runOnUiThread(::finish)
         } else if (b == null) finish()
     }

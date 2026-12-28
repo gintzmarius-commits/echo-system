@@ -293,8 +293,7 @@ def appels(d):
     toucher("Refuser")
     time.sleep(3)
 
-    ouvrir("TelephoneActivity")
-    toucher("Clavier")
+    ouvrir("TelephoneActivity", "-a", "android.intent.action.DIAL", "-d", "tel:")  # un clavier vide : parcourir() y a laissé un numéro
     for t in "0639981205":
         toucher(t)
     toucher("Appeler")
