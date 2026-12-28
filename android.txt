@@ -1,0 +1,5 @@
+--------- beginning of main
+12-28 02:04:01.063  2231  2254 I Echo    : photo : c2.81 puis c2.82
+12-28 02:04:17.947  2231  2254 I Echo    : semis fini
+--------- beginning of system
+12-28 02:04:24.763   562   622 E ActivityManager: Unable to freeze binder for 3191: -11
