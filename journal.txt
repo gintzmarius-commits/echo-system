@@ -1,0 +1,41 @@
+ok : contacts, messages et appels créés
+capture 01-messages
+ok : touché Inès Martin
+capture 02-conversation
+ok : touché Photo
+Traceback (most recent call last):
+  File "/home/runner/work/echo-system/echo-system/scripts/vues_android.py", line 176, in <module>
+    if "parcourir" in quoi: parcourir(d)
+                            ~~~~~~~~~^^^
+  File "/home/runner/work/echo-system/echo-system/scripts/vues_android.py", line 27, in parcourir
+    voir("Enregistrer dans la galerie")
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/echo-system/echo-system/scripts/android.py", line 32, in voir
+    l = elements()
+  File "/home/runner/work/echo-system/echo-system/scripts/android.py", line 13, in elements
+    adb("shell", "rm -f /sdcard/e.xml; uiautomator dump /sdcard/e.xml >/dev/null 2>&1; true")
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/echo-system/echo-system/scripts/android.py", line 7, in adb
+    return subprocess.run(["adb", *a], check=True, capture_output=True, timeout=120, **k).stdout
+           ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['adb', 'shell', 'rm -f /sdcard/e.xml; uiautomator dump /sdcard/e.xml >/dev/null 2>&1; true']' returned non-zero exit status 255.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/runner/work/echo-system/echo-system/scripts/vues_android.py", line 182, in <module>
+    capture(d, "99-fin")
+    ~~~~~~~^^^^^^^^^^^^^
+  File "/home/runner/work/echo-system/echo-system/scripts/android.py", line 112, in capture
+    (dossier / f"{nom}.png").write_bytes(adb("exec-out", "screencap", "-p"))
+                                         ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/echo-system/echo-system/scripts/android.py", line 7, in adb
+    return subprocess.run(["adb", *a], check=True, capture_output=True, timeout=120, **k).stdout
+           ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['adb', 'exec-out', 'screencap', '-p']' returned non-zero exit status 255.
