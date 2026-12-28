@@ -171,15 +171,17 @@ def nouveautes(d):
         time.sleep(6)
     lent(1)
     c("50-gouttes")
-    for i, (couleur, fond) in enumerate([("Couleur 2", "Courbes"), ("Couleur 8", "Vagues"), ("Couleur 5", "Dégradé")]):
+    for i, (couleur, fond) in enumerate([("Couleur 2", "Courbes"), ("Couleur 5", "Dégradé"), ("Couleur 7", "Vagues")]):
         toucher(couleur)
+        if fond == "Vagues":
+            adb("shell", "input", "swipe", "950", "2040", "250", "2040", "300")
         toucher(fond)
         time.sleep(1)
         c(f"51-{i}-{fond}")
     retour()
-    c("52-conversation-degrade")
+    c("52-conversation-vagues")
     adb("shell", "cmd", "uimode", "night", "yes")
-    c("53-nuit-degrade")
+    c("53-nuit-vagues")
     adb("shell", "cmd", "uimode", "night", "no")
 
 
