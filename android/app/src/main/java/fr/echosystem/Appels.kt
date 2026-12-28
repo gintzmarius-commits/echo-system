@@ -209,6 +209,7 @@ class ServiceAppels : InCallService() {
             AppelEnCours(c, d.callerDisplayName ?: "", d.handle?.takeIf { d.handlePresentation == TelecomManager.PRESENTATION_ALLOWED }?.schemeSpecificPart ?: "", c.state, d.connectTimeMillis,
                 d.hasProperty(Call.Details.PROPERTY_CONFERENCE), c.conferenceableCalls.isNotEmpty() || d.can(Call.Details.CAPABILITY_MERGE_CONFERENCE), d.can(Call.Details.CAPABILITY_HOLD))
         }
+        diriger(Appels.son.value)
         notifier()
     }
 
