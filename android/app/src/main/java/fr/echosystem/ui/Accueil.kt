@@ -40,11 +40,13 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import fr.echosystem.Appels
 import fr.echosystem.Association
+import fr.echosystem.BuildConfig
 import fr.echosystem.ContactsActivity
 import fr.echosystem.EchoActivity
 import fr.echosystem.MessagesActivity
 import fr.echosystem.TelephoneActivity
 import fr.echosystem.permis
+import kotlin.math.roundToInt
 
 private class Etape(val icone: ImageVector, val titre: String, val texte: String, val action: () -> Unit)
 
@@ -58,7 +60,9 @@ fun AccueilEcho(pc: String?, connecte: Boolean) {
     // L'utilisateur confirme toujours : un QR piégé donnerait accès à tous ses SMS.
     val scanner = rememberLauncherForActivityResult(ScanContract()) { r -> r.contents?.let { t -> propose = Association.depuisQR(t); mauvais = propose == null } }
     val sms = remember(a.autorisations) { a.permis(*Activite.SMS) }
-    val etapes = remember(a.autorisations, sms) { etapes(a) }
+    // L'écran sait faire mieux que ce que le téléphone accorde à l'appli : Xiaomi bloque parfois les applis qu'il ne connaît pas à 60.
+    val bride = Fluidite.rythme > 0 && Fluidite.rythme < Fluidite.maximum * .8f
+    val etapes = remember(a.autorisations, sms, bride) { etapes(a, bride) }
 
     Ecran({ d ->
         Voile()
@@ -99,13 +103,17 @@ fun AccueilEcho(pc: String?, connecte: Boolean) {
                     }
                 }
             }
+            if (Fluidite.rythme > 0) Texte(
+                "Version ${BuildConfig.VERSION_NAME}. ${Fluidite.rythme} images par seconde, ${(100 * Fluidite.retard).roundToInt()} % en retard. Verre ${if (Fluidite.niveau == 2) "complet" else "allégé"}.",
+                Modifier.padding(horizontal = 28.dp, vertical = 20.dp), Style.mini, couleurs.doux, align = TextAlign.Center,
+            )
         }
     }
 }
 
 private fun options() = ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Vise le code affiché par Echo-system sur le PC").setBeepEnabled(false).setOrientationLocked(true)
 
-private fun etapes(a: EchoActivity): List<Etape> = buildList {
+private fun etapes(a: EchoActivity, bride: Boolean): List<Etape> = buildList {
     val sms = a.permis(*Activite.SMS)
     if (!sms) add(Etape(Icones.Bulle, "Lire et envoyer tes SMS", "Pour Messages et pour ton PC.") { a.avec(*Activite.SMS, *Activite.CONTACTS, *Activite.NOTIFICATIONS) {} })
     val rcs = a.packageName in NotificationManagerCompat.getEnabledListenerPackages(a)
@@ -124,6 +132,7 @@ private fun etapes(a: EchoActivity): List<Etape> = buildList {
     if (!a.permis(*Activite.CONTACTS)) add(Etape(Icones.Gens, "Voir et modifier tes contacts", "Pour les noms, les photos et l'appli Contacts.") { a.avec(*Activite.CONTACTS) {} })
     if (!a.permis(*Activite.APPELS)) add(Etape(Icones.Appeler, "Passer des appels", "Pour Téléphone, et pour appeler depuis ton PC.") { a.avec(*Activite.APPELS) {} })
     else if (!Appels.parDefaut(a)) add(Etape(Icones.Appeler, "Répondre avec Téléphone", "Facultatif : sinon, l'écran d'appel reste celui de Google.") { a.startActivity(Intent(a, TelephoneActivity::class.java)) })
+    if (bride) add(Etape(Icones.Eclair, "Passer à ${Fluidite.maximum} images par seconde", "Ton écran peut le faire, mais le téléphone limite l'appli à ${Fluidite.rythme}. Dans Affichage, choisis le taux de rafraîchissement le plus élevé.") { a.lancer(Intent(Settings.ACTION_DISPLAY_SETTINGS)) })
     if (!a.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(a.packageName))
         add(Etape(Icones.Batterie, "Rester relié en arrière-plan", "Sinon Android coupe la liaison quand l'écran s'éteint." + if (xiaomi) " Sur Xiaomi, active aussi « Démarrage automatique » dans la fiche de l'appli." else "") {
             a.lancer(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", a.packageName, null)))

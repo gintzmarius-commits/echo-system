@@ -38,7 +38,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -156,7 +155,7 @@ fun AccueilContacts() {
     val a = LocalActivite.current
     val tous by a.app.repertoire.liste.collectAsState()
     var q by remember { mutableStateOf("") }
-    val etat = rememberLazyListState()
+    val etat = rememberListe()
     val l = remember(tous, q) { chercherPersonnes(tous ?: emptyList(), q) }
     val favoris = remember(tous) { tous?.filter { it.favori } ?: emptyList() }
     val autorise = remember(a.autorisations) { a.permis(*Activite.CONTACTS) }

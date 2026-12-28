@@ -106,7 +106,7 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, modifier: Modifier = 
     }
 
     val calque = rememberGraphicsLayer()
-    val shader = remember<Any?> { if (LENTILLE) RuntimeShader(FUSION) else null } // sans type : avant Android 13, le nommer ici ferait planter
+    val shader = remember<Any?> { if (LENTILLE) lentille(FUSION, 2) else null } // sans type : avant Android 13, le nommer ici ferait planter
     var ici: LayoutCoordinates? by remember { mutableStateOf(null, neverEqualPolicy()) }
     Box(
         modifier.fillMaxWidth().height(208.dp).onGloballyPositioned { ici = it }
@@ -169,5 +169,5 @@ private fun fusion(shader: Any, a: Triple<Float, Float, Float>, b: Triple<Float,
     s.setFloatUniform("message", m.first, m.second, m.third)
     s.setFloatUniform("lien", lien)
     s.eclairer(teinte, 0f, c.fond, c.nuit, Offset.Zero, 0f, dp)
-    return RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(s, "content"), flouter(.7f * dp)).asComposeRenderEffect()
+    return RenderEffect.createRuntimeShaderEffect(s, "content").asComposeRenderEffect()
 }

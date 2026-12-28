@@ -129,7 +129,8 @@ abstract class Activite : ComponentActivity() {
         val ecran = if (Build.VERSION.SDK_INT >= 30) display else @Suppress("DEPRECATION") windowManager.defaultDisplay
         val m = ecran?.mode ?: return
         val vite = ecran.supportedModes.filter { it.physicalWidth == m.physicalWidth && it.physicalHeight == m.physicalHeight }.maxByOrNull { it.refreshRate } ?: return
-        window.attributes = window.attributes.apply { preferredDisplayModeId = vite.modeId }
+        window.attributes = window.attributes.apply { preferredDisplayModeId = vite.modeId; preferredRefreshRate = vite.refreshRate }
+        Fluidite.suivre(this, vite.refreshRate)
         if (Build.VERSION.SDK_INT >= 35) window.isFrameRatePowerSavingsBalanced = false
     }
 

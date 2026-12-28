@@ -79,6 +79,87 @@ def parcourir(d):
     adb("shell", "cmd", "uimode", "night", "no")
 
 
+def nouveautes(d):
+    """Les annonces en goutte de verre, le lecteur intégré, la couleur et le fond d'une conversation."""
+    c = lambda nom: capture(d, nom)
+    annoncer = lambda nom, texte: adb("shell", f"cmd notification post -S messaging --conversation '{nom}' --message '{nom}:{texte}' essai{time.time()} texte")
+    adb("shell", "settings", "put", "global", "heads_up_notifications_enabled", "0")  # celles d'Android cacheraient les nôtres
+    adb("shell", "cmd", "notification", "allow_listener", "fr.echosystem/fr.echosystem.Ecoute")
+    ouvrir("MessagesActivity")
+    voir("Messages")
+    time.sleep(4)
+    with Film(d, "g1-annonce"):
+        annoncer("Inès Martin", "On part à 14 h, tu passes me prendre ?")
+        time.sleep(9)
+    annoncer("Lucas Bernard", "J ai retrouvé tes écouteurs, ils étaient sous le canapé. Je te les rapporte demain au lycée si tu veux !")
+    c("40-annonce")
+    with Film(d, "g2-annonce-ouvrir"):
+        adb("shell", "input", "tap", "540", "200")
+        time.sleep(3)
+    voir("Je te rappelle*")
+    c("41-annonce-ouverte")
+    adb("shell", "appops", "set", "fr.echosystem", "SYSTEM_ALERT_WINDOW", "allow")
+    adb("shell", "input", "keyevent", "HOME")
+    time.sleep(2)
+    with Film(d, "g3-survol"):
+        annoncer("Inès Martin", "Tu as eu mon message ?")
+        time.sleep(9)
+    annoncer("Lucas Bernard", "Alors ?")
+    c("42-survol")
+    adb("shell", "input", "tap", "540", "200")
+    voir("Je te rappelle*")
+    print("ok : la goutte, touchée depuis l'accueil, ouvre la conversation")
+    time.sleep(6)
+
+    ouvrir("MessagesActivity")
+    while not any(e[0] == "Nouveau message" for e in elements()):
+        retour()
+    toucher("Sarah Benali")
+    voir("Document PDF")
+    c("43-pieces")
+    toucher("Lire")
+    time.sleep(1)
+    c("44-vocal")
+    with Film(d, "g4-video"):
+        toucher("Vidéo")
+        time.sleep(4)
+    c("45-video")
+    voir("Fermer")
+    retour()
+    time.sleep(1.5)
+    toucher("Document PDF")
+    voir("Page 1")
+    c("46-pdf")
+    toucher("Page 1")
+    voir("Fermer")
+    c("47-pdf-en-grand")
+    retour()
+    retour()
+    toucher("Texte")
+    voir("Courses pour samedi*")
+    c("48-texte")
+    retour()
+
+    toucher("Sarah Benali")
+    toucher("Couleur et fond")
+    voir("Dégradé")
+    toucher("Couleur 3")
+    with Film(d, "g5-fond"):
+        toucher("Gouttes")
+        time.sleep(3)
+    c("50-gouttes")
+    for i, (couleur, fond) in enumerate([("Couleur 2", "Courbes"), ("Couleur 8", "Vagues"), ("Couleur 5", "Dégradé")]):
+        toucher(couleur)
+        toucher(fond)
+        time.sleep(1)
+        c(f"51-{i}-{fond}")
+    retour()
+    c("52-conversation-degrade")
+    adb("shell", "cmd", "uimode", "night", "yes")
+    c("53-nuit-degrade")
+    adb("shell", "cmd", "uimode", "night", "no")
+
+
 def mesurer():
     """Vitesse d'ouverture et travail de l'appli à chaque image. L'émulateur est plus lent qu'un téléphone : ce sont des maximums."""
     for nom in ("MessagesActivity", "TelephoneActivity", "ContactsActivity"):
@@ -191,8 +272,9 @@ if __name__ == "__main__":
     d.mkdir(exist_ok=True)
     try:
         preparer(sys.argv[1])
-        quoi = sys.argv[2:] or ["parcourir", "appels", "films", "mesurer"]
+        quoi = sys.argv[2:] or ["parcourir", "nouveautes", "appels", "films", "mesurer"]
         if "parcourir" in quoi: parcourir(d)
+        if "nouveautes" in quoi: nouveautes(d)
         if "appels" in quoi: appels(d)
         if "films" in quoi: films(d)
         if "mesurer" in quoi: mesurer()

@@ -28,10 +28,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 33, vers: vues, faire: "parcourir appels" }
-          - { api: 34, vers: vues-34, faire: "parcourir appels" }
-          - { api: 36, vers: vues-36, faire: "parcourir appels" }
-          - { api: 29, vers: vues-29, faire: "parcourir" }
+          - { api: 33, vers: vues, faire: "nouveautes parcourir" }
+          - { api: 34, vers: vues-34, faire: "nouveautes" }
+          - { api: 36, vers: vues-36, faire: "nouveautes appels" }
+          - { api: 29, vers: vues-29, faire: "nouveautes" }
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

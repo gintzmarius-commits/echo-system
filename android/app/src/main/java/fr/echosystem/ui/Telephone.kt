@@ -216,7 +216,7 @@ private fun BoxScope.OngletContacts() {
     val a = LocalActivite.current
     val tous by a.app.repertoire.liste.collectAsState()
     var q by remember { mutableStateOf("") }
-    val etat = rememberLazyListState()
+    val etat = rememberListe()
     val l = remember(tous, q) { chercherPersonnes(tous ?: emptyList(), q) }
     LaunchedEffect(q) { etat.scrollToItem(0) }
     ListeContacts(l, etat, margesPage(96.dp), q.isEmpty(), 1, {

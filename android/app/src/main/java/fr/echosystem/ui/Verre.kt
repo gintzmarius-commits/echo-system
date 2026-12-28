@@ -113,8 +113,8 @@ float3 verre(float2 c, float d, float2 n, float petit, float2 p) {
         if (r > 0.5) {
             float2 w = float2(1.0, 0.0);
             float poids = 0.0;
-            for (int i = 0; i < 16; i++) {
-                float e = (float(i) + 0.5) / 16.0;
+            for (int i = 0; i < TOURS; i++) {
+                float e = (float(i) + 0.5) / float(TOURS);
                 float f = 1.0 - 0.8 * e;
                 v += voir(u + w * sqrt(e) * r) * f;
                 poids += f;
@@ -172,28 +172,42 @@ half4 main(float2 c) {
 
 private data class Reglage(val cadre: RoundRect, val teinte: Color, val flou: Float, val fond: Color, val nuit: Boolean, val doigt: Offset, val lueur: Float, val courbe: Float)
 
+/**
+ * L'optique au [niveau] que tient ce téléphone (Fluidite.kt). La courbure est toujours là ; c'est l'adoucissement du milieu,
+ * le plus cher, qui s'allège. Au niveau 0 il disparaît : la teinte, un peu plus forte, garde le texte lisible.
+ */
+@RequiresApi(33)
+internal fun lentille(code: String, niveau: Int) = RuntimeShader(code.replace("TOURS", if (niveau == 2) "16" else "9"))
+internal fun Color.auNiveau(niveau: Int, flou: Float) = if (niveau > 0 || flou == 0f) this else copy(alpha = minOf(.92f, alpha + .24f))
+
 /** Refait l'effet seulement quand la pièce change de forme ou de lumière. */
 private class Optique {
     private var reglage: Reglage? = null
+    private var niveau = -1
     private var effet: androidx.compose.ui.graphics.RenderEffect? = null
     private var shader: Any? = null
 
     @RequiresApi(31)
     fun effet(r: Reglage, dp: Float): androidx.compose.ui.graphics.RenderEffect {
-        effet?.let { if (r == reglage) return it }
+        val n = Fluidite.niveau
+        effet?.let { if (r == reglage && n == niveau) return it }
+        if (n != niveau) shader = null
         reglage = r
+        niveau = n
         return (if (LENTILLE) courber(r, dp) else flouter(r.flou, VIF)).asComposeRenderEffect().also { effet = it }
     }
 
     @RequiresApi(33)
     private fun courber(r: Reglage, dp: Float): RenderEffect {
-        val s = (shader as? RuntimeShader) ?: RuntimeShader(CADRE).also { shader = it }
+        val s = (shader as? RuntimeShader) ?: lentille(CADRE, niveau).also { shader = it }
         val c = r.cadre
         s.setFloatUniform("cadre", c.left, c.top, c.right, c.bottom)
         s.setFloatUniform("rayon", minOf(c.topLeftCornerRadius.x, c.width / 2, c.height / 2))
-        s.eclairer(r.teinte, r.flou, r.fond, r.nuit, r.doigt, r.lueur, dp, r.courbe)
-        // Le milieu s'adoucit dans le shader et les bords restent nets. Les grands panneaux partent d'une image déjà floue.
-        return RenderEffect.createRuntimeShaderEffect(s, "content").let { RenderEffect.createChainEffect(it, flouter(if (r.flou > 6 * dp) r.flou * .4f else .7f * dp * r.courbe)) }
+        s.eclairer(r.teinte.auNiveau(niveau, r.flou), if (niveau == 0) 0f else r.flou, r.fond, r.nuit, r.doigt, r.lueur, dp, r.courbe)
+        // Le milieu s'adoucit dans le shader et les bords restent nets. Les grands panneaux partent d'une image déjà floue :
+        // deux passes de plus pour la carte graphique, qu'on épargne aux petites pièces.
+        val e = RenderEffect.createRuntimeShaderEffect(s, "content")
+        return if (r.flou > 6 * dp && niveau > 0) RenderEffect.createChainEffect(e, flouter(r.flou * .4f)) else e
     }
 
     private companion object {

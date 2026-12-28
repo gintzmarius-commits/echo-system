@@ -45,7 +45,6 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -123,7 +122,7 @@ fun AccueilMessages() {
     val boite = a.app.boite
     val fils by boite.fils.collectAsState()
     var q by remember { mutableStateOf("") }
-    val etat = rememberLazyListState()
+    val etat = rememberListe()
     val autorise = remember(a.autorisations) { a.permis(*Activite.SMS) }
     val l = remember(fils, q) {
         val t = sansAccent(q.trim()).lowercase()
@@ -224,7 +223,7 @@ fun PageNouveau(texte: String, ids: List<String>) {
     val a = LocalActivite.current
     val tous by a.app.repertoire.liste.collectAsState()
     var q by remember { mutableStateOf("") }
-    val etat = rememberLazyListState()
+    val etat = rememberListe()
     val avecNumero = remember(tous) { tous?.filter { it.nums.isNotEmpty() } ?: emptyList() }
     val l = remember(avecNumero, q) { chercherPersonnes(avecNumero, q) }
     val saisi = q.filterNot(Char::isWhitespace).takeIf { it.count(Char::isDigit) >= 3 && it.all { c -> c.isDigit() || c in "+.-()" } }
@@ -363,7 +362,7 @@ private fun Discussion(depart: Fil, texte: String, ids: List<String>, allure: Ap
     val f = remember(fils) { fils?.firstOrNull { it.id == depart.id } } ?: depart
     val version by boite.version.collectAsState()
     val etat = remember { EtatConversation(boite, depart.id) }
-    val liste = rememberLazyListState()
+    val liste = rememberListe()
     val portee = rememberCoroutineScope()
     val densite = LocalDensity.current
     var ouverte by remember { mutableStateOf<Pair<Piece, Rect?>?>(null) }

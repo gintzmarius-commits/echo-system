@@ -21,8 +21,8 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
@@ -127,8 +127,8 @@ private fun chute(shader: Any, r: Rect, rayon: Float, lien: Float, montre: Boole
     s.setFloatUniform("rayon", rayon)
     s.setFloatUniform("lien", lien)
     s.setFloatUniform("corps", if (montre) 1f else if (c.nuit) .9f else .86f)
-    s.eclairer(c.verreChamp, 6 * dp, c.fond, c.nuit, Offset.Zero, 0f, dp)
-    return RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(s, "content"), flouter(.7f * dp)).asComposeRenderEffect()
+    s.eclairer(c.verreChamp.auNiveau(Fluidite.niveau, 6 * dp), if (Fluidite.niveau == 0) 0f else 6 * dp, c.fond, c.nuit, Offset.Zero, 0f, dp)
+    return RenderEffect.createRuntimeShaderEffect(s, "content").asComposeRenderEffect()
 }
 
 private val TOMBE = spring<Float>(.62f, 210f, .001f)
@@ -191,7 +191,7 @@ private fun BoxScope.Chute(a: Annonce, etat: Annonces, fond: Decor?, heure: Dp, 
     }
 
     val calque = rememberGraphicsLayer()
-    val shader = remember<Any?> { if (LENTILLE) RuntimeShader(CHUTE) else null } // sans type : avant Android 13, le nommer ici ferait planter
+    val shader = remember<Any?> { if (LENTILLE) lentille(CHUTE, Fluidite.niveau) else null } // sans type : avant Android 13, le nommer ici ferait planter
     Box(
         Modifier.align(Alignment.TopCenter).fillMaxWidth().height(heure + 178.dp).onGloballyPositioned { boite = it }.drawBehind {
             val ici = boite

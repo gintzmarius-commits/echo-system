@@ -40,6 +40,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -288,6 +291,11 @@ fun BoxScope.Voile(hauteur: Dp = 18.dp, fond: Decor? = LocalFond.current) {
             },
     )
 }
+
+/** Une liste qui prépare d'avance ce qui va apparaître et garde un moment ce qui vient de sortir : presque rien à fabriquer pendant qu'elle défile. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun rememberListe(): LazyListState = rememberLazyListState(LazyLayoutCacheWindow(700.dp, 350.dp))
 
 /** L'espace à laisser autour d'une liste : les barres du téléphone, le clavier s'il est ouvert, et ce qui flotte. */
 @OptIn(ExperimentalLayoutApi::class)
