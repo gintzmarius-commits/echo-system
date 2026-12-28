@@ -1,0 +1,96 @@
+--------- beginning of system
+12-28 02:14:52.009   562  2117 E ActivityManager: ANR in com.google.android.apps.nexuslauncher (com.google.android.apps.nexuslauncher/.NexusLauncherActivity)
+12-28 02:14:52.009   562  2117 E ActivityManager: PID: 1213
+12-28 02:14:52.009   562  2117 E ActivityManager: Reason: Input dispatching timed out (Application does not have a focused window).
+12-28 02:14:52.009   562  2117 E ActivityManager: Parent: com.google.android.apps.nexuslauncher/.NexusLauncherActivity
+12-28 02:14:52.009   562  2117 E ActivityManager: ErrorId: 72039790-7038-4e60-8085-c5bee6e98f2e
+12-28 02:14:52.009   562  2117 E ActivityManager: Frozen: false
+12-28 02:14:52.009   562  2117 E ActivityManager: Load: 9.08 / 2.05 / 0.67
+12-28 02:14:52.009   562  2117 E ActivityManager: ----- Output from /proc/pressure/memory -----
+12-28 02:14:52.009   562  2117 E ActivityManager: some avg10=16.25 avg60=3.70 avg300=0.80 total=2527267
+12-28 02:14:52.009   562  2117 E ActivityManager: full avg10=0.56 avg60=0.12 avg300=0.02 total=220505
+12-28 02:14:52.009   562  2117 E ActivityManager: ----- End output from /proc/pressure/memory -----
+12-28 02:14:52.009   562  2117 E ActivityManager: ----- Output from /proc/pressure/cpu -----
+12-28 02:14:52.009   562  2117 E ActivityManager: some avg10=77.68 avg60=29.49 avg300=7.32 total=23589550
+12-28 02:14:52.009   562  2117 E ActivityManager: full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+12-28 02:14:52.009   562  2117 E ActivityManager: ----- End output from /proc/pressure/cpu -----
+12-28 02:14:52.009   562  2117 E ActivityManager: ----- Output from /proc/pressure/io -----
+12-28 02:14:52.009   562  2117 E ActivityManager: some avg10=10.28 avg60=4.05 avg300=1.04 total=3510646
+12-28 02:14:52.009   562  2117 E ActivityManager: full avg10=0.05 avg60=0.18 avg300=0.06 total=283314
+12-28 02:14:52.009   562  2117 E ActivityManager: ----- End output from /proc/pressure/io -----
+12-28 02:14:52.009   562  2117 E ActivityManager: 
+12-28 02:14:52.009   562  2117 E ActivityManager: CPU usage from 12237ms to 0ms ago (2026-12-28 02:14:38.997 to 2026-12-28 02:14:51.234):
+12-28 02:14:52.009   562  2117 E ActivityManager:   47% 562/system_server: 35% user + 11% kernel / faults: 46784 minor 445 major
+12-28 02:14:52.009   562  2117 E ActivityManager:   8.8% 413/android.hardware.graphics.composer3-service.ranchu: 0.2% user + 8.5% kernel / faults: 8 minor
+12-28 02:14:52.009   562  2117 E ActivityManager:   7.3% 488/logcat: 0.4% user + 6.8% kernel / faults: 2 minor
+12-28 02:14:52.009   562  2117 E ActivityManager:   1.7% 379/android.hardware.graphics.allocator@3.0-service.ranchu: 0% user + 1.6% kernel / faults: 1 minor
+12-28 02:14:52.009   562  2117 E ActivityManager:   2.9% 149/logd: 0.8% user + 2.1% kernel / faults: 1181 minor
+12-28 02:14:52.009   562  2117 E ActivityManager:   2.6% 1/init: 0.4% user + 2.2% kernel / faults: 832 minor 1 major
+12-28 02:14:52.009   562  2117 E ActivityManager:   2.6% 43/kswapd0: 0% user + 2.6% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:   2.5% 436/surfaceflinger: 0.8% user + 1.7% kernel / faults: 2522 minor
+12-28 02:14:52.009   562  2117 E ActivityManager:   2.2% 85/kworker/1:12H-kverityd: 0% user + 2.2% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:   2.1% 151/servicemanager: 0.3% user + 1.8% kernel / faults: 10 minor
+12-28 02:14:52.009   562  2117 E ActivityManager: 100% TOTAL: 58% user + 40% kernel + 1.1% irq + 0.6% softirq
+12-28 02:14:52.009   562  2117 E ActivityManager: CPU usage from 344ms to 720ms later (2026-12-28 02:14:51.578 to 2026-12-28 02:14:51.954):
+12-28 02:14:52.009   562  2117 E ActivityManager:   47% 562/system_server: 30% user + 16% kernel / faults: 979 minor 6 major
+12-28 02:14:52.009   562  2117 E ActivityManager:     5.5% 2118/AnrAuxiliaryTas: 0% user + 5.5% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:     2.7% 573/HeapTaskDaemon: 2.7% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:     2.7% 577/binder:562_1: 2.7% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:     2.7% 586/android.anim: 2.7% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:     2.7% 976/binder:562_6: 2.7% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:     2.7% 993/binder:562_7: 2.7% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:     2.7% 995/binder:562_9: 2.7% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:     2.7% 996/binder:562_A: 0% user + 2.7% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:     2.7% 1790/binder:562_11: 0% user + 2.7% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:     2.7% 1828/binder:562_15: 2.7% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:     2.7% 1864/binder:562_1C: 0% user + 2.7% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:    +0% 2137/shortcut: 0% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:   36% 1213/com.google.android.apps.nexuslauncher: 28% user + 7.2% kernel / faults: 4394 minor 10 major
+12-28 02:14:52.009   562  2117 E ActivityManager:     25% 1251/launcher-loader: 21% user + 3.6% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:     7.2% 1216/Jit thread pool: 3.6% user + 3.6% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:     3.6% 1213/s.nexuslauncher: 3.6% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:     3.6% 1534/RenderThread: 0% user + 3.6% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:   10% 413/android.hardware.graphics.composer3-service.ranchu: 2.7% user + 8.2% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:     5.4% 422/binder:413_1: 0% user + 5.4% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:   8.2% 488/logcat: 0% user + 8.2% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:   12% 1448/com.google.android.as: 8.1% user + 4% kernel / faults: 553 minor
+12-28 02:14:52.009   562  2117 E ActivityManager:     4% 1448/ogle.android.as: 4% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:     4% 1451/Jit thread pool: 4% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:     4% 1726/binder:1448_9: 4% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:     4% 1892/aiai-chronicle-: 4% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:    +0% 2141/aiai-chronicle-: 0% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:    +0% 2149/aiai-echo-searc: 0% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:    +0% 2160/aiai-echo-searc: 0% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:   7.2% 1203/com.google.android.gms.persistent: 7.2% user + 0% kernel / faults: 133 minor
+12-28 02:14:52.009   562  2117 E ActivityManager:     3.6% 1732/GoogleApiHandle: 3.6% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:    +0% 2146/GoogleLocationS: 0% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:   8.2% 1488/com.google.android.googlequicksearchbox:search: 8.2% user + 0% kernel / faults: 256 minor 4 major
+12-28 02:14:52.009   562  2117 E ActivityManager:     4.1% 1488/earchbox:search: 4.1% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:     4.1% 1967/Lite Thread #1: 4.1% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:    +0% 2158/EventBus0: 0% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:   2.6% 85/kworker/1:12H-kblockd: 0% user + 2.6% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:   2.7% 149/logd: 0% user + 2.7% kernel / faults: 6 minor 1 major
+12-28 02:14:52.009   562  2117 E ActivityManager:   2.6% 209/jbd2/dm-46-8: 0% user + 2.6% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:   2.7% 363/statsd: 0% user + 2.7% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:     2.7% 367/statsd.writer: 2.7% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:   2.7% 365/zygote64: 0% user + 2.7% kernel / faults: 44 minor
+12-28 02:14:52.009   562  2117 E ActivityManager:   2.7% 379/android.hardware.graphics.allocator@3.0-service.ranchu: 0% user + 2.7% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:   2.7% 436/surfaceflinger: 2.7% user + 0% kernel / faults: 1 minor
+12-28 02:14:52.009   562  2117 E ActivityManager:     2.7% 1138/binder:436_5: 0% user + 2.7% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:   2.7% 444/adbd: 2.7% user + 0% kernel / faults: 1159 minor
+12-28 02:14:52.009   562  2117 E ActivityManager:    +0% 2161/shell svc 2152: 0% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:   2.7% 453/mdnsd: 2.7% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:   3.6% 754/kworker/0:2H-kverityd: 0% user + 3.6% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:   3.6% 916/com.android.systemui: 3.6% user + 0% kernel / faults: 94 minor
+12-28 02:14:52.009   562  2117 E ActivityManager:     3.6% 921/HeapTaskDaemon: 3.6% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:   3.6% 1009/com.android.networkstack.process: 3.6% user + 0% kernel / faults: 130 minor
+12-28 02:14:52.009   562  2117 E ActivityManager:     3.6% 1673/IpClient.wlan0: 3.6% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:   3.5% 1085/com.android.phone: 3.5% user + 0% kernel / faults: 51 minor
+12-28 02:14:52.009   562  2117 E ActivityManager:     3.5% 1097/Jit thread pool: 3.5% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager:  +0% 2145/<pre-initialized>: 0% user + 0% kernel
+12-28 02:14:52.009   562  2117 E ActivityManager: 100% TOTAL: 58% user + 38% kernel + 1.3% irq + 1.3% softirq
+--------- beginning of main
+12-28 02:15:09.795  2554  2598 I Echo    : photo : c2.81 puis c2.82
+12-28 02:15:14.868   562   618 E ActivityManager: Unable to freeze binder for 2787: -11
+12-28 02:15:38.035  2554  2598 I Echo    : semis fini
+12-28 02:15:50.175   562   618 E ActivityManager: Unable to freeze binder for 3224: -11

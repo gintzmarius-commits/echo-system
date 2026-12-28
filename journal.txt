@@ -1,0 +1,49 @@
+/usr/bin/sh: 1: emulator: not found
+ok : contacts, messages et appels créés
+alerte de l'émulateur : Pixel Launcher isn't responding
+capture 01-messages
+ok : touché Inès Martin
+capture 02-conversation
+ok : touché Photo
+capture 03-photo-en-grand
+ok : touché Enregistrer dans la galerie
+ok : touché Ajouter une pièce jointe
+capture 04-ajouter
+ok : touché Inès Martin
+capture 05-contact
+ok : touché Modifier
+capture 06-modifier
+ok : touché Nouveau message
+capture 07-nouveau
+ok : touché Lucas Bernard
+capture 08-lien-numero
+capture 10-contacts
+capture 11-recents
+ok : touché Clavier
+ok : touché 4
+ok : touché 6
+ok : touché 3
+ok : touché 7
+capture 12-clavier
+capture 13-echo-system
+capture 20-nuit-echo-system
+capture 21-nuit-messages
+ok : touché Inès Martin
+capture 22-nuit-conversation
+capture 23-nuit-clavier
+TOUT EST BON
+capture 99-fin
+List of devices attached
+emulator-5554	device
+
+2809 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headless -port 5554 -avd test -no-window -
+3073 /usr/bin/sh -c (emulator -version | head -2; python3 -u scripts/vues_android.py neuf/essai.apk parcourir; adb devic
+3074 /usr/bin/sh -c (emulator -version | head -2; python3 -u scripts/vues_android.py neuf/essai.apk parcourir; adb devic
+[   10.638813] audit: type=1400 audit(1798423965.959:191): apparmor="STATUS" operation="profile_load" profile="unconfined" name="docker-default" pid=1647 comm="apparmor_parser"
+[   10.899981] Initializing XFRM netlink socket
+[   10.917664] bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+[   11.103476] systemd-fstab-generator[1966]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   11.358664] systemd-fstab-generator[2041]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   11.593452] Adding 3145724k swap on /swapfile.  Priority:-1 extents:4 across:67854332k 
+[   49.617712] hv_balloon: Max. dynamic memory size: 16384 MB
+[   92.029366] kvm: kvm [2809]: vcpu0, guest rIP: 0xffffffffb7609cbd Unhandled WRMSR(0xc2) = 0xffff
