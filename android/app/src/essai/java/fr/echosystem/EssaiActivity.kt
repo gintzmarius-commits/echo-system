@@ -76,7 +76,7 @@ class EssaiActivity : Activity() {
             .setAudioFormat(AudioFormat.Builder().setSampleRate(44100).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()).setBufferSizeInBytes(son.size * 2).build()
         piste.write(son, 0, son.size)
         piste.setLoopPoints(0, son.size, -1)
-        val session = MediaSession(applicationContext, "essai")
+        val session = MediaSession(applicationContext, "essai").also { session = it }
         fun jouer(oui: Boolean) {
             if (oui) piste.play() else piste.pause()
             session.setPlaybackState(PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE).setState(if (oui) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, 0, 1f).build())
@@ -242,6 +242,8 @@ class EssaiActivity : Activity() {
         if (texte.isNotEmpty()) r.insert(parts, ContentValues().apply { put("mid", id); put("ct", "text/plain"); put("text", texte) })
     }
 }
+
+private var session: MediaSession? = null // sans quoi Android la jette avec l'activité
 
 class EssaiReponse : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
