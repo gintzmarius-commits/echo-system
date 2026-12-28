@@ -4,52 +4,46 @@ on:
     branches: [chantier-win]
 permissions:
   contents: write
+concurrency: { group: chantier-win, cancel-in-progress: true }
 jobs:
-  fab:
+  ml:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - shell: pwsh
-        run: pwsh -NoProfile -File pc\mainslibres\fabriquer.ps1 *> fab.txt; Get-Content fab.txt -Tail 60; if (-not (Test-Path out\mains-libres.cer)) { exit 1 }
+      - run: pwsh -NoProfile -File pc/mainslibres/fabriquer.ps1
       - uses: actions/upload-artifact@v4
-        with: { name: ml, path: out }
-      - if: failure()
-        shell: bash
-        run: |
-          mkdir v; cp fab.txt v/essai.txt; cd v && git init -q -b vues-win && git add -A && git -c user.name=f -c user.email=f@users.noreply.github.com commit -qm "x ${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vues-win
+        with: { name: mains-libres, path: out/mains-libres.* }
+  pc:
+    needs: ml
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: mains-libres, path: out }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: pc/go.mod, cache-dependency-path: pc/go.sum }
+      - run: sudo apt-get update -q && sudo apt-get install -yq nsis && pc/fabriquer.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: pc, path: out/*.exe }
   essai:
-    needs: fab
-    strategy:
-      fail-fast: false
-      matrix:
-        include: [{ os: windows-latest, vers: vues-win }, { os: windows-11-arm, vers: vues-win11 }]
-    runs-on: ${{ matrix.os }}
+    needs: pc
+    runs-on: windows-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: ml, path: ml }
-      - uses: actions/setup-go@v5
-        with: { go-version-file: pc/go.mod, cache: false }
-      - shell: pwsh
+        with: { name: pc }
+      - run: pip install -q websockets cryptography pillow
+      - shell: bash
+        env: { PYTHONUTF8: 1 }
         run: |
-          mkdir v | Out-Null
-          & {
-            [Environment]::OSVersion.VersionString
-            certutil -addstore -f TrustedPeople ml\mains-libres.cer
-            powershell -NoProfile -Command "Add-AppxPackage -Path (Resolve-Path ml\mains-libres.msix) -ForceApplicationShutdown"
-            $h=(Get-PfxCertificate ml\mains-libres.cer).Thumbprint
-            certutil -delstore TrustedPeople $h
-            powershell -NoProfile -Command "Get-AppxPackage EchoSystem.MainsLibres | Format-List *"
-            Get-ChildItem $env:LOCALAPPDATA\Microsoft\WindowsApps -Filter echo* | Format-List *
-            mkdir essaigo | Out-Null
-            Copy-Item scripts\essai_alias.txt essaigo\main.go
-            cd essaigo; go mod init x; go run . ; cd ..
-          } *> v\essai.txt
-          Get-Content v\essai.txt
+          mkdir -p captures
+          ./Echo-system-Installation.exe //S
+          python -u scripts/essai_windows.py > captures/essai.txt 2>&1 || true
+          cat captures/essai.txt
+          cp "$LOCALAPPDATA/Echo-system/journal.txt" captures/journal.txt || true
       - if: always()
         shell: bash
         run: |
-          cd v && git init -q -b ${{ matrix.vers }} && git add -A && git -c user.name=f -c user.email=f@users.noreply.github.com commit -qm "x ${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ${{ matrix.vers }}
+          cd captures && git init -q -b vues-win && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vues-win

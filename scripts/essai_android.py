@@ -25,7 +25,7 @@ def base(uri, *a):
     return adb("shell", "content", "query", "--uri", uri, *a).decode()
 
 
-noyau = subprocess.Popen([os.path.abspath("pc/echo-system"), "--noyau"])
+noyau = subprocess.Popen([os.path.abspath("pc/echo-system"), "--noyau"], env=dict(os.environ, ECHO_BT="0.0.0.0:47810"))
 try:
     attendre("le noyau répond", lambda: api("etat")["pc"])
     preparer(sys.argv[1])
@@ -34,8 +34,10 @@ try:
     time.sleep(3)
 
     code = api("associer", {})["code"]
-    ouvrir("EssaiActivity", "--es", "code", code)
+    # L'émulateur n'a pas de PC en Bluetooth : une prise réseau remplace le canal, tout le reste est le vrai code.
+    ouvrir("EssaiActivity", "--es", "code", code, "--es", "bt", "10.0.2.2:47810")
     attendre("téléphone relié", lambda: api("etat")["connecte"])
+    attendre("relié en Bluetooth", lambda: api("etat")["voie"] == "bt")
     f = attendre("un SMS d'avant la liaison est là", lambda: fil("Avant la liaison"))
     assert f["nums"][0].endswith("639981204"), f  # l'émulateur, américain, écrit +1…
 
@@ -109,7 +111,7 @@ try:
 
     noyau.kill()
     noyau.wait()
-    noyau = subprocess.Popen([os.path.abspath("pc/echo-system"), "--noyau"])
+    noyau = subprocess.Popen([os.path.abspath("pc/echo-system"), "--noyau"], env=dict(os.environ, ECHO_BT="0.0.0.0:47810"))
     attendre("la liaison revient toute seule", lambda: api("etat")["connecte"], 90)
 
     parcourir(SORTIE)
@@ -190,6 +192,10 @@ try:
     assert api("tel/effacer", {"fil": ines["id"], "partout": False}) is True
     assert not nommee("Ines RCS")
     ouvrir("MessagesActivity")
+    for _ in range(3):
+        if any(e[0] == "Retour" for e in elements()):
+            toucher("Retour")
+            time.sleep(2)
     voir("Messages")
     toucher("Ines RCS", tenir=True)
     voir("Supprimer")

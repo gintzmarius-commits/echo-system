@@ -136,6 +136,10 @@ func (n *noyau) web() http.Handler {
 		repondreJSON(w, true, err)
 	})
 
+	mux.HandleFunc("POST /api/bluetooth", func(w http.ResponseWriter, r *http.Request) {
+		repondreJSON(w, true, ouvrirLien("ms-settings:bluetooth"))
+	})
+
 	// Un lien reçu dans un message s'ouvre dans le navigateur, jamais dans nos fenêtres.
 	mux.HandleFunc("POST /api/naviguer", func(w http.ResponseWriter, r *http.Request) {
 		var lien string

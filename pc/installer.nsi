@@ -29,6 +29,7 @@ FunctionEnd
   nsExec::Exec 'taskkill /F /IM messages.exe'
   nsExec::Exec 'taskkill /F /IM contacts.exe'
   nsExec::Exec 'taskkill /F /IM telephone.exe'
+  nsExec::Exec 'taskkill /F /IM echo-mains-libres.exe'
   Sleep 1500 ; Windows libère les fichiers un peu après
 !macroend
 !macro OubliePareFeu
@@ -62,6 +63,16 @@ Section
   ; Le téléphone doit pouvoir joindre le PC, mais seulement depuis le réseau local.
   !insertmacro OubliePareFeu
   nsExec::Exec 'netsh advfirewall firewall add rule name="Echo-system" dir=in action=allow program="$INSTDIR\echo-system.exe" profile=any remoteip=localsubnet'
+!if /FileExists "..\out\mains-libres.msix"
+  ; Le son des appels sur le PC. Sans lui, tout le reste marche.
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  File "..\out\mains-libres.msix"
+  File "..\out\mains-libres.cer"
+  File "mainslibres\poser.ps1"
+  nsExec::ExecToLog '"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\poser.ps1"'
+  SetOutPath "$INSTDIR"
+!endif
 SectionEnd
 
 Section Uninstall
@@ -69,6 +80,7 @@ Section Uninstall
   SetRegView 64
   !insertmacro Fermer
   !insertmacro OubliePareFeu
+  nsExec::Exec '"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "Get-AppxPackage EchoSystem.MainsLibres | Remove-AppxPackage"'
   Delete "$INSTDIR\echo-system.exe"
   Delete "$INSTDIR\messages.exe"
   Delete "$INSTDIR\contacts.exe"

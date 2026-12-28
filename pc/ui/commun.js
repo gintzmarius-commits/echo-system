@@ -64,7 +64,7 @@ export function bandeau(t, duree = 0) {
 }
 /** Dit ce qui manque quand le téléphone n'est pas là. e : l'état envoyé par le noyau. */
 export function direEtat(e) {
-  horsLigne = e.connecte ? "" : e.relie ? `${e.nom} n'est pas joignable. Même Wi-Fi que le PC ?` : "Relie un téléphone dans Echo-system.";
+  horsLigne = e.connecte ? "" : e.relie ? `${e.nom} n'est pas joignable. ${e.bt ? "Bluetooth allumé, et à côté ?" : "Même Wi-Fi que le PC ?"}` : "Relie un téléphone dans Echo-system.";
   bandeau(horsLigne);
 }
 
