@@ -84,7 +84,7 @@ private fun DrawScope.motif(nom: String, vif: Color, c: Couleurs) {
     fun pale(k: Float, d: Float = 0f) = lerp(c.fond, vif.tourner(d), if (c.nuit) k * 1.5f else k)
     val (l, h) = size
     when (nom) {
-        "courbes" -> courbes(vif, c, 1f)
+        "courbes" -> { drawRect(pale(.05f)); courbes(vif, c, 1f) } // teinté partout : les bulles blanches se voient aussi entre deux courbes
         "degrade" -> drawRect(Brush.linearGradient(listOf(pale(.26f, -16f), pale(.1f, 26f)), Offset.Zero, Offset(l * .7f, h)))
         "gouttes" -> {
             drawRect(pale(.05f))

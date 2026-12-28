@@ -95,6 +95,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -206,11 +207,14 @@ fun Modifier.elastique(g: Goutte): Modifier = graphicsLayer {
     }
 }
 
-/** Une pièce de verre sur laquelle on appuie. */
+/** Une pièce de verre sur laquelle on appuie. L'étirer lentement n'est pas la tenir. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun Modifier.fluide(g: Goutte, actif: Boolean = true, tenir: (() -> Unit)? = null, clic: () -> Unit): Modifier =
-    (if (actif) elastique(g) else this).combinedClickable(remember { MutableInteractionSource() }, null, actif, role = Role.Button, onLongClick = tenir, onClick = clic)
+fun Modifier.fluide(g: Goutte, actif: Boolean = true, tenir: (() -> Unit)? = null, clic: () -> Unit): Modifier {
+    val pas = LocalViewConfiguration.current.touchSlop
+    return (if (actif) elastique(g) else this).combinedClickable(remember { MutableInteractionSource() }, null, actif, role = Role.Button,
+        onLongClick = tenir?.let { f -> { if (g.tire.value.getDistance() < pas) f() } }, onClick = clic)
+}
 
 /** Une ligne de liste : elle s'enfonce sous le doigt, puis revient. [toucher] : dès qu'il se pose, pour prendre de l'avance. */
 @OptIn(ExperimentalFoundationApi::class)

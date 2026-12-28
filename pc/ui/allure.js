@@ -25,6 +25,7 @@ function motif(nom, vif, l, h) {
   let s = "";
   if (nom === "courbes") {
     const g = Math.max(l, h * .45);
+    s = plein(pale(.05)); // teinté partout : les bulles blanches se voient aussi entre deux courbes
     [[-.1, -.066, .8, 0], [1.046, .61, .73, 26], [.146, 1.07, .8, -22]].forEach(([x, y, r, d], i) => (s += rond(i, x * l, y * h, r * g, pale(.06, d, .13), pale(.14, d, .24))));
   } else if (nom === "degrade") {
     s = `<linearGradient id="${no}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${l * .7}" y2="${h}">${arrets(pale(.26, -16), pale(.1, 26))}</linearGradient>${plein(`url(#${no})`)}`;
