@@ -56,4 +56,9 @@ nav li .vers .ic { width: 19px; height: 19px; }
   #numero { font-size: 28px; margin-bottom: 8px; }
   #appel .pastille { --t: 84px; margin-bottom: 10px; }
   .commandes, .decision { margin-top: 18px; }
+  #appel.tapant { padding-block: 12px 16px; }
+  #appel.tapant .touches { gap: 8px 22px; margin-top: 14px; }
+  #appel.tapant .touches button { width: 50px; height: 50px; font-size: 20px; justify-self: center; }
+  #appel.tapant :is(.commandes, .decision) { margin-top: 12px; }
+  #appel.tapant .rond { width: 52px; height: 52px; }
 }
