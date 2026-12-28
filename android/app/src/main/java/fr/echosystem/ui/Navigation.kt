@@ -131,7 +131,11 @@ abstract class Activite : ComponentActivity() {
 
     fun appeler(num: String) = avec(Manifest.permission.CALL_PHONE) { runCatching { Journal.appeler(this, num) }.onFailure { dire(it.message ?: "L'appel n'est pas parti.") } }
 
-    fun ecrire(nums: List<String>) = avec(*SMS) { pile.ouvrir(Route.Conversation(app.boite.filPour(nums))) }
+    fun ecrire(nums: List<String>) = avec(*SMS) {
+        val f = app.boite.filPour(nums)
+        // on vient peut-être de cette conversation : on y retourne au lieu de l'ouvrir une deuxième fois
+        if ((pile.dessous as? Route.Conversation)?.fil?.id == f.id) pile.fermer() else pile.ouvrir(Route.Conversation(f))
+    }
 
     /** La fiche de cette personne, ou du numéro s'il n'est pas dans le répertoire. */
     fun fiche(num: String) = pile.ouvrir(Route.Contact(app.repertoire.qui(num)?.id ?: 0, num))

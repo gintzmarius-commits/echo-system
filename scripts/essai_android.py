@@ -86,6 +86,11 @@ try:
     assert "nom ou un numéro" in api("tel/enregistrer", {"id": 0, "prenom": ""})["erreur"]
 
     # Une photo part en MMS. L'émulateur n'a pas de réseau MMS, mais Android relit et range le message : son format est bon.
+    adb("root")
+    adb("wait-for-device")
+    time.sleep(3)
+    print("MMS permis par l'opérateur simulé :", adb("shell", "cmd", "phone", "cc", "set-value", "enabledMMS", "true").decode().strip())
+    time.sleep(5)
     b = io.BytesIO()
     Image.effect_noise((1600, 1200), 80).convert("RGB").save(b, "PNG")
     avant = base("content://mms", "--projection", "_id").count("Row")

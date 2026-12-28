@@ -282,7 +282,8 @@ class Entree<T : Any>(val page: T, depart: Float) {
 class Pile<T : Any>(premiere: T) {
     val entrees = mutableStateListOf(Entree(premiere, 0f))
     val page: T get() = entrees.last { !it.part }.page
-    val seule get() = entrees.count { !it.part && !it.remplacee } < 2
+    val dessous: T? get() = entrees.filter { !it.part && !it.remplacee }.dropLast(1).lastOrNull()?.page
+    val seule get() = dessous == null
 
     fun ouvrir(p: T) { entrees += Entree(p, 1f) }
     fun fermer() { if (!seule) entrees.last { !it.part }.part = true }

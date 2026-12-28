@@ -405,7 +405,8 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
         val e = try { attendre(1, 5) { gestionnaire().sendMultimediaMessage(ctx, uri, null, null, it[0]) } } finally { f.parentFile?.deleteRecursively() }
         when (e) {
             0 -> Unit
-            SmsManager.MMS_ERROR_NO_DATA_NETWORK, SmsManager.MMS_ERROR_UNABLE_CONNECT_MMS -> error("Pas de connexion au réseau MMS. Active les données mobiles.")
+            SmsManager.MMS_ERROR_NO_DATA_NETWORK, SmsManager.MMS_ERROR_UNABLE_CONNECT_MMS, 11 -> error("Pas de connexion au réseau MMS. Active les données mobiles.") // 11 : MMS_ERROR_DATA_DISABLED
+            12 -> error("Ton opérateur a désactivé les MMS.") // MMS_ERROR_MMS_DISABLED_BY_CARRIER, Android 15
             SmsManager.MMS_ERROR_INVALID_APN -> error("Le MMS n'est pas réglé pour ton opérateur (APN).")
             else -> error("Le MMS n'est pas parti (code $e).")
         }

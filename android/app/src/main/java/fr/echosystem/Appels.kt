@@ -9,6 +9,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
@@ -75,8 +76,9 @@ class ServiceAppels : InCallService() {
         appels += c
         c.registerCallback(suivi)
         publier()
-        // L'appel entrant passe par la notification plein écran, sauf si l'écran est déjà à nous.
-        if (c.state != Call.STATE_RINGING) startActivity(AppelActivity.ouvrir(this))
+        // Un appel entrant s'annonce par la notification plein écran. Si elle est interdite, l'écran s'ouvre directement : un appel ne se rate pas.
+        val muette = !nm.areNotificationsEnabled() || Build.VERSION.SDK_INT >= 34 && !nm.canUseFullScreenIntent()
+        if (c.state != Call.STATE_RINGING || muette) startActivity(AppelActivity.ouvrir(this))
     }
 
     override fun onCallRemoved(c: Call) {

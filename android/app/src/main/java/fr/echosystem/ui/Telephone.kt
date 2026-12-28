@@ -125,7 +125,7 @@ private fun BoxScope.Recents() {
             item("titre", 0) {
                 Column {
                     Texte("Téléphone", Modifier.padding(start = 24.dp, top = 22.dp, bottom = 12.dp), Style.titre)
-                    if (!defaut && !refus) Conseil("Répondre avec cette interface", "Choisis Téléphone comme appli d'appel. Tu peux revenir à celle de Google quand tu veux, dans les réglages.", "Activer", { a.devenirDefaut() }, "Plus tard") {
+                    if (!defaut && !refus) Conseil("Répondre avec cette interface", "Choisis Téléphone comme appli d'appel. Tu peux revenir à celle de Google quand tu veux, dans les réglages.", "Activer", { a.avec(*Activite.NOTIFICATIONS) { a.devenirDefaut() } }, "Plus tard") {
                         refus = true
                         a.reglages.edit().putBoolean("sans-defaut", true).apply()
                     }

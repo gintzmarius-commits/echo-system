@@ -17,7 +17,7 @@ def jeton():
 def api(chemin, corps=None):
     q = urllib.request.Request(f"{URL}/api/{chemin}", None if corps is None else json.dumps(corps).encode(), {"Cookie": "echo=" + jeton()})
     try:
-        return json.load(urllib.request.urlopen(q, timeout=80))
+        return json.load(urllib.request.urlopen(q, timeout=400))
     except urllib.error.HTTPError as e:
         return json.load(e)
 
