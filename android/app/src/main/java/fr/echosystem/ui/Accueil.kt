@@ -94,8 +94,7 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
                     e.manque == "tel" -> "appaire-les aussi avec ce téléphone, dans ses réglages Bluetooth."
                     e.ou == "tel" -> "le son sort de ce téléphone. Touche leur bulle pour les passer au PC."
                     e.ou == "pc" -> "le son sort de ton PC. Touche leur bulle pour les avoir ici."
-                    e.ou == "deux" -> "connectés aux deux appareils."
-                    else -> "pas connectés. Mets-les, puis touche leur bulle pour les avoir ici."
+                    else -> "connectés aux deux appareils."
                 },
                     Modifier.padding(horizontal = 40.dp).padding(top = 6.dp).arrivee(y = 60.dp), Style.petit, couleurs.doux, align = TextAlign.Center)
             }

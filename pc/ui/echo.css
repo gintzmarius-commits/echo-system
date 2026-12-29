@@ -21,7 +21,6 @@ main > section { grid-area: 1 / 1; }
 #etat { font-size: 17px; font-weight: 580; min-height: 1.5em; text-align: center; }
 #etat { max-width: 52ch; }
 #ou-casque { max-width: 52ch; margin-top: 4px; text-align: center; }
-#d-casque.loin .ic, #d-casque.loin strong { color: var(--doux); }
 #bluetooth { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 0 24px 0 18px; }
 #relie .lien { padding: 10px 16px; margin-top: 4px; font-weight: 580; color: var(--rouge); }
 

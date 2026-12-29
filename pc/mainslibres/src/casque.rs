@@ -3,6 +3,7 @@
 //!   reçu : « pause », « reprendre », « lacher AABBCCDDEEFF », « prendre AABBCCDDEEFF »
 //!   écrit : « casque AABBCCDDEEFF 1 AABB…,CCDD… » : les écouteurs connectés ici ou « - », si de la musique joue, et tous ceux que Windows connaît
 //!           « casque-fait 1 » : l'ordre est exécuté, 0 s'il n'a pas marché
+//!           « casque-nom A4C6F0112233 Galaxy Buds3 Pro » : son nom dans Windows
 //!           « casque-note … » : pour le journal
 
 use super::{attendre, dire_ligne};
@@ -119,6 +120,9 @@ impl Casque {
         let a = appaires();
         if a != self.appaires {
             dire_ligne(&format!("casque-note appairés : {}", a.iter().map(|a| format!("{} {}{}", a.nom, a.adresse, if a.connecte { " connecté" } else { "" })).collect::<Vec<_>>().join(", ")));
+            for a in a.iter().filter(|a| !a.nom.is_empty()) {
+                dire_ligne(&format!("casque-nom {} {}", a.adresse, a.nom));
+            }
             self.appaires = a;
         }
         let mut l = Vec::new();
@@ -277,7 +281,11 @@ pub fn conduire(rx: Receiver<String>, tx: Sender<String>) {
             Ok(l) => {
                 let mut m = l.split_whitespace();
                 let fait = match (m.next(), m.next()) {
-                    (Some("pause"), _) => { en_pause = c.pause(); true }
+                    (Some("pause"), _) => { // si plus rien ne joue, on garde ce qui attend déjà de reprendre
+                        let l = c.pause();
+                        if !l.is_empty() { en_pause = l; }
+                        true
+                    }
                     (Some("reprendre"), _) => { reprendre(&mut en_pause); true }
                     (Some("lacher"), Some(a)) => { c.pause(); c.basculer(a, false) }
                     (Some("prendre"), Some(a)) => {

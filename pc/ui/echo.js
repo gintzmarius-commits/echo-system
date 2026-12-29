@@ -99,10 +99,9 @@ function passerMessage() {
 function montrerCasque(c) {
   const b = $("#d-casque");
   if (c.ou) b.querySelector("strong").textContent = c.nom;
-  b.classList.toggle("loin", c.ou === "loin");
   const texte = !c.ou ? "" : `${c.nom} : ` + (c.manque && c.ou !== "entre" ? `appaire-les aussi avec ${c.manque === "pc" ? "ce PC" : "ton téléphone"}, dans ses réglages Bluetooth.`
     : { pc: "le son sort de ce PC. Clique sur leur bulle pour les passer au téléphone.", tel: "le son sort du téléphone. Clique sur leur bulle pour les avoir ici.", entre: "ils changent d'appareil…",
-      deux: "connectés aux deux appareils.", loin: "pas connectés. Mets-les, puis clique sur leur bulle pour les avoir ici." }[c.ou]);
+      deux: "connectés aux deux appareils." }[c.ou]);
   if ($("#ou-casque").textContent !== texte) {
     $("#ou-casque").textContent = texte;
     if (texte) venir($("#ou-casque"), { translate: "0 60vh" }, DOUX);
@@ -111,7 +110,7 @@ function montrerCasque(c) {
 }
 quandCasque(() => {
   const { ou } = precedent.casque;
-  if (["pc", "tel", "loin"].includes(ou)) api("casque", ou === "pc" ? "tel" : "pc").catch((x) => ($("#etat").textContent = x.message));
+  if (ou === "pc" || ou === "tel") api("casque", ou === "pc" ? "tel" : "pc").catch((x) => ($("#etat").textContent = x.message));
 });
 // Windows ne se laisse trouver que quand sa page Bluetooth est ouverte.
 let aide = false;

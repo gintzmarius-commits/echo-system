@@ -121,25 +121,14 @@ func TestCasque(t *testing.T) {
 	rate = false
 	calmer()
 
-	// Connectés nulle part, on les montre quand même. Les demander ici ne dérange pas l'autre appareil s'ils ne viennent pas.
+	// Connectés nulle part, ils quittent l'écran, et les demander ne fait rien.
 	dire("", false)
 	time.Sleep(100 * time.Millisecond)
 	n.lireCasque("casque - 0 " + buds)
-	if v := n.voirCasque(); v != (vueCasque{buds, "Galaxy Buds3", "loin", ""}) {
+	if v := n.voirCasque(); v != (vueCasque{}) || n.demanderCasque("pc") != nil {
 		t.Fatalf("vue %+v", v)
 	}
-	if n.demanderCasque("pc") != nil {
-		t.Fatal("ils auraient dû venir")
-	}
-	attendus("pc pause", "tel lacher", "pc prendre")
-	calmer()
-	rate = true
-	if n.demanderCasque("pc") == nil {
-		t.Fatal("échec passé sous silence")
-	}
-	attendus("pc pause", "tel lacher", "pc prendre")
-	rate = false
-	calmer()
+	attendus()
 
 	// Connectés aux deux à la fois.
 	dire(buds, false)
@@ -157,9 +146,24 @@ func TestCasque(t *testing.T) {
 	attendus()
 	sur("tel")
 	n.lireCasque("casque " + buds + " 1 " + buds)
-	attendus("tel pause")
-	sur("pc")
+	attendus("pc pause", "tel lacher-musique", "pc prendre")
 	calmer()
+	sur("pc")
+	// Plus rien ne joue sur le téléphone, mais il a eu le son en dernier : il doit quand même lâcher la musique.
+	dire(buds, false)
+	n.lireCasque("casque " + buds + " 0 " + buds)
+	time.Sleep(100 * time.Millisecond)
+	dire(buds, true)
+	time.Sleep(100 * time.Millisecond)
+	dire(buds, false)
+	time.Sleep(100 * time.Millisecond)
+	n.lireCasque("casque " + buds + " 1 " + buds)
+	attendus("pc pause", "tel lacher-musique", "pc prendre")
+	calmer()
+	// Le PC l'avait déjà : rien à faire.
+	n.lireCasque("casque " + buds + " 0 " + buds)
+	n.lireCasque("casque " + buds + " 1 " + buds)
+	attendus()
 	n.demanderCasque("tel")
 	attendus("pc pause", "tel reprendre")
 	sur("tel")
@@ -178,6 +182,12 @@ func TestCasque(t *testing.T) {
 	n.lireCasque("casque - 1 " + buds)
 	attendus()
 	if v := n.voirCasque(); v != (vueCasque{"111111111111", "Enceinte", "tel", "pc"}) || n.demanderCasque("pc") == nil {
+		t.Fatalf("vue %+v", v)
+	}
+	// Son nom vient de Windows quand le téléphone ne le connaît pas.
+	n.lireCasque("casque-nom 222222222222 Mon casque")
+	n.lireCasque("casque 222222222222 0 222222222222")
+	if v := n.voirCasque(); v != (vueCasque{"222222222222", "Mon casque", "pc", "tel"}) {
 		t.Fatalf("vue %+v", v)
 	}
 	if n.demanderCasque("frigo") == nil {

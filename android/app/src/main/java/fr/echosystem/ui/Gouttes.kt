@@ -132,7 +132,7 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, casque: Casque.Vue?, 
     }
 
     val ou by rememberUpdatedState(casque?.ou)
-    fun passer(): Boolean { when (ou) { "tel" -> Casque.ici?.demander("pc"); "pc", "loin" -> Casque.ici?.demander("tel") }; return true }
+    fun passer(): Boolean { when (ou) { "tel" -> Casque.ici?.demander("pc"); "pc" -> Casque.ici?.demander("tel") }; return true }
 
     val calque = rememberGraphicsLayer()
     val shader = remember<Any?> { if (LENTILLE) lentille(FUSION, 2) else null } // sans type : avant Android 13, le nommer ici ferait planter
@@ -179,7 +179,7 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, casque: Casque.Vue?, 
     ) {
         Dedans(Icones.Telephone, 40.dp, if (relie) c.lien else c.texte, 56.dp) { goutte(0, it, density) }
         Dedans(Icones.Ordinateur, if (connu) 50.dp else 40.dp, if (relie) c.lien else c.doux, if (connu) 66.dp else 56.dp) { goutte(1, it, density) }
-        Dedans(Icones.Ecouteurs, 27.dp, if (casque?.ou == "loin") c.doux else c.lien, 36.dp, Modifier.semantics { contentDescription = casque?.nom ?: "Écouteurs"; role = Role.Button; onClick("Changer d'appareil", ::passer) }.takeIf { casque != null } ?: Modifier) { ecouteurs(it, density) }
+        Dedans(Icones.Ecouteurs, 27.dp, c.lien, 36.dp, Modifier.semantics { contentDescription = casque?.nom ?: "Écouteurs"; role = Role.Button; onClick("Changer d'appareil", ::passer) }.takeIf { casque != null } ?: Modifier) { ecouteurs(it, density) }
     }
 }
 

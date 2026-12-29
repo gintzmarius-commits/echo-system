@@ -33,7 +33,7 @@ import org.json.JSONObject
  */
 @SuppressLint("MissingPermission") // permis() est regardé avant chaque usage
 class Casque(private val ctx: Context, private val dire: (String, Any) -> Unit) {
-    /** Où sont les écouteurs que les deux appareils connaissent : « pc », « tel », « deux », « loin », ou « entre » pendant qu'ils changent. [manque] : l'appareil avec lequel il faut encore les appairer. */
+    /** Où sont les écouteurs que les deux appareils connaissent : « pc », « tel », « deux », ou « entre » pendant qu'ils changent. [manque] : l'appareil avec lequel il faut encore les appairer. */
     data class Vue(val nom: String, val ou: String, val manque: String)
 
     private val fond = Handler(HandlerThread("casque").apply { start() }.looper)
@@ -108,13 +108,15 @@ class Casque(private val ctx: Context, private val dire: (String, Any) -> Unit) 
     /** Exécute un ordre du PC, et attend qu'il ait pris effet. Une erreur veut dire non, false qu'il n'a pas marché. */
     @Synchronized fun faire(quoi: String, adresse: String): Boolean {
         when (quoi) {
-            "pause" -> enPause = pause()
+            "pause" -> enPause = pause().ifEmpty { enPause } // si plus rien ne joue, on garde ce qui attend déjà de reprendre
             "reprendre" -> reprendre()
-            "lacher" -> {
+            // Un casque connecté aussi au PC ne lâche que la musique : il sonne encore pour les appels du téléphone.
+            "lacher", "lacher-musique" -> {
                 check(audio.mode == AudioManager.MODE_NORMAL) { "Tes écouteurs servent à un appel en cours." }
                 val d = appareil(adresse)
                 pause()
-                appels?.let { basculer(it, "disconnect", d) } // d'abord les appels : le dernier profil qui part emporte la liaison
+                noter("flux ${if (musique?.isA2dpPlaying(d) == true) "encore ouvert" else "fermé"}", SystemClock.elapsedRealtime())
+                if (quoi == "lacher") appels?.let { basculer(it, "disconnect", d) } // d'abord les appels : le dernier profil qui part emporte la liaison
                 musique?.let { basculer(it, "disconnect", d) }
                 return attendre(5000) { d !in connectes() }.also { parler(false); ceder(d) } // Android peut annoncer la coupure avec plusieurs secondes de retard
             }

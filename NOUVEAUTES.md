@@ -1,5 +1,5 @@
-La bulle de tes écouteurs suit enfin le son.
+Le son revient sur le PC, et plus de casque fantôme à l'écran.
 
-- Le PC ne voyait pas toujours ton casque, même connecté. La bulle restait donc sur le téléphone, et le passage vers le PC ne se faisait pas. Il lit maintenant aussi la liste Bluetooth de Windows.
-- Avec un casque connecté aux deux appareils à la fois, la bulle va sur celui qui joue. Quand tu lances de la musique sur l'un, l'autre se met en pause pour laisser passer le son.
-- Toucher la bulle de ce genre de casque met l'autre appareil en pause et reprend la musique ici.
+- Certains casques connectés aux deux appareils à la fois restaient accrochés au téléphone, même quand plus rien n'y jouait : le PC jouait sans qu'on l'entende. Le téléphone lâche maintenant la musique dès que le PC joue. Il garde le casque pour les appels.
+- La bulle et le nom disparaissent dès qu'aucun casque n'est connecté.
+- Le nom affiché est toujours celui du casque connecté, même si seul le PC le connaît.
