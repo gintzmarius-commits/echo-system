@@ -13,10 +13,11 @@
     <div class="scene" id="scene">
       <div class="dedans" id="d-pc" data-ic="Ordinateur"><strong id="pc"></strong></div>
       <div class="dedans" id="d-tel" data-ic="Telephone"><strong id="tel-nom"></strong></div>
-      <button class="dedans" id="d-casque" data-ic="Ecouteurs"><strong></strong></button>
     </div>
     <p id="etat" role="status"></p>
+    <p id="ou-casque" class="discret" role="status"></p>
     <button id="bluetooth" class="bouton verre bleu touche" data-ic="Bluetooth" hidden>Passer au Bluetooth</button>
+    <button id="ajouter" class="bouton verre touche" data-ic="Plus">Ajouter un périphérique à l'écosystème</button>
     <button id="retirer" class="lien touche">Retirer ce téléphone</button>
   </section>
   <section id="associer" class="verre" hidden>
@@ -36,6 +37,14 @@
     <h2 id="fiche-nom"></h2>
     <p>Ce PC n'aura plus accès à ses messages. Pour le relier à nouveau, il faudra scanner un code.</p>
     <div class="choix"><button class="bouton verre touche" value="non" autofocus>Annuler</button><button class="bouton rouge verre touche" value="oui">Retirer</button></div>
+  </form>
+</dialog>
+<dialog id="peripheriques" class="verre">
+  <form method="dialog">
+    <h2>Ajouter un périphérique</h2>
+    <p id="aucun">Aucun casque appairé pour l'instant.</p>
+    <div id="connus"></div>
+    <div class="choix"><button class="bouton verre touche" type="button" id="appairer">Nouveau casque</button><button class="bouton bleu verre touche" autofocus>Terminé</button></div>
   </form>
 </dialog>
 <script type="module" src="verre.js"></script>

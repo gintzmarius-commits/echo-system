@@ -4,27 +4,23 @@ on:
     branches: [chantier-win]
 permissions:
   contents: write
-concurrency: { group: chantier-win, cancel-in-progress: true }
 jobs:
-  coupe:
-    strategy:
-      fail-fast: false
-      matrix: { v: [0.7.0, 0.7.1] }
+  son:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - shell: bash
-        env: { PYTHONUTF8: 1, GOTRACEBACK: all }
+      - shell: pwsh
         run: |
-          mkdir -p captures
-          curl -sfLO https://github.com/${{ github.repository }}/releases/download/v${{ matrix.v }}/Echo-system-Installation.exe
-          ./Echo-system-Installation.exe //S
-          python -u scripts/essai_coupe.py > captures/coupe-${{ matrix.v }}.txt 2>&1 || true
-          cp "$LOCALAPPDATA/Echo-system/journal.txt" captures/journal-${{ matrix.v }}.txt || true
-          cat captures/*
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile v.zip; Expand-Archive v.zip v
+          foreach ($c in Get-ChildItem v -Filter *.cat) { $s = (Get-AuthenticodeSignature $c.FullName).SignerCertificate; if ($s) { $m = New-Object System.Security.Cryptography.X509Certificates.X509Store 'TrustedPublisher','LocalMachine'; $m.Open('ReadWrite'); $m.Add($s); $m.Close() } }
+          Start-Process v/VBCABLE_Setup_x64.exe -ArgumentList '-i','-h' -Wait
+          Start-Service audiosrv; Start-Sleep 5
+          Get-PnpDevice -Class AudioEndpoint | Format-Table -AutoSize FriendlyName, Status | Out-String | Tee-Object son.txt
+      - shell: pwsh
+        run: cd pc/mainslibres; cargo test --release -- --include-ignored --nocapture 2>&1 | Tee-Object ../../essai.txt
       - if: always()
         shell: bash
         run: |
-          cd captures && git init -q -b vues-win-${{ matrix.v }} && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vues-win-${{ matrix.v }}
+          mkdir -p sortie; cat son.txt essai.txt > sortie/essai.txt; cd sortie; git init -q -b vues-win; git add -A; git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vues-win

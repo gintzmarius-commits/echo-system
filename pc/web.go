@@ -94,6 +94,7 @@ func (n *noyau) web() http.Handler {
 	})
 
 	mux.HandleFunc("POST /api/associer", func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body) // sinon Windows coupe parfois la réponse d'une connexion qui se ferme
 		code, err := n.associer()
 		if err != nil {
 			repondreJSON(w, nil, err)
@@ -137,10 +138,10 @@ func (n *noyau) web() http.Handler {
 	})
 
 	mux.HandleFunc("POST /api/casque", func(w http.ResponseWriter, r *http.Request) {
-		var ou string
-		err := json.NewDecoder(r.Body).Decode(&ou)
+		var d demandeCasque
+		err := json.NewDecoder(r.Body).Decode(&d)
 		if err == nil {
-			err = n.demanderCasque(ou)
+			err = n.demanderCasque(d.Adresse, d.Faire)
 		}
 		repondreJSON(w, true, err)
 	})

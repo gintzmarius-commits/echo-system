@@ -95,7 +95,7 @@ FICHES = {p["id"]: p for p in [
 JOURNAL = [dict(id=100 + i, num=n, type=t, date=int(T0 - a), duree=d, nombre=k) for i, (n, t, a, d, k) in enumerate([
     ("0639981203", 3, .6 * H, 0, 2), ("0639981201", 2, 2.2 * H, 312, 1), ("0467000000", 1, 5 * H, 45, 1), ("", 3, 7 * H, 0, 1), ("0639981202", 1, 1.1 * J, 1260, 1), ("0639981205", 2, 1.3 * J, 0, 1),
     ("0639981203", 1, 2 * J, 4020, 3), ("0465712208", 2, 4 * J, 1920, 1), ("0639981208", 5, 9 * J, 0, 1)])]
-CASQUE = dict(ici="", joue=False, noms={"A4C6F0112233": "Galaxy Buds3 Pro"})
+CASQUE = dict(ici=["80C3BA489310"], joue=False, noms={"A4C6F0112233": "Galaxy Buds4 Pro", "80C3BA489310": "ACCENTUM", "001122334455": "JBL T460BT"})
 APPELS = dict(defaut=True, pc=False, muet=False, hautparleur=False, liste=[])
 
 
@@ -203,8 +203,8 @@ async def main():
                 return True
             if q == "casque":
                 print("CASQUE", a, flush=True)
-                if a["faire"] in ("lacher", "prendre"):
-                    CASQUE["ici"] = a["adresse"] if a["faire"] == "prendre" else ""
+                if a["faire"].split("-")[0] in ("lacher", "ecarter", "prendre"):
+                    CASQUE["ici"] = [a["adresse"]] * (a["faire"] == "prendre") + [c for c in CASQUE["ici"] if c != a["adresse"]]
                     asyncio.create_task(envoyer({"ev": "casque", "p": CASQUE}))
                 return True
             if q == "effacer":

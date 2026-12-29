@@ -9,6 +9,7 @@
 #![windows_subsystem = "windows"]
 
 mod casque;
+mod partage;
 
 use std::collections::HashMap;
 use std::io::{self, BufRead, Write};
@@ -38,8 +39,26 @@ struct Role {
     tel: PhoneLineTransportDevice,
     guetteur: PhoneLineWatcher,
     lignes: HashMap<GUID, PhoneLine>,
-    /// Ce qu'on a déjà demandé pour chaque appel : on ne le redemande pas, l'utilisateur a pu choisir autrement sur son téléphone.
-    faits: HashMap<HSTRING, (bool, PhoneCallStatus)>,
+    /// Ce qu'on a déjà demandé pour chaque appel.
+    faits: HashMap<HSTRING, Fait>,
+}
+
+struct Fait {
+    pc: bool,
+    etat: PhoneCallStatus,
+    essais: u8,
+    quand: Instant,
+}
+
+/// Le numéro de l'essai à faire, ou 0 s'il ne faut rien demander.
+/// Le téléphone reprend souvent le son deux secondes après l'avoir donné au PC : on insiste. S'il le reprend plus tard, c'est que l'utilisateur l'a choisi là-bas.
+fn essai(f: Option<&Fait>, pc: bool, etat: PhoneCallStatus) -> u8 {
+    match f {
+        Some(f) if f.pc == pc && f.etat == etat => {
+            if pc && f.essais < 8 && (1..10).contains(&f.quand.elapsed().as_secs()) { f.essais + 1 } else { 0 }
+        }
+        _ => 1,
+    }
 }
 
 struct Refus(&'static str, String);
@@ -150,11 +169,12 @@ impl Role {
                 }
                 vus.push(id.clone());
                 let mut ici = a.AudioDevice()? == PhoneCallAudioDevice::LocalDevice;
-                if let Some(v) = pc.filter(|v| *v != ici && self.faits.get(&id) != Some(&(*v, etat))) {
-                    self.faits.insert(id, (v, etat));
+                let essais = pc.filter(|v| *v != ici).map_or(0, |v| essai(self.faits.get(&id), v, etat));
+                if let Some(v) = pc.filter(|_| essais > 0) {
                     let vers = if v { PhoneCallAudioDevice::LocalDevice } else { PhoneCallAudioDevice::RemoteDevice };
                     let r = a.ChangeAudioDeviceAsync(vers).and_then(|op| attendre(op, 10));
-                    *note = format!("appel vers {} : {:?}", if v { "le PC" } else { "le téléphone" }, r);
+                    self.faits.insert(id, Fait { pc: v, etat, essais, quand: Instant::now() });
+                    *note = format!("appel vers {}, essai {essais}, état {} : {:?}", if v { "le PC" } else { "le téléphone" }, etat.0, r);
                     if r == Ok(PhoneCallOperationStatus::Succeeded) {
                         ici = v;
                     }
@@ -249,5 +269,23 @@ fn main() {
         let son = r.regler(pc, &mut note).unwrap_or_else(|e| { note = format!("appels illisibles : {e}"); None });
         dire("pret", !r.lignes.is_empty(), son, &note);
         attente = Duration::from_secs(if son.is_some() { 1 } else { 30 }); // pendant un appel, Windows ne prévient pas de tout
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn insister_juste_apres() {
+        let f = |essais, age| Fait { pc: true, etat: PhoneCallStatus::Talking, essais, quand: Instant::now().checked_sub(Duration::from_secs(age)).unwrap() };
+        let e = |f: Fait, pc, etat| essai(Some(&f), pc, etat);
+        assert_eq!(essai(None, true, PhoneCallStatus::Dialing), 1);
+        assert_eq!(e(f(1, 2), true, PhoneCallStatus::Talking), 2); // repris par le téléphone deux secondes après
+        assert_eq!(e(f(1, 0), true, PhoneCallStatus::Talking), 0); // on lui laisse le temps
+        assert_eq!(e(f(1, 40), true, PhoneCallStatus::Talking), 0); // choisi sur le téléphone
+        assert_eq!(e(f(8, 2), true, PhoneCallStatus::Talking), 0);
+        assert_eq!(e(f(8, 40), false, PhoneCallStatus::Talking), 1); // mené maintenant sur le téléphone
+        assert_eq!(e(f(8, 40), true, PhoneCallStatus::Held), 1);
     }
 }

@@ -9,7 +9,7 @@ SORTIE = pathlib.Path("captures")
 SORTIE.mkdir(exist_ok=True)
 
 
-def casque():
+def casque(nom):
     """Le casque : il accepte tout, et dit quand on se connecte à lui."""
     import asyncio
     from bumble import a2dp, avdtp
@@ -19,7 +19,7 @@ def casque():
 
     async def vivre():
         async with await open_transport("android-netsim") as h:
-            d = Device.from_config_with_hci(DeviceConfiguration(name="Galaxy Buds3 Pro", class_of_device=0x240404, classic_enabled=True), h.source, h.sink)
+            d = Device.from_config_with_hci(DeviceConfiguration(name=nom, class_of_device=0x240404, classic_enabled=True), h.source, h.sink)
             d.sdp_service_records = {0x10001: a2dp.make_audio_sink_service_sdp_records(0x10001)}
             await d.power_on()
             I = a2dp.SbcMediaCodecInformation
@@ -37,13 +37,15 @@ def casque():
 
 
 if sys.argv[1] == "casque":
-    casque()
+    casque(sys.argv[2])
     sys.exit()
 
 journal, pousse, ordres = (pathlib.Path("/tmp") / n for n in ("casque.txt", "pousse.txt", "ordres.txt"))
 pousse.write_text("")
 ordres.write_text("")
-programmes = [subprocess.Popen([sys.executable, "-u", __file__, "casque"], stdout=journal.open("w"), stderr=subprocess.STDOUT)]
+NOM = "Galaxy Buds3 Pro"
+allumer = lambda nom, ou: subprocess.Popen([sys.executable, "-u", __file__, "casque", nom], stdout=ou.open("w"), stderr=subprocess.STDOUT)
+programmes = [allumer(NOM, journal)]
 try:
     adresse = attendre("le casque simulé est allumé", lambda: journal.read_text().split("ADRESSE ")[1].split()[0])
     cle = adresse.replace(":", "")
@@ -62,34 +64,41 @@ done""")
     faux.chmod(0o755)
     programmes.append(subprocess.Popen([os.path.abspath("pc/echo-system"), "--noyau"], env=dict(os.environ, ECHO_BT="0.0.0.0:47810", ECHO_MAINS=str(faux))))
     attendre("le noyau répond", lambda: api("etat")["pc"])
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")  # les alertes de l'émulateur cachent l'appairage
     adb("install", "-g", sys.argv[1])
     adb("shell", "cmd", "notification", "allow_listener", "fr.echosystem/fr.echosystem.Ecoute")
     ouvrir("EssaiActivity", "--es", "code", api("associer", {})["code"], "--es", "bt", "10.0.2.2:47810")
     attendre("téléphone relié", lambda: api("etat")["connecte"])
 
-    def ou(voulu):
+    def vue(nom=NOM):
+        return next((c for c in api("etat")["casques"] or [] if c["nom"] == nom), {"ou": "", "fixe": "", "ajoute": False})
+
+    def ou(voulu, nom=NOM):
         for e in elements():  # Android demande son accord pour l'appairage
             if e[0].lower() in ("pair", "pair & connect"):
                 adb("shell", "input", "tap", str(e[1]), str(e[2]))
-        return api("etat")["casque"]["ou"] == voulu
+        return vue(nom)["ou"] == voulu
 
-    for essai in range(3):  # la demande se perd parfois quand l'émulateur vient de démarrer
-        adb("shell", "am", "start", "-W", "-a", "android.settings.BLUETOOTH_SETTINGS")  # sinon elle n'est qu'une notification
-        ouvrir("EssaiActivity", "--es", "casque", adresse)
-        fin = time.time() + 45
-        while time.time() < fin and not ou("tel"):
-            time.sleep(1)
-        if api("etat")["casque"]["ou"]:
-            break
-    attendre("le casque appairé est sur le téléphone", lambda: ou("tel"), 5)
+    def appairer(nom, adresse):
+        for essai in range(3):  # la demande se perd parfois quand l'émulateur vient de démarrer
+            adb("shell", "am", "start", "-W", "-a", "android.settings.BLUETOOTH_SETTINGS")  # sinon elle n'est qu'une notification
+            ouvrir("EssaiActivity", "--es", "casque", adresse)
+            fin = time.time() + 45
+            while time.time() < fin and not ou("tel", nom):
+                time.sleep(1)
+            if vue(nom)["ou"]:
+                break
+        attendre(f"{nom}, appairé, est sur le téléphone", lambda: ou("tel", nom), 5)
+
+    appairer(NOM, adresse)
     ouvrir("EchoActivity")
-    voir("Galaxy Buds3 Pro")
+    voir(NOM)
     capture(SORTIE, "1-sur-le-telephone")
     musique = lambda: adb("logcat", "-d", "-s", "Echo:I").decode().split("musique : ")[-1].split("\n")[0].strip()
 
     ouvrir("EssaiActivity", "--es", "musique", "oui")
     time.sleep(3)
-    assert api("etat")["casque"]["ou"] == "tel" and musique() == "joue", api("etat")
+    assert ou("tel") and vue()["ajoute"] and musique() == "joue", api("etat")
     with pousse.open("a") as f:
         f.write(f"casque - 1 {cle}\n")
     attendre("la musique du PC fait venir le casque", lambda: ou("pc"))
@@ -110,6 +119,75 @@ done""")
     capture(SORTIE, "4-bulle-touchee")
     toucher("Galaxy Buds3 Pro")
     attendre("et la toucher encore les ramène", lambda: ou("tel"))
+
+    # Glissé dans la bulle du PC, il y reste quand la musique démarre sur le téléphone.
+    dp = int(adb("shell", "wm", "density").split()[-1]) / 160
+    large = int(adb("shell", "wm", "size").split()[-1].split(b"x")[0])
+    milieu = lambda q: large // 2 + int((-76 if q == "tel" else 68) * dp)
+
+    def glisser(nom, vers, bas=0):
+        _, x, y, *_ = voir(nom)
+        adb("shell", "input", "swipe", str(x), str(y), str(vers), str(y + int(bas * dp)), "700")
+
+    time.sleep(3)
+    glisser(NOM, milieu("pc"), 60)
+    attendre("glissé dans la bulle du PC, il y va", lambda: ou("pc") and vue()["fixe"] == "pc")
+    voir(NOM + ", gardé sur le PC")
+    capture(SORTIE, "5-garde-sur-le-pc")
+    time.sleep(4)
+    ouvrir("EssaiActivity", "--es", "musique", "oui")
+    time.sleep(6)
+    assert ou("pc") and musique() == "joue", api("etat")
+    ouvrir("EchoActivity")
+    toucher(NOM + ", gardé sur le PC")
+    toucher("Garder sur ce téléphone")
+    attendre("gardé sur le téléphone, il y revient", lambda: ou("tel") and vue()["fixe"] == "tel")
+    time.sleep(4)
+    with pousse.open("a") as f:
+        f.write(f"casque - 0 {cle}\ncasque - 1 {cle}\n")
+    time.sleep(6)
+    assert ou("tel"), api("etat")
+    glisser(NOM + ", gardé sur ce téléphone", milieu("tel"), -150)
+    attendre("glissé dehors, il suit de nouveau le son", lambda: vue()["fixe"] == "" and ou("tel"))
+
+    # Un casque connecté aux deux, comme un ACCENTUM : le téléphone a joué puis s'est tu, le PC joue, le téléphone doit lâcher la musique.
+    dire_pc = lambda l: pousse.open("a").write(l + "\n")
+    dire_pc(f"casque {cle} 0 {cle}")
+    ouvrir("EssaiActivity", "--es", "musique", "oui")
+    time.sleep(3)
+    assert ou("tel") and musique() == "joue", api("etat")
+    dire_pc(f"casque {cle} 1 {cle}")
+    attendre("connecté aux deux, le son revient au PC", lambda: ou("pc"))
+    attendre("le téléphone a lâché la musique", lambda: journal.read_text().split()[-1] == "COUPÉ", 15)
+    assert musique() == "en pause", musique()
+    ouvrir("EchoActivity")
+    voir("Galaxy Buds3 Pro")
+    dire_pc(f"casque - 0 {cle}")
+    attendre("aucun casque connecté", lambda: ou(""))
+    time.sleep(3)
+    assert not any("Galaxy" in e[0] for e in elements()), "le nom du casque est resté à l'écran"
+    capture(SORTIE, "6-aucun-casque")
+
+    # Un deuxième casque : il n'a sa bulle qu'une fois ajouté.
+    second = pathlib.Path("/tmp/second.txt")
+    programmes.append(allumer("ACCENTUM", second))
+    appairer("ACCENTUM", attendre("un deuxième casque est allumé", lambda: second.read_text().split("ADRESSE ")[1].split()[0]))
+    ouvrir("EchoActivity")
+    assert not vue("ACCENTUM")["ajoute"], api("etat")
+    toucher("Ajouter un périphérique à l'écosystème")
+    time.sleep(1)
+    capture(SORTIE, "7-ajouter")
+    toucher("ACCENTUM")
+    attendre("ajouté", lambda: vue("ACCENTUM")["ajoute"])
+    adb("shell", "input", "keyevent", "BACK")
+    api("casque", {"adresse": cle, "faire": "tel"})
+    attendre("les deux casques sont là", lambda: ou("tel") and ou("tel", "ACCENTUM"), 40)
+    time.sleep(2)
+    capture(SORTIE, "8-deux-casques")
+    glisser("ACCENTUM", milieu("tel"))
+    attendre("chacun son rôle", lambda: vue("ACCENTUM")["fixe"] == "tel" and vue()["fixe"] == "")
+    time.sleep(2)
+    capture(SORTIE, "8-un-dedans-un-dehors")
     print("TOUT EST BON")
 finally:
     capture(SORTIE, "9-fin")

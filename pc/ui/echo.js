@@ -1,6 +1,7 @@
-import { $, api, ecouter } from "./base.js";
+import { $, api, ecouter, el, icone, synchroniser } from "./base.js";
+import { menu } from "./menu.js";
 import { DOUX, REBOND, SORTIE, basculer, cadre, venir, partir } from "./mouvement.js";
-import { cacher, goutteDuPC, naitre, passerGoutte, poserCasque, quandCasque, rapprocher, rentrer } from "./gouttes.js";
+import { cacher, goutteDuPC, naitre, passerGoutte, poserCasques, rapprocher, rentrer } from "./gouttes.js";
 
 let codes = null;
 let minuteur = 0;
@@ -81,7 +82,8 @@ async function afficher(e) {
   const sansBT = e.relie && e.connecte && e.radio && e.voie !== "bt";
   if (!sansBT) aide = false;
   basculer($("#bluetooth"), sansBT && !aide, { translate: "0 60vh" }, REBOND);
-  montrerCasque(e.connecte ? e.casque : {});
+  montrerCasques(e.connecte ? e.casques ?? [] : []);
+  basculer($("#ajouter"), e.relie && e.connecte, { translate: "0 60vh" }, REBOND);
   const texte = !e.relie ? "" : aide ? "Sur ton téléphone, ouvre Echo-system et touche « Relier le PC en Bluetooth ». Accepte le même code sur les deux écrans."
     : e.connecte ? (e.voie === "bt" ? "Relié en Bluetooth. " : "Relié par le Wi-Fi. ") + (e.mains.relie ? "Quand tu appelles d'ici, le son sort de ce PC." : e.voie === "bt" ? `Le son des appels reste sur le téléphone (${e.mains.etat || "non installé"}).` : "Tes messages et tes appels arrivent ici en direct.")
     : "Téléphone introuvable. " + (e.bt ? "Est-il à côté, avec le Bluetooth allumé ?" : "Est-il sur le même Wi-Fi ?");
@@ -95,17 +97,52 @@ function passerMessage() {
   venir($("#applis img"), { translate: "0 -13px", rotate: "-9deg" }, REBOND, { delay: 560, fill: "none" });
 }
 
-// Les écouteurs que les deux appareils connaissent suivent la musique tout seuls. Toucher leur goutte, ou la tirer vers l'autre appareil, les fait passer aussi.
-function montrerCasque(c) {
-  const b = $("#d-casque");
-  if (c.ou) b.querySelector("strong").textContent = c.nom;
-  b.title = { pc: "Passer au téléphone", tel: "Passer sur ce PC", entre: "Ils changent d'appareil…" }[c.ou] ?? "";
-  poserCasque(c.ou);
+// Un casque hors des bulles suit le son. Glissé dans la bulle d'un appareil, il y reste, d'où que sorte le son.
+const ICI = { pc: "ce PC", tel: "ton téléphone" };
+function montrerCasques(tous) {
+  const l = tous.filter((c) => c.ajoute && c.ou), seul = l.length === 1 && l[0], manque = l.find((c) => c.manque && !c.passe && c.fixe !== c.ou);
+  dire(manque ? `${manque.nom} : appaire-le aussi avec ${ICI[manque.manque]}, dans ses réglages Bluetooth.`
+    : seul?.passe ? `${seul.nom} arrive sur ${ICI[seul.ou]}…`
+    : seul?.fixe && seul.ou === seul.fixe ? `${seul.nom} reste sur ${ICI[seul.fixe]}. Glisse-le hors de la bulle pour qu'il suive le son.`
+    : seul?.fixe && ICI[seul.ou] ? `${seul.nom} n'est pas venu sur ${ICI[seul.fixe]}. Glisse-le encore dans sa bulle pour réessayer.`
+    : seul ? `${seul.nom} : ` + { pc: "le son sort de ce PC. Clique dessus pour le passer au téléphone, ou glisse-le dans une bulle pour qu'il y reste.", tel: "le son sort du téléphone. Clique dessus pour l'avoir ici, ou glisse-le dans une bulle pour qu'il y reste.", deux: "connecté aux deux appareils." }[seul.ou]
+    : l.length ? "Autour des bulles, les casques suivent le son. Glisse-en un dans une bulle pour qu'il reste sur cet appareil." : "");
+  poserCasques(l, demander, choisir);
+  lister(tous);
 }
-quandCasque(() => {
-  const { ou } = precedent.casque;
-  if (ou === "pc" || ou === "tel") api("casque", ou === "pc" ? "tel" : "pc").catch((x) => ($("#etat").textContent = x.message));
+function dire(texte) {
+  if ($("#ou-casque").textContent === texte) return;
+  $("#ou-casque").textContent = texte;
+  if (texte) venir($("#ou-casque"), { translate: "0 60vh" }, DOUX);
+}
+const demander = (adresse, faire) => api("casque", { adresse, faire }).catch((x) => {
+  montrerCasques(precedent.casques); // il reprend sa vraie place
+  dire(x.message);
 });
+// Le clic droit fait la même chose sans avoir à glisser.
+const choisir = (ev, c) => menu(ev, c.nom, [
+  c.fixe !== "pc" && ["Ordinateur", "Garder sur ce PC", () => demander(c.adresse, "fixer-pc")],
+  c.fixe !== "tel" && ["Telephone", "Garder sur le téléphone", () => demander(c.adresse, "fixer-tel")],
+  c.fixe && ["Ecouteurs", "Suivre le son", () => demander(c.adresse, "liberer")],
+  ["Croix", "Retirer de l'écosystème", () => demander(c.adresse, "retirer"), true],
+], c.fixe ? `Reste sur ${ICI[c.fixe]}.` : "Suit le son.");
+
+// La fiche des périphériques : tous les casques que l'un des deux appareils connaît.
+function lister(tous) {
+  $("#aucun").hidden = tous.length > 0;
+  synchroniser($("#connus"), tous.map((c) => ({ ...c, k: c.adresse })), () => {
+    const b = el("button", { type: "button", className: "touche connu" }, icone("Ecouteurs"), el("span", {}, el("strong"), el("small", { className: "discret" })), el("i", {}, icone("Plus")));
+    b.onclick = () => demander(b.c.adresse, b.c.ajoute ? "retirer" : "ajouter");
+    return b;
+  }, (b, c) => {
+    b.c = c;
+    b.ariaPressed = c.ajoute;
+    b.querySelector("strong").textContent = c.nom;
+    b.querySelector("small").textContent = c.passe ? `Arrive sur ${ICI[c.ou]}…` : c.ou === "deux" ? "Connecté aux deux appareils" : c.ou ? `Connecté à ${ICI[c.ou]}` : c.ajoute ? "Pas connecté, sa bulle viendra avec lui" : "Pas connecté";
+    b.querySelector("i use").setAttribute("href", "icones.svg#" + (c.ajoute ? "Valider" : "Plus"));
+  });
+}
+$("#appairer").onclick = () => api("bluetooth").catch((x) => ($("#aucun").textContent = x.message));
 // Windows ne se laisse trouver que quand sa page Bluetooth est ouverte.
 let aide = false;
 $("#bluetooth").onclick = async () => {
@@ -114,23 +151,24 @@ $("#bluetooth").onclick = async () => {
   afficher(precedent);
 };
 for (const b of document.querySelectorAll("[data-app]")) b.onclick = () => api("ouvrir", { app: b.dataset.app }).catch((e) => ($("#etat").textContent = e.message));
-// La fiche sort du bouton qu'on touche, et y retourne.
-const fiche = $("#fiche");
-function enBouton() {
-  const b = cadre($("#retirer")), f = cadre(fiche);
-  return { translate: `${b.x + b.width / 2 - f.x - f.width / 2}px ${b.y + b.height / 2 - f.y - f.height / 2}px`, scale: `${b.width / f.width} ${b.height / f.height}` };
+// Une fiche sort du bouton qu'on touche, et y retourne.
+function fiche(e, bouton, suite = () => {}) {
+  const enBouton = () => {
+    const b = cadre(bouton), f = cadre(e);
+    return { translate: `${b.x + b.width / 2 - f.x - f.width / 2}px ${b.y + b.height / 2 - f.y - f.height / 2}px`, scale: `${b.width / f.width} ${b.height / f.height}` };
+  };
+  bouton.onclick = () => {
+    e.showModal();
+    venir(e, enBouton(), REBOND);
+  };
+  e.oncancel = e.querySelector("form").onsubmit = async (ev) => {
+    ev.preventDefault();
+    await partir(e, enBouton(), SORTIE);
+    e.close();
+    suite(ev.submitter?.value);
+  };
 }
-$("#retirer").onclick = () => {
-  fiche.showModal();
-  venir(fiche, enBouton(), REBOND);
-};
-async function refermer(e) {
-  e.preventDefault();
-  await partir(fiche, enBouton(), SORTIE);
-  fiche.close();
-  if (e.submitter?.value === "oui") api("oublier");
-}
-fiche.oncancel = refermer;
-fiche.querySelector("form").onsubmit = refermer;
+fiche($("#fiche"), $("#retirer"), (choix) => choix === "oui" && api("oublier"));
+fiche($("#peripheriques"), $("#ajouter"));
 
-ecouter("echo-system", { etat: afficher, recu: passerMessage, mains: (mains) => precedent && afficher({ ...precedent, mains }), casque: (casque) => precedent && afficher({ ...precedent, casque }) });
+ecouter("echo-system", { etat: afficher, recu: passerMessage, mains: (mains) => precedent && afficher({ ...precedent, mains }), casques: (casques) => precedent && afficher({ ...precedent, casques }) });
