@@ -62,6 +62,7 @@ done""")
     faux.chmod(0o755)
     programmes.append(subprocess.Popen([os.path.abspath("pc/echo-system"), "--noyau"], env=dict(os.environ, ECHO_BT="0.0.0.0:47810", ECHO_MAINS=str(faux))))
     attendre("le noyau répond", lambda: api("etat")["pc"])
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")  # les alertes de l'émulateur cachent l'appairage
     adb("install", "-g", sys.argv[1])
     adb("shell", "cmd", "notification", "allow_listener", "fr.echosystem/fr.echosystem.Ecoute")
     ouvrir("EssaiActivity", "--es", "code", api("associer", {})["code"], "--es", "bt", "10.0.2.2:47810")
