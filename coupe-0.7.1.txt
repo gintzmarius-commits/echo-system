@@ -1,0 +1,3 @@
+ok : le noyau répond
+{'associer ok': 233, "associer ConnectionResetError(10054, 'An existing connection was forcibly closed by the r": 67} vivant None
+{'pendant ok': 314, "pendant ConnectionResetError(10054, 'An existing connection was forcibly closed by the r": 86, 'après ok': 238, "après ConnectionResetError(10054, 'An existing connection was forcibly closed by the r": 62, 'etat ok': 300} vivant None
