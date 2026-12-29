@@ -328,7 +328,7 @@ function tirable(g, faire) {
       const a = appareils(), q = visee(a), proche = distance(a.pc) < distance(a.tel) ? "pc" : "tel", { c } = g;
       let demande = "";
       if (m.type === "pointercancel") demande = "";
-      else if (q) demande = c.fixe === q ? "" : "fixer-" + q;
+      else if (q) demande = c.fixe === q && c.ou === q ? "" : "fixer-" + q;
       else if (c.fixe) demande = "liberer";
       else if (a[c.ou] && c.ou !== proche) demande = proche;
       if (demande.startsWith("fixer")) g.place = "dans-" + q; // sans attendre la réponse

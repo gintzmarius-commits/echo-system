@@ -131,12 +131,13 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
             )
             val vus = casques.liste.filter { it.ajoute && it.ou.isNotEmpty() }
             val seul = vus.singleOrNull()
-            val manque = vus.firstOrNull { it.manque.isNotEmpty() && it.ou != "entre" }
+            val manque = vus.firstOrNull { it.manque.isNotEmpty() && it.ou != "entre" && it.fixe != it.ou }
             val texte = when {
                 casques.refus.isNotEmpty() -> casques.refus
                 manque != null -> "${manque.nom} : appaire-le aussi avec ${if (manque.manque == "pc") "ton PC" else "ce téléphone"}, dans ses réglages Bluetooth."
                 seul == null -> if (vus.isEmpty()) "" else "Autour des bulles, les casques suivent le son. Glisse-en un dans une bulle pour qu'il reste sur cet appareil."
                 seul.ou == "entre" -> "${seul.nom} : il change d'appareil…"
+                seul.fixe.isNotEmpty() && seul.ou in CHEZ && seul.ou != seul.fixe -> "${seul.nom} n'est pas venu sur ${CHEZ[seul.fixe]}. Glisse-le encore dans sa bulle pour réessayer."
                 seul.fixe.isNotEmpty() -> "${seul.nom} reste sur ${CHEZ[seul.fixe]}. Glisse-le hors de la bulle pour qu'il suive le son."
                 seul.ou == "tel" -> "${seul.nom} : le son sort de ce téléphone. Touche-le pour le passer au PC, ou glisse-le dans une bulle pour qu'il y reste."
                 seul.ou == "pc" -> "${seul.nom} : le son sort de ton PC. Touche-le pour l'avoir ici, ou glisse-le dans une bulle pour qu'il y reste."

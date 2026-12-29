@@ -113,7 +113,8 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
 
     /** Supprime une discussion du téléphone, du PC, ou des deux. Android ne laisse que Google Messages effacer les SMS : ils y restent. */
     fun supprimer(fil: Long, tel: Boolean, pc: Boolean) {
-        val t = maxOf(System.currentTimeMillis(), tous.firstOrNull { it.id == fil }?.date ?: 0)
+        // La date d'un SMS est souvent arrondie à la seconde : celui qui arrive juste après doit rester visible.
+        val t = maxOf(System.currentTimeMillis() / 1000 * 1000 - 1, tous.firstOrNull { it.id == fil }?.date ?: 0)
         if (tel) lu(fil)
         effaces.edit().apply { if (tel) putLong("tel$fil", t); if (pc) putLong("pc$fil", t) }.apply()
         conversationsDe(fil).forEach { notes.effacer(it.cle, effaceJusque(fil)) }

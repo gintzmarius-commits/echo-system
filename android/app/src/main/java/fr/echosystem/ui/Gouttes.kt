@@ -234,7 +234,7 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, casques: Casque.Vus, 
                 val (v, q) = g.vue to visee
                 val proche = if (distance(0) < distance(1)) "tel" else "pc"
                 val faire = when {
-                    q.isNotEmpty() -> if (v.fixe == q) "" else "fixer-$q"
+                    q.isNotEmpty() -> if (v.fixe == q && v.ou == q) "" else "fixer-$q"
                     v.fixe.isNotEmpty() -> "liberer"
                     v.ou.length < 4 && v.ou != proche -> proche
                     else -> ""

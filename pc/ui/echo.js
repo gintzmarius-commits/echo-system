@@ -100,9 +100,10 @@ function passerMessage() {
 // Un casque hors des bulles suit le son. Glissé dans la bulle d'un appareil, il y reste, d'où que sorte le son.
 const ICI = { pc: "ce PC", tel: "ton téléphone" };
 function montrerCasques(tous) {
-  const l = tous.filter((c) => c.ajoute && c.ou), seul = l.length === 1 && l[0], manque = l.find((c) => c.manque && c.ou !== "entre");
+  const l = tous.filter((c) => c.ajoute && c.ou), seul = l.length === 1 && l[0], manque = l.find((c) => c.manque && c.ou !== "entre" && c.fixe !== c.ou);
   dire(manque ? `${manque.nom} : appaire-le aussi avec ${ICI[manque.manque]}, dans ses réglages Bluetooth.`
-    : seul?.fixe && seul.ou !== "entre" ? `${seul.nom} reste sur ${ICI[seul.fixe]}. Glisse-le hors de la bulle pour qu'il suive le son.`
+    : seul?.fixe && seul.ou === seul.fixe ? `${seul.nom} reste sur ${ICI[seul.fixe]}. Glisse-le hors de la bulle pour qu'il suive le son.`
+    : seul?.fixe && ICI[seul.ou] ? `${seul.nom} n'est pas venu sur ${ICI[seul.fixe]}. Glisse-le encore dans sa bulle pour réessayer.`
     : seul ? `${seul.nom} : ` + { pc: "le son sort de ce PC. Clique dessus pour le passer au téléphone, ou glisse-le dans une bulle pour qu'il y reste.", tel: "le son sort du téléphone. Clique dessus pour l'avoir ici, ou glisse-le dans une bulle pour qu'il y reste.", entre: "il change d'appareil…", deux: "connecté aux deux appareils." }[seul.ou]
     : l.length ? "Autour des bulles, les casques suivent le son. Glisse-en un dans une bulle pour qu'il reste sur cet appareil." : "");
   poserCasques(l, demander, choisir);

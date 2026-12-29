@@ -214,7 +214,11 @@ try:
     assert api("tel/effacer", {"fil": f["id"], "partout": True}) is True
     assert all(x["id"] != f["id"] for x in api("tel/fils", {})) and not messages(f)
     adb("emu", "sms", "send", "0639981204", "Me revoila")
-    attendre("elle revient avec un nouveau message", lambda: fil("Me revoila"))
+    try:
+        attendre("elle revient avec un nouveau message", lambda: fil("Me revoila"), 30)
+    except SystemExit:
+        print(adb("shell", "date", "+%s").decode(), adb("shell", "content query --uri content://sms --projection _id:thread_id:date:date_sent:address:body").decode()[-900:], adb("shell", "content query --uri 'content://mms-sms/conversations?simple=true' --projection _id:date:snippet").decode(), f, api("tel/fils", {}))
+        raise
     assert [m["texte"] for m in messages(f)] == ["Me revoila"], messages(f)
     print("TOUT EST BON")
 finally:

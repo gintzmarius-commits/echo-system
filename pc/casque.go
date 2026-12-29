@@ -484,6 +484,16 @@ func (n *noyau) demanderCasque(adresse, faire string) error {
 			return err
 		}
 		go n.direCasques()
+		if faire == "liberer" && vue.Ou != "" { // le son sort déjà de l'autre appareil : il y va
+			n.mu.Lock()
+			n.casqueDernier = adresse
+			vers := slices.IndexFunc(n.casques[:], func(c casque) bool { return c.Joue })
+			suit := vers >= 0 && !n.casques[1-vers].Joue && n.aCeder(vers) == adresse
+			n.mu.Unlock()
+			if suit {
+				return n.passerCasque(vers, adresse)
+			}
+		}
 		return n.garderCasque(adresse, false)
 	}
 	n.mu.Lock()

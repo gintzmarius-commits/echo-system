@@ -328,6 +328,7 @@ func (n *noyau) accueillir(voie int, w http.ResponseWriter, r *http.Request) {
 		t.BT = r.RemoteAddr
 	}
 	n.cfg.Tel = t
+	n.casquesVus = nil // il ne les a pas encore vus
 	if err := n.sauver(); err != nil {
 		log.Printf("sauvegarde impossible : %v", err)
 	}

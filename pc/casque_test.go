@@ -209,14 +209,20 @@ func TestCasque(t *testing.T) {
 	if c, err := lireConfig(); err != nil || !slices.Equal(c.Casques, []ajoute{{buds, "Galaxy Buds3", ""}, {autre, "ACCENTUM", "pc"}}) {
 		t.Fatalf("config %+v, %v", c.Casques, err)
 	}
-	demander(autre, "liberer")
-	attendus()
+	// Glissé dehors pendant que le téléphone joue : il y va.
+	pc(autre, 0)
+	dire(true)
+	go n.demanderCasque(autre, "liberer")
+	attendus("tel pause", "pc pause", "tel prendre")
+	calmer()
 	demander(autre, "retirer")
 
 	// Connectés nulle part, ils n'ont plus de place.
 	dire(false)
 	pc("-", 0)
 	sur(buds, "", "")
+	pc("-", 1)
+	pc("-", 0)
 
 	// Connectés aux deux à la fois.
 	dire(false, buds)

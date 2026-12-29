@@ -64,11 +64,17 @@ pousse.write_text("")
 time.sleep(3)
 print("en « Ne pas déranger » :", "une goutte" if goutte() else "pas de goutte")
 # Win+N met le curseur sur la cloche, Espace la réactive.
-touches(0x5B, 0x4E)
-capture("win-3-centre")
-touches(0x20)
-touches(0x1B)
-pousse.write_text("")
+for essai in range(3):  # la première frappe se perd parfois
+    touches(0x5B, 0x4E)
+    capture("win-3-centre")
+    touches(0x20)
+    touches(0x1B)
+    pousse.write_text("")
+    fin = time.time() + 12
+    while time.time() < fin and not (la := goutte()):
+        time.sleep(.3)
+    if la:
+        break
 attendre("la goutte de verre arrive", goutte)  # les captures d'écran ne la voient pas : goutte_windows_test.go la photographie
 attendre("elle repart d'elle-même", lambda: not goutte())
 
