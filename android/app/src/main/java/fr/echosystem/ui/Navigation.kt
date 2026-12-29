@@ -68,7 +68,7 @@ abstract class Activite : ComponentActivity() {
     var aHabiller: Long? by mutableStateOf(null)
     /** Avance quand une autorisation a pu changer. */
     var autorisations by mutableIntStateOf(0)
-        private set
+        protected set
     private var suite: (() -> Unit)? = null
     private val demande = registerForActivityResult(RequestMultiplePermissions()) { r ->
         app.demarrer()
