@@ -8,16 +8,21 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -28,9 +33,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -51,6 +60,8 @@ import fr.echosystem.TelephoneActivity
 import fr.echosystem.permis
 import kotlin.math.roundToInt
 
+private val CHEZ = mapOf("tel" to "ce téléphone", "pc" to "ton PC")
+
 private class Etape(val icone: ImageVector, val titre: String, val texte: String, val action: () -> Unit)
 
 /** L'accueil d'Echo-system : le PC relié, les applis de la suite, et ce qui reste à activer. */
@@ -62,6 +73,10 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
     var retirer by remember { mutableStateOf(false) }
     // L'utilisateur confirme toujours : un QR piégé donnerait accès à tous ses SMS.
     val scanner = rememberLauncherForActivityResult(ScanContract()) { r -> r.contents?.let { t -> propose = Association.depuisQR(t); mauvais = propose == null } }
+    val casques by Casque.vus.collectAsState()
+    var ajouter by remember { mutableStateOf(false) }
+    var choisi by remember { mutableStateOf<Casque.Vue?>(null) }
+    fun demander(adresse: String, faire: String) { Casque.ici?.demander(adresse, faire) }
     val sms = remember(a.autorisations) { a.permis(*Activite.SMS) }
     // L'écran sait faire mieux que ce que le téléphone accorde à l'appli : Xiaomi bloque parfois les applis qu'il ne connaît pas à 60.
     val bride = Fluidite.rythme > 0 && Fluidite.rythme < Fluidite.maximum * .8f
@@ -76,27 +91,61 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
         }
         Feuille(d, mauvais, { mauvais = false }) { Question("Ce n'est pas le bon code", "Scanne celui qu'affiche Echo-system sur ton PC.", "Réessayer", { mauvais = false }) { scanner.launch(options()) } }
         Feuille(d, retirer, { retirer = false }) { Question("Retirer $pc ?", "Ce PC n'aura plus accès à tes messages, à tes contacts ni à tes appels.", "Retirer", { retirer = false }, true) { a.app.relier(null) } }
+        Feuille(d, ajouter, { ajouter = false }) {
+            Texte("Ajouter un périphérique", Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 6.dp), Style.page)
+            Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+                for (c in casques.liste) Rangee({ demander(c.adresse, if (c.ajoute) "retirer" else "ajouter") }, Modifier.semantics { toggleableState = ToggleableState(c.ajoute) }) {
+                    Icone(Icones.Ecouteurs, null, Modifier.padding(14.dp), couleurs.lien)
+                    Column(Modifier.weight(1f).padding(vertical = 11.dp)) {
+                        Texte(c.nom, style = Style.nom, lignes = 1)
+                        Texte(when (c.ou) { "" -> if (c.ajoute) "Pas connecté, sa bulle viendra avec lui" else "Pas connecté"; "entre" -> "Change d'appareil…"; "deux" -> "Connecté aux deux appareils"; else -> "Connecté à ${CHEZ[c.ou]}" }, style = Style.petit, couleur = couleurs.doux)
+                    }
+                    Box(Modifier.padding(horizontal = 10.dp).size(34.dp).background(if (c.ajoute) couleurs.accent else couleurs.lien.copy(alpha = .13f), CircleShape), Alignment.Center) { Icone(if (c.ajoute) Icones.Valider else Icones.Plus, null, couleur = if (c.ajoute) Color.White else couleurs.lien, taille = 19.dp) }
+                }
+            }
+            if (casques.liste.isEmpty()) Texte("Aucun casque appairé pour l'instant.", Modifier.padding(12.dp), couleur = couleurs.doux)
+            Choix(Icones.Bluetooth, "Appairer un nouveau casque", couleur = couleurs.lien) { ajouter = false; a.lancer(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+        }
+        var tenu by remember { mutableStateOf<Casque.Vue?>(null) }
+        choisi?.let { tenu = it }
+        Feuille(d, choisi != null, { choisi = null }) {
+            tenu?.let { c ->
+                fun faire(quoi: String) { choisi = null; demander(c.adresse, quoi) }
+                Texte(c.nom, Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp), Style.page)
+                Texte(if (c.fixe.isEmpty()) "Suit le son." else "Reste sur ${CHEZ[c.fixe]}.", Modifier.padding(start = 12.dp, top = 2.dp, end = 12.dp, bottom = 6.dp), couleur = couleurs.doux)
+                if (c.fixe != "tel") Choix(Icones.Telephone, "Garder sur ce téléphone") { faire("fixer-tel") }
+                if (c.fixe != "pc") Choix(Icones.Ordinateur, "Garder sur le PC") { faire("fixer-pc") }
+                if (c.fixe.isNotEmpty()) Choix(Icones.Ecouteurs, "Suivre le son") { faire("liberer") }
+                Choix(Icones.Croix, "Retirer de l'écosystème", couleur = couleurs.rouge) { faire("retirer") }
+            }
+        }
     }, couleurs.accent) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(top = 22.dp, bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Texte("Echo-system", Modifier.padding(horizontal = 24.dp).fillMaxWidth(), Style.titre)
             val messages by a.app.boite.version.collectAsState()
-            val casque by Casque.vue.collectAsState()
-            Gouttes(pc != null, connecte, messages, casque)
+            Gouttes(pc != null, connecte, messages, casques, { c, faire -> demander(c.adresse, faire) }, { choisi = it })
             Texte(pc ?: "Aucun PC relié", Modifier.padding(horizontal = 24.dp), Style.page, align = TextAlign.Center)
             Texte(
                 when { pc == null -> "Ouvre Echo-system sur ton PC et scanne le code affiché."; connecte -> if (parBluetooth) "Relié en Bluetooth. Tes messages sont sur ton PC." else "Relié par le Wi-Fi. Tes messages sont sur ton PC."; a.bluetooth == Bluetooth.Etat.PRET -> "En attente du PC. La liaison revient toute seule quand il est à côté."; else -> "En attente du PC. La liaison revient toute seule sur le même Wi-Fi." },
                 Modifier.padding(horizontal = 40.dp).padding(top = 4.dp), Style.petit, couleurs.doux, align = TextAlign.Center,
             )
-            casque?.let { e ->
-                Texte("${e.nom} : " + when {
-                    e.ou == "entre" -> "ils changent d'appareil…"
-                    e.manque == "pc" -> "appaire-les aussi avec ton PC, dans ses réglages Bluetooth."
-                    e.manque == "tel" -> "appaire-les aussi avec ce téléphone, dans ses réglages Bluetooth."
-                    e.ou == "tel" -> "le son sort de ce téléphone. Touche leur bulle pour les passer au PC."
-                    e.ou == "pc" -> "le son sort de ton PC. Touche leur bulle pour les avoir ici."
-                    else -> "connectés aux deux appareils."
-                },
-                    Modifier.padding(horizontal = 40.dp).padding(top = 6.dp).arrivee(y = 60.dp), Style.petit, couleurs.doux, align = TextAlign.Center)
+            val vus = casques.liste.filter { it.ajoute && it.ou.isNotEmpty() }
+            val seul = vus.singleOrNull()
+            val manque = vus.firstOrNull { it.manque.isNotEmpty() && it.ou != "entre" }
+            val texte = when {
+                casques.refus.isNotEmpty() -> casques.refus
+                manque != null -> "${manque.nom} : appaire-le aussi avec ${if (manque.manque == "pc") "ton PC" else "ce téléphone"}, dans ses réglages Bluetooth."
+                seul == null -> if (vus.isEmpty()) "" else "Autour des bulles, les casques suivent le son. Glisse-en un dans une bulle pour qu'il reste sur cet appareil."
+                seul.ou == "entre" -> "${seul.nom} : il change d'appareil…"
+                seul.fixe.isNotEmpty() -> "${seul.nom} reste sur ${CHEZ[seul.fixe]}. Glisse-le hors de la bulle pour qu'il suive le son."
+                seul.ou == "tel" -> "${seul.nom} : le son sort de ce téléphone. Touche-le pour le passer au PC, ou glisse-le dans une bulle pour qu'il y reste."
+                seul.ou == "pc" -> "${seul.nom} : le son sort de ton PC. Touche-le pour l'avoir ici, ou glisse-le dans une bulle pour qu'il y reste."
+                else -> "${seul.nom} : connecté aux deux appareils."
+            }
+            if (texte.isNotEmpty()) Texte(texte, Modifier.padding(horizontal = 40.dp).padding(top = 6.dp).arrivee(y = 60.dp), Style.petit, couleurs.doux, align = TextAlign.Center)
+            if (pc != null && connecte) Row(Modifier.padding(top = 14.dp).touche { ajouter = true }.carte(26.dp).padding(start = 14.dp, end = 19.dp).height(50.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Icone(Icones.Plus, null, couleur = couleurs.lien, taille = 21.dp)
+                Texte("Ajouter un périphérique à l'écosystème", style = Style.petit, graisse = FontWeight.SemiBold)
             }
             if (pc == null) BoutonPlein("Scanner le code", Modifier.padding(top = 18.dp), actif = sms) { scanner.launch(options()) }
             else Texte("Retirer ce PC", Modifier.touche { retirer = true }.padding(top = 8.dp).padding(10.dp), Style.petit, couleurs.rouge)

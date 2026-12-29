@@ -1,6 +1,7 @@
 // La scène d'Echo-system : ce PC et le téléphone sont deux gouttes d'eau. Reliées, elles se rejoignent en une seule ; sinon elles
-// s'écartent. Une troisième, plus petite, se colle à l'appareil qui a les écouteurs. On peut les tirer. Même optique que sur Android (Gouttes.kt). La carte graphique ne travaille que si quelque chose bouge.
-import { $ } from "./base.js";
+// s'écartent. Chaque casque est une goutte plus petite : posée contre l'appareil d'où sort le son, ou dans sa bulle quand on l'y a glissée.
+// On peut toutes les tirer. Même optique que sur Android (Gouttes.kt). La carte graphique ne travaille que si quelque chose bouge.
+import { $, el, icone } from "./base.js";
 import { vitrer } from "./verre.js";
 
 const toile = $("#eau"), scene = $("#scene"), reduit = matchMedia("(prefers-reduced-motion: reduce)");
@@ -10,7 +11,7 @@ const DESSIN = `#version 300 es
 precision highp float;
 uniform vec2 taille;
 uniform float dp, lien, nuit;
-uniform vec3 base, pc, tel, message, casque;
+uniform vec3 base, pc, tel, message, casques[6];
 uniform vec3 arcs[3], vives[3];
 uniform vec4 teinte;
 out vec4 sortie;
@@ -30,7 +31,7 @@ float fondre(float x, float y, float k) {
 }
 float dehors(vec2 c) {
   float d = fondre(length(c - pc.xy) - pc.z, length(c - tel.xy) - tel.z, lien);
-  if (casque.z > 0.5) d = fondre(d, length(c - casque.xy) - casque.z, lien * 0.5);
+  for (int i = 0; i < 6; i++) if (casques[i].z > 0.5) d = fondre(d, length(c - casques[i].xy) - casques[i].z, min(lien * 0.5, casques[i].z * 1.25));
   return message.z > 0.5 ? fondre(d, length(c - message.xy) - message.z, lien * 0.45) : d;
 }
 // c = le point, d = sa distance au bord, n = la direction du bord
@@ -79,13 +80,13 @@ function preparer() {
   }
   gl.linkProgram(p);
   gl.useProgram(p);
-  u = Object.fromEntries(["taille", "dp", "lien", "nuit", "base", "pc", "tel", "message", "casque", "arcs", "vives", "teinte"].map((n) => [n, gl.getUniformLocation(p, n)]));
+  u = Object.fromEntries(["taille", "dp", "lien", "nuit", "base", "pc", "tel", "message", "casques", "arcs", "vives", "teinte"].map((n) => [n, gl.getUniformLocation(p, n)]));
 }
 if (!gl) {
   // sans carte graphique : des ronds de verre ordinaire, sur les mêmes courbes
   document.body.style.background = ARCS.map(([x, y, r], i) => `radial-gradient(circle ${r * 100}vw at ${x * 100}vw ${y * 100}vh, color-mix(in srgb, ${VIVES[i]} 6%, var(--fond)), color-mix(in srgb, ${VIVES[i]} 14%, var(--fond)) 99.8%, transparent)`).reverse() + ", var(--fond)";
   toile.hidden = true;
-  for (const e of [$("#d-pc"), $("#d-tel"), $("#d-casque")]) { e.classList.add("verre"); vitrer(e); }
+  for (const e of [$("#d-pc"), $("#d-tel")]) { e.classList.add("verre"); vitrer(e); }
 } else {
   preparer();
   toile.addEventListener("webglcontextlost", (e) => e.preventDefault());
@@ -94,17 +95,16 @@ if (!gl) {
 
 /* ---- Ce qui bouge : des ressorts, et rien d'autre */
 
-const ressort = (x, raideur, amorti) => ({ x, v: 0, but: x, raideur, amorti });
+const ressort = (x, raideur, amorti, fin = 0.0008) => ({ x, v: 0, but: x, raideur, amorti, fin });
 const ecart = ressort(1, 120, 10); // 0 : réunies, 1 : séparées
 const sorti = ressort(0, 95, 11); // 0 : le téléphone est encore dans le PC
 const passe = ressort(1, 60, 15.5); // le trajet d'un message
-const pc = { t: ressort(0, 400, 23), x: ressort(0, 190, 11), y: ressort(0, 190, 11), icone: $("#d-pc") };
-const tel = { t: ressort(0, 400, 23), x: ressort(0, 190, 11), y: ressort(0, 190, 11), icone: $("#d-tel") };
-const casque = { t: ressort(0, 200, 15), x: ressort(0, 190, 11), y: ressort(0, 190, 11), icone: $("#d-casque"), tire: 0 };
-const cote = ressort(0, 55, 9); // les écouteurs : 0 sur le PC, 1 sur le téléphone
-const haut = ressort(1, 90, 11); // 0 : posés entre les deux, connectés aux deux
-const gouttes = [pc, tel, casque];
-const ressorts = [ecart, sorti, passe, cote, haut, ...gouttes.flatMap((g) => [g.t, g.x, g.y])];
+const pc = { t: ressort(0, 400, 23), x: ressort(0, 190, 11, 0.2), y: ressort(0, 190, 11, 0.2), icone: $("#d-pc") };
+const tel = { t: ressort(0, 400, 23), x: ressort(0, 190, 11, 0.2), y: ressort(0, 190, 11, 0.2), icone: $("#d-tel") };
+const casques = new Map(); // adresse → sa goutte. x et y se comptent depuis le coin de la scène
+const appareil = { pc, tel };
+const siens = (g) => [g.t, g.x, g.y, g.r].filter(Boolean);
+const ressorts = [ecart, sorti, passe, ...siens(pc), ...siens(tel)];
 
 let precedente = 0, reveille = false;
 function reveiller() {
@@ -117,44 +117,65 @@ function avancer(t) {
   const dt = precedente ? Math.min(0.05, (t - precedente) / 1000) : 0.016;
   precedente = t;
   let bouge = false;
-  for (const r of ressorts) {
+  viser();
+  for (const r of [...ressorts, ...[...casques.values()].flatMap(siens)]) {
     if (reduit.matches) { r.x = r.but; r.v = 0; continue; }
     for (let i = 0; i < 8; i++) {
       r.v += (r.raideur * (r.but - r.x) - r.amorti * r.v) * (dt / 8);
       r.x += r.v * (dt / 8);
     }
-    const fin = gouttes.some((g) => r === g.x || r === g.y) ? 0.2 : 0.0008;
-    if (Math.abs(r.but - r.x) < fin && Math.abs(r.v) < fin * 8) { r.x = r.but; r.v = 0; } else bouge = true;
+    if (Math.abs(r.but - r.x) < r.fin && Math.abs(r.v) < r.fin * 8) { r.x = r.but; r.v = 0; } else bouge = true;
   }
   for (const g of [pc, tel]) if (Math.abs(g.x.x) < 3 && Math.abs(g.x.v) < 40) g.x.amorti = 11;
+  for (const [a, g] of casques) if (!g.t.but && g.t.x < 0.02) { casques.delete(a); g.icone.remove(); }
   dessiner();
   if (bouge) return requestAnimationFrame(avancer);
   reveille = false;
 }
 
-/** Où sont les trois gouttes dans la fenêtre : [x, y, rayon]. */
-function places() {
-  const s = scene.getBoundingClientRect(), k = s.width / 760;
+/** Le PC et le téléphone dans la scène : [x, y, rayon]. k : l'échelle de la scène. */
+function appareils() {
+  const l = scene.offsetWidth, k = l / 760;
   const loin = (98 + 37 * ecart.x) * k, relie = ecart.but === 0;
   const suit = (a, b) => [a.x.x + (relie ? b.x.x * 0.3 : 0), a.y.x + (relie ? b.y.x * 0.3 : 0)]; // réunies, tirer l'une entraîne un peu l'autre
   const [px, py] = suit(pc, tel), [tx, ty] = suit(tel, pc);
-  const x = s.x + s.width / 2 - 12 * k, y = s.y + s.height / 2;
-  const a = [x - loin + px, y + py, 98 * k * Math.max(0, pc.t.x)], b = [x - loin + 2 * loin * sorti.x + tx, y + ty, (56 + 24 * Math.min(1, sorti.x)) * k * Math.max(0, tel.t.x)];
-  // Les écouteurs se posent sur l'épaule de leur appareil, d'où ils sortent, et sautent par-dessus pour rejoindre l'autre.
-  const v = cote.x, t = Math.max(0, casque.t.x), de = 98 * t * k, vers = 84 * t * k, saut = Math.sin(Math.PI * Math.min(1, Math.max(0, v))) * 92 * k * haut.x;
-  const c = [(a[0] - de) * (1 - v) + (b[0] + vers) * v + casque.x.x, (a[1] - de) * (1 - v) + (b[1] - vers) * v - saut + casque.y.x, 52 * k * t];
-  return [a, b, c];
+  const x = l / 2 - 12 * k, y = scene.offsetHeight / 2;
+  return { k, x, y,
+    pc: [x - loin + px, y + py, 98 * k * Math.max(0, pc.t.x)],
+    tel: [x - loin + 2 * loin * sorti.x + tx, y + ty, (56 + 24 * Math.min(1, sorti.x)) * k * Math.max(0, tel.t.x)] };
 }
-export const goutteDuPC = () => { const [x, y] = places()[0]; return { x, y, r: (98 * scene.offsetWidth) / 760 }; };
+export const goutteDuPC = () => { const s = scene.getBoundingClientRect(), a = appareils(); return { x: s.x + a.pc[0], y: s.y + a.pc[1], r: 98 * a.k }; };
+
+/** Donne à chaque casque sa place, là où en sont les deux appareils à cet instant. */
+function viser() {
+  const a = appareils(), { k } = a, places = Map.groupBy([...casques.values()].filter((g) => !g.tenu), (g) => g.place);
+  const poser = (g, x, y, r) => { g.x.but = x; g.y.but = y; g.r.but = r; };
+  for (const [cote, sens, bas] of [["pc", -1, 57], ["tel", 1, 47]]) {
+    const [x, y] = a[cote], tour = ({ pc: 98, tel: 80 }[cote] + 40) * k;
+    // autour, à partir de l'épaule. Quand il y en a beaucoup, ils se serrent
+    const autour = places.get(cote) ?? [], pas = Math.min(0.89, 2.67 / Math.max(1, autour.length - 1));
+    autour.forEach((g, i) => {
+      const angle = Math.PI / 4 + i * pas;
+      poser(g, x + sens * Math.sin(angle) * tour, y - Math.cos(angle) * tour, autour.length > 1 ? Math.min(50, (tour / k) * Math.sin(pas / 2) * 0.96) : 52);
+    });
+    const dedans = places.get("dans-" + cote) ?? [], large = Math.min(38, 84 / Math.max(1, dedans.length - 1));
+    dedans.forEach((g, i) => poser(g, x + (i - (dedans.length - 1) / 2) * large * k, y + bas * k, 17));
+    for (const g of places.get("sort-" + cote) ?? []) poser(g, x, y, 30);
+    $("#d-" + cote).classList.toggle("garde", dedans.length > 0 || appareil[cote].t.but > 1);
+  }
+  for (const [ou, haut] of [["entre", 156], ["deux", 98]]) (places.get(ou) ?? []).forEach((g, i, l) => poser(g, a.x + (i - (l.length - 1) / 2) * 112 * k, a.y - haut * k, 52));
+}
 
 function dessiner() {
-  const dp = Math.min(devicePixelRatio, 2), l = innerWidth, h = innerHeight;
-  const [a, b, c] = places();
-  for (const [g, [x, y], e] of [[pc, a, 1], [tel, b, Math.max(0, sorti.x)], [casque, c, 1]]) {
-    const s = scene.getBoundingClientRect(), k = Math.max(0, g.t.x) * e;
-    g.icone.style.transform = `translate(-50%, -50%) translate(${x - s.x}px, ${y - s.y}px) scale(${k})`;
-    g.icone.style.visibility = k > 0.01 ? "" : "hidden";
-  }
+  const dp = Math.min(devicePixelRatio, 2), l = innerWidth, h = innerHeight, s = scene.getBoundingClientRect(), p = appareils();
+  const situer = (g, x, y, t) => {
+    g.icone.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px) scale(${t})`;
+    g.icone.style.visibility = t > 0.01 ? "" : "hidden";
+  };
+  situer(pc, p.pc[0], p.pc[1], Math.max(0, pc.t.x));
+  situer(tel, p.tel[0], p.tel[1], Math.max(0, tel.t.x) * Math.max(0, sorti.x));
+  for (const g of casques.values()) situer(g, g.x.x, g.y.x, Math.max(0, g.t.x) * (g.icone.matches(".dans") ? Math.max(0.68, p.k) : Math.min(1, g.r.x / 44)));
+  const [a, b] = [p.pc, p.tel].map(([x, y, r]) => [x + s.x, y + s.y, r]);
   if (!gl || gl.isContextLost()) return;
   if (toile.width !== Math.round(l * dp) || toile.height !== Math.round(h * dp)) { toile.width = Math.round(l * dp); toile.height = Math.round(h * dp); }
   gl.viewport(0, 0, toile.width, toile.height);
@@ -169,7 +190,9 @@ function dessiner() {
   gl.uniform3f(u.pc, a[0] * dp, a[1] * dp, a[2] * dp);
   gl.uniform3f(u.tel, b[0] * dp, b[1] * dp, b[2] * dp);
   gl.uniform3f(u.message, (b[0] + (a[0] - b[0]) * v) * dp, (b[1] + (a[1] - b[1]) * v - arche * 118) * dp, v < 0.99 ? arche * 24 * dp : 0);
-  gl.uniform3f(u.casque, c[0] * dp, c[1] * dp, c[2] * dp);
+  const eau = new Float32Array(18); // shortcut: six casques à la fois, agrandir le tableau de DESSIN si quelqu'un en connecte plus
+  [...casques.values()].slice(0, 6).forEach((g, i) => eau.set([(g.x.x + s.x) * dp, (g.y.x + s.y) * dp, Math.max(0, g.r.x * g.t.x) * p.k * dp], i * 3));
+  gl.uniform3fv(u.casques, eau);
   gl.uniform1f(u.lien, (56 + 74 * (1 - Math.min(1, Math.max(0, ecart.x)))) * dp);
   gl.uniform4fv(u.teinte, ecart.but === 0 ? [11 / 255, 91 / 255, 211 / 255, nuit ? 0.22 : 0.12] : nuit ? [35 / 255, 40 / 255, 50 / 255, 0.34] : [1, 1, 1, 0.24]);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -207,26 +230,50 @@ export function rentrer() {
   return new Promise((fini) => setTimeout(fini, reduit.matches ? 0 : 420));
 }
 export function cacher() {
-  for (const r of [pc.t, tel.t, sorti, casque.t]) { r.x = r.but = r.v = 0; }
+  for (const r of [pc.t, tel.t, sorti]) { r.x = r.but = r.v = 0; }
+  for (const g of casques.values()) g.icone.remove();
+  casques.clear();
   reveiller();
 }
 export function rapprocher(oui) { ecart.but = oui ? 0 : 1; reveiller(); }
-/** Les écouteurs sont sur le PC, sur le téléphone, sur les deux, en route (détachés, au-dessus), ou absents. */
-export function poserCasque(ou) {
-  casque.t.but = ou ? 1 : 0;
-  if (ou) cote.but = { pc: 0, tel: 1 }[ou] ?? 0.5;
-  haut.but = ou === "deux" ? 0 : 1;
-  if (casque.t.x === 0) cote.x = cote.but; // ils sortent de l'appareil où ils sont, sans voyager
-  casque.icone.disabled = !ou;
+/** Où montrer un casque : dans la bulle où on l'a glissé, contre l'appareil d'où sort le son, au-dessus pendant qu'il change d'appareil, ou entre les deux. */
+const placer = ({ fixe, ou }) => (fixe && [fixe, "entre", "deux"].includes(ou) ? "dans-" + fixe : ou);
+/**
+ * Montre les casques connectés. faire(adresse, demande) quand on en touche un ou qu'on le glisse ; choisir(ev, casque) pour son menu.
+ * Un casque sort de l'appareil où il est, et y rentre quand il se déconnecte.
+ */
+export function poserCasques(liste, faire, choisir) {
+  const a = appareils();
+  for (const c of liste) {
+    let g = casques.get(c.adresse);
+    const place = placer(c);
+    if (!g) {
+      const [x, y] = a[place.replace("dans-", "")] ?? [a.x, a.y];
+      g = { t: ressort(0, 200, 15), x: ressort(x, 90, 12.5, 0.2), y: ressort(y, 90, 12.5, 0.2), r: ressort(30, 200, 17, 0.05), icone: el("button", { className: "dedans casque" }, icone("Ecouteurs"), el("strong")) };
+      g.icone.oncontextmenu = (e) => choisir(e, g.c);
+      g.icone.onclick = (e) => {
+        if (g.glisse) return void (g.glisse = false);
+        if (g.c.fixe) choisir(e, g.c);
+        else if (a[g.c.ou]) faire(g.c.adresse, g.c.ou === "pc" ? "tel" : "pc");
+      };
+      tirable(g, faire);
+      if (!gl) { g.icone.classList.add("verre"); vitrer(g.icone); }
+      casques.set(c.adresse, g);
+      scene.append(g.icone);
+    }
+    if (a[place] && a[g.place] && place !== g.place) g.y.v -= 900 * a.k; // il saute par-dessus
+    Object.assign(g, { c, place });
+    g.t.but = 1;
+    g.icone.querySelector("strong").textContent = c.nom;
+    g.icone.title = g.icone.ariaLabel = c.nom + ({ "dans-pc": ", gardé sur ce PC", "dans-tel": ", gardé sur le téléphone", pc: ", sur ce PC", tel: ", sur le téléphone" }[place] ?? "");
+    g.icone.classList.toggle("dans", place.startsWith("dans-") && !g.tenu);
+  }
+  for (const [adresse, g] of casques) if (!liste.some((c) => c.adresse === adresse)) {
+    g.t.but = 0;
+    g.tenu = false;
+    if (g.place) g.place = "sort-" + (g.place.endsWith("tel") ? "tel" : "pc");
+  }
   reveiller();
-}
-/** On les touche, ou on les tire vers l'autre appareil. */
-export function quandCasque(f) {
-  casque.icone.onclick = () => {
-    const ailleurs = casque.tire * (0.5 - cote.but) < 0;
-    casque.tire = 0;
-    if (!ailleurs) f();
-  };
 }
 /** Une petite goutte passe du téléphone au PC, qui tremble en l'avalant. */
 export function passerGoutte() {
@@ -238,19 +285,57 @@ export function passerGoutte() {
   reveiller();
 }
 
-// Une goutte suit la souris de moins en moins, puis revient en tremblant.
-for (const g of gouttes) {
+// Un appareil suit la souris de moins en moins, puis revient en tremblant.
+for (const g of [pc, tel]) {
   g.icone.onpointerdown = (e) => {
-    g.tire = 0;
     const depart = [e.clientX - g.x.x, e.clientY - g.y.x];
     g.icone.setPointerCapture(e.pointerId);
     g.icone.onpointermove = (m) => {
       const x = m.clientX - depart[0], y = m.clientY - depart[1], n = Math.hypot(x, y) || 1, k = (110 * Math.tanh(n / 170)) / n;
       Object.assign(g.x, { x: x * k, but: x * k, v: 0 });
       Object.assign(g.y, { x: y * k, but: y * k, v: 0 });
-      if (n > 8) g.tire = x;
       reveiller();
     };
     g.icone.onpointerup = g.icone.onpointercancel = () => { g.icone.onpointermove = null; g.x.but = g.y.but = 0; reveiller(); };
+  };
+}
+// Un casque suit la souris partout. Lâché dans une bulle, il y reste ; lâché dehors, il suit de nouveau le son.
+function tirable(g, faire) {
+  const b = g.icone, distance = ([x, y]) => Math.hypot(g.x.x - x, g.y.x - y);
+  const visee = (a) => ["pc", "tel"].find((q) => distance(a[q]) < a[q][2] + 8 * a.k);
+  b.onpointerdown = (e) => {
+    if (e.button) return;
+    const debut = [e.clientX, e.clientY], depart = [e.clientX - g.x.x, e.clientY - g.y.x];
+    g.glisse = false;
+    b.setPointerCapture(e.pointerId);
+    b.onpointermove = (m) => {
+      if (!g.glisse && Math.hypot(m.clientX - debut[0], m.clientY - debut[1]) < 8) return;
+      g.glisse = g.tenu = true;
+      Object.assign(g.x, { x: m.clientX - depart[0], but: m.clientX - depart[0], v: 0 });
+      Object.assign(g.y, { x: m.clientY - depart[1], but: m.clientY - depart[1], v: 0 });
+      const q = visee(appareils());
+      b.classList.toggle("dans", !!q); // la bulle s'ouvre pour lui, et il montre comment il y sera
+      g.r.but = q ? 17 : 52;
+      pc.t.but = q === "pc" ? 1.09 : 1;
+      tel.t.but = q === "tel" ? 1.09 : 1;
+      reveiller();
+    };
+    b.onpointerup = b.onpointercancel = (m) => {
+      b.onpointermove = b.onpointerup = b.onpointercancel = null;
+      if (!g.tenu) return;
+      g.tenu = false;
+      pc.t.but = tel.t.but = 1;
+      const a = appareils(), q = visee(a), proche = distance(a.pc) < distance(a.tel) ? "pc" : "tel", { c } = g;
+      let demande = "";
+      if (m.type === "pointercancel") demande = "";
+      else if (q) demande = c.fixe === q ? "" : "fixer-" + q;
+      else if (c.fixe) demande = "liberer";
+      else if (a[c.ou] && c.ou !== proche) demande = proche;
+      if (demande.startsWith("fixer")) g.place = "dans-" + q; // sans attendre la réponse
+      else if (demande === "liberer") g.place = a[c.ou] ? c.ou : c.fixe;
+      b.classList.toggle("dans", g.place.startsWith("dans-"));
+      if (demande) faire(c.adresse, demande);
+      reveiller();
+    };
   };
 }

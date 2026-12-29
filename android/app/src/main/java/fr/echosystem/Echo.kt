@@ -126,7 +126,7 @@ class EchoService : Service() {
             getSystemService(NotificationManager::class.java).notify(1, notification())
             app.boite.annoncer("telephone")
             if (connecte && (Appels.liste.value.isNotEmpty() || Appels.lointain.value != null)) lien.envoyer("appels", Appels.json(this)) // l'appel a pu arriver avant la liaison
-            if (connecte) casque.parler(true) else Casque.vue.value = null
+            if (connecte) casque.parler(true) else Casque.vus.value = Casque.Vus()
         }
         bt = Lien(this, app.boite, true, change)
         wifi = Lien(this, app.boite, false, change)

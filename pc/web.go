@@ -138,10 +138,10 @@ func (n *noyau) web() http.Handler {
 	})
 
 	mux.HandleFunc("POST /api/casque", func(w http.ResponseWriter, r *http.Request) {
-		var ou string
-		err := json.NewDecoder(r.Body).Decode(&ou)
+		var d demandeCasque
+		err := json.NewDecoder(r.Body).Decode(&d)
 		if err == nil {
-			err = n.demanderCasque(ou)
+			err = n.demanderCasque(d.Adresse, d.Faire)
 		}
 		repondreJSON(w, true, err)
 	})

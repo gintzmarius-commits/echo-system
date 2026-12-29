@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -42,7 +44,7 @@ func TestCasque(t *testing.T) {
 	}()
 	go func() {
 		for o := range n.casqueOrdres {
-			ordres <- "pc " + strings.TrimSuffix(o, " "+buds)
+			ordres <- "pc " + strings.Fields(o)[0]
 			if rate && strings.HasPrefix(o, "prendre") {
 				n.lireCasque("casque-fait 0")
 			} else {
@@ -50,9 +52,32 @@ func TestCasque(t *testing.T) {
 			}
 		}
 	}()
-	dire := func(ici string, joue bool) {
-		b, _ := json.Marshal(casque{ici, joue, map[string]string{buds: "Galaxy Buds3", "111111111111": "Enceinte"}})
+	const autre = "111111111111"
+	dire := func(joue bool, ici ...string) {
+		b, _ := json.Marshal(casque{ici, joue, map[string]string{buds: "Galaxy Buds3", autre: "ACCENTUM"}})
 		tel.s.ecrire(paquet{Ev: "casque", P: b})
+		time.Sleep(60 * time.Millisecond)
+	}
+	pc := func(ici string, joue int) { n.lireCasque(fmt.Sprintf("casque %s %d %s,%s", ici, joue, buds, autre)) }
+	vue := func(a string) vueCasque {
+		for _, v := range n.voirCasques() {
+			if v.Adresse == a {
+				return v
+			}
+		}
+		return vueCasque{}
+	}
+	sur := func(a, ou, fixe string) {
+		t.Helper()
+		if v := vue(a); v.Ou != ou || v.Fixe != fixe {
+			t.Fatalf("%+v au lieu de %q, %q", v, ou, fixe)
+		}
+	}
+	demander := func(a, faire string) {
+		t.Helper()
+		if err := n.demanderCasque(a, faire); err != nil {
+			t.Fatal(faire, " : ", err)
+		}
 	}
 	attendus := func(voulus ...string) {
 		t.Helper()
@@ -80,22 +105,27 @@ func TestCasque(t *testing.T) {
 		n.mu.Unlock()
 	}
 
-	// Connectés au PC. La musique démarre sur le téléphone : ils y vont. Elle continue : rien de plus.
-	n.lireCasque("casque " + buds + " 1 " + buds + ",222222222222")
-	dire("", false)
+	// Le premier casque connu des deux entre tout seul dans l'écosystème, les autres attendent qu'on les ajoute.
+	pc(buds, 0)
+	dire(false)
 	attendus()
-	if v := n.voirCasque(); v != (vueCasque{buds, "Galaxy Buds3", "pc", ""}) {
+	if v := vue(buds); v != (vueCasque{buds, "Galaxy Buds3", true, "", "pc", ""}) {
 		t.Fatalf("vue %+v", v)
 	}
-	dire("", true)
+	if v := vue(autre); v != (vueCasque{autre, "ACCENTUM", false, "", "", ""}) {
+		t.Fatalf("vue %+v", v)
+	}
+
+	// La musique démarre sur le téléphone : ils y vont. Elle continue : rien de plus.
+	dire(true)
 	attendus("tel pause", "pc lacher", "tel prendre")
-	n.lireCasque("casque - 0 " + buds)
-	dire(buds, true)
+	pc("-", 0)
+	dire(true, buds)
 	calmer()
 	attendus()
 
 	// Puis elle démarre sur le PC : ils reviennent, et la goutte le dit.
-	n.lireCasque("casque - 1 " + buds)
+	pc("-", 1)
 	attendus("pc pause", "tel lacher", "pc prendre")
 	if a := <-annonces; a.Nom != "Galaxy Buds3" || !a.casque {
 		t.Fatalf("annonce %+v", a)
@@ -104,93 +134,133 @@ func TestCasque(t *testing.T) {
 
 	// En plein appel, le téléphone les garde, et la musique du PC reprend sans eux.
 	refus = "En appel."
-	n.lireCasque("casque - 0 " + buds)
-	n.lireCasque("casque - 1 " + buds)
+	pc("-", 0)
+	pc("-", 1)
 	attendus("pc pause", "tel lacher", "pc reprendre")
 	refus = ""
 	calmer()
 
 	// S'ils ne viennent pas, le téléphone les reprend, et la lecture suivante joue sans eux.
 	rate = true
-	n.lireCasque("casque - 0 " + buds)
-	n.lireCasque("casque - 1 " + buds)
+	pc("-", 0)
+	pc("-", 1)
 	attendus("pc pause", "tel lacher", "pc prendre", "tel prendre")
-	n.lireCasque("casque - 0 " + buds)
-	n.lireCasque("casque - 1 " + buds)
+	pc("-", 0)
+	pc("-", 1)
 	attendus()
 	rate = false
 	calmer()
 
-	// Connectés nulle part, ils quittent l'écran, et les demander ne fait rien.
-	dire("", false)
-	time.Sleep(100 * time.Millisecond)
-	n.lireCasque("casque - 0 " + buds)
-	if v := n.voirCasque(); v != (vueCasque{}) || n.demanderCasque("pc") != nil {
-		t.Fatalf("vue %+v", v)
-	}
+	// Un casque qu'on n'a pas ajouté ne bouge pas.
+	pc("-", 0)
+	dire(false, autre)
+	pc("-", 1)
 	attendus()
 
-	// Connectés aux deux à la fois.
-	dire(buds, false)
-	time.Sleep(100 * time.Millisecond)
-	n.lireCasque("casque " + buds + " 0 " + buds)
-	time.Sleep(2 * tenue)
-	sur := func(ou string) {
-		t.Helper()
-		if v := n.voirCasque(); v.Ou != ou {
-			t.Fatalf("vue %+v au lieu de %s", v, ou)
-		}
-	}
-	sur("pc") // le dernier qui a joué
-	dire(buds, true)
+	// Ajouté, il suit le son comme le premier.
+	demander(autre, "ajouter")
+	pc("-", 0)
+	pc("-", 1)
+	attendus("pc pause", "tel lacher", "pc prendre")
+	calmer()
+	// Un chacun : le PC joue dans le sien, qu'on vient d'allumer. Il ne prend pas celui du téléphone.
+	pc(buds, 0)
+	pc(buds, 1)
 	attendus()
-	sur("tel")
-	n.lireCasque("casque " + buds + " 1 " + buds)
+	// La lecture passe au téléphone : c'est celui qu'on écoutait qui suit, même si le téléphone en a déjà un.
+	dire(true, autre)
+	attendus("tel pause", "pc lacher", "tel prendre")
+	dire(false, autre)
+	calmer()
+	pc("-", 0)
+
+	// Glissé dans la bulle du téléphone, il y reste quand la musique démarre sur le PC.
+	demander(autre, "fixer-tel")
+	attendus()
+	pc("-", 0)
+	pc("-", 1)
+	attendus()
+	sur(autre, "tel", "tel")
+	// S'il se connecte aussi au PC, le PC le laisse, sans rien mettre en pause.
+	pc(autre, 1)
+	attendus("pc ecarter")
+	calmer()
+	// Glissé dans celle du PC : le téléphone lâche la musique, et seulement elle, puisqu'il tient les deux.
+	demander(autre, "fixer-pc")
+	attendus("tel lacher-musique")
+	calmer()
+	dire(false)
+	sur(autre, "pc", "pc")
+	dire(true)
+	attendus()
+	// Il revient sur le téléphone tout seul : le PC le reprend.
+	pc("-", 0)
+	dire(false, autre)
+	attendus("pc pause", "tel ecarter-musique", "pc prendre")
+	dire(false)
+	calmer()
+	// Un casque gardé n'empêche pas un autre de suivre le son.
+	pc(autre, 0)
+	dire(false, buds)
+	pc(autre, 1)
+	attendus("pc pause", "tel lacher", "pc prendre")
+	calmer()
+	// Le choix survit à un redémarrage.
+	if c, err := lireConfig(); err != nil || !slices.Equal(c.Casques, []ajoute{{buds, "Galaxy Buds3", ""}, {autre, "ACCENTUM", "pc"}}) {
+		t.Fatalf("config %+v, %v", c.Casques, err)
+	}
+	demander(autre, "liberer")
+	attendus()
+	demander(autre, "retirer")
+
+	// Connectés nulle part, ils n'ont plus de place.
+	dire(false)
+	pc("-", 0)
+	sur(buds, "", "")
+
+	// Connectés aux deux à la fois.
+	dire(false, buds)
+	pc(buds, 0)
+	time.Sleep(2 * tenue)
+	sur(buds, "pc", "") // le dernier qui a joué
+	dire(true, buds)
+	attendus()
+	sur(buds, "tel", "")
+	pc(buds, 1)
 	attendus("pc pause", "tel lacher-musique", "pc prendre")
 	calmer()
-	sur("pc")
+	sur(buds, "pc", "")
 	// Plus rien ne joue sur le téléphone, mais il a eu le son en dernier : il doit quand même lâcher la musique.
-	dire(buds, false)
-	n.lireCasque("casque " + buds + " 0 " + buds)
-	time.Sleep(100 * time.Millisecond)
-	dire(buds, true)
-	time.Sleep(100 * time.Millisecond)
-	dire(buds, false)
-	time.Sleep(100 * time.Millisecond)
-	n.lireCasque("casque " + buds + " 1 " + buds)
+	dire(false, buds)
+	pc(buds, 0)
+	dire(true, buds)
+	dire(false, buds)
+	pc(buds, 1)
 	attendus("pc pause", "tel lacher-musique", "pc prendre")
 	calmer()
 	// Le PC l'avait déjà : rien à faire.
-	n.lireCasque("casque " + buds + " 0 " + buds)
-	n.lireCasque("casque " + buds + " 1 " + buds)
+	pc(buds, 0)
+	pc(buds, 1)
 	attendus()
-	n.demanderCasque("tel")
+	demander(buds, "tel")
 	attendus("pc pause", "tel reprendre")
-	sur("tel")
+	sur(buds, "tel", "")
 	calmer()
 	// Ce casque tient deux connexions : pour l'avoir sur le téléphone, le PC n'a pas à le lâcher.
-	dire("", false)
-	time.Sleep(100 * time.Millisecond)
-	dire("", true)
+	dire(false)
+	dire(true)
 	attendus("tel pause", "pc pause", "tel prendre")
 	calmer()
 
-	// Des écouteurs que le PC ne connaît pas ne bougent pas.
-	dire("111111111111", false)
-	time.Sleep(100 * time.Millisecond)
-	n.lireCasque("casque - 0 " + buds)
-	n.lireCasque("casque - 1 " + buds)
-	attendus()
-	if v := n.voirCasque(); v != (vueCasque{"111111111111", "Enceinte", "tel", "pc"}) || n.demanderCasque("pc") == nil {
-		t.Fatalf("vue %+v", v)
-	}
-	// Son nom vient de Windows quand le téléphone ne le connaît pas.
+	// Des écouteurs que l'autre ne connaît pas : on dit où les appairer. Leur nom vient de Windows si le téléphone ne les connaît pas.
 	n.lireCasque("casque-nom 222222222222 Mon casque")
 	n.lireCasque("casque 222222222222 0 222222222222")
-	if v := n.voirCasque(); v != (vueCasque{"222222222222", "Mon casque", "pc", "tel"}) {
+	if v := vue("222222222222"); v != (vueCasque{"222222222222", "Mon casque", false, "", "pc", "tel"}) || n.demanderCasque("222222222222", "fixer-tel") == nil {
 		t.Fatalf("vue %+v", v)
 	}
-	if n.demanderCasque("frigo") == nil {
-		t.Fatal("appareil inconnu accepté")
+	for _, d := range [][2]string{{buds, "frigo"}, {buds, "fixer-frigo"}, {"333333333333", "ajouter"}} {
+		if n.demanderCasque(d[0], d[1]) == nil {
+			t.Fatalf("%v accepté", d)
+		}
 	}
 }

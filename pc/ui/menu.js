@@ -4,8 +4,8 @@ import { NET, REBOND, SORTIE, cascade, partir, venir } from "./mouvement.js";
 import { vitrer } from "./verre.js";
 
 let fermer = () => {}, change = 0;
-/** lignes : [icône, texte, action, rouge]. Une action peut renvoyer { titre, texte, lignes } : le menu devient cette question. */
-export function menu(ev, titre, lignes) {
+/** lignes : [icône, texte, action, rouge]. Une action peut renvoyer { titre, texte, lignes } : le menu devient cette question. texte : sous le titre, en haut du menu. */
+export function menu(ev, titre, lignes, texte) {
   ev.preventDefault();
   fermer();
   const source = ev.currentTarget, s = source.getBoundingClientRect();
@@ -46,7 +46,7 @@ export function menu(ev, titre, lignes) {
   };
   for (const [n, f] of [["pointerdown", ailleurs], ["keydown", touche], ["wheel", ailleurs], ["blur", quitter], ["resize", quitter]]) addEventListener(n, f, true);
   document.querySelector("#menu")?.remove();
-  remplir(lignes);
+  remplir(lignes, texte && { titre, texte });
   document.body.append(vitrer(e));
   placer();
   source.classList.add("tenu");
