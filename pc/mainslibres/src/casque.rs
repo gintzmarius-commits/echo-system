@@ -31,6 +31,40 @@ struct Sortie {
     commande: IKsControl,
 }
 
+/// Un casque ou une enceinte appairé avec ce PC, d'après la liste Bluetooth de Windows.
+#[derive(PartialEq)]
+struct Appaire {
+    adresse: String,
+    nom: String,
+    connecte: bool,
+}
+
+/// Cette liste ne dépend pas des sorties audio, que Windows ne décrit pas toujours. Elle ne lance aucune recherche.
+fn appaires() -> Vec<Appaire> {
+    use windows::Win32::Devices::Bluetooth::{BluetoothFindDeviceClose, BluetoothFindFirstDevice, BluetoothFindNextDevice, BLUETOOTH_DEVICE_INFO, BLUETOOTH_DEVICE_SEARCH_PARAMS};
+    let mut l = Vec::new();
+    unsafe {
+        let quoi = BLUETOOTH_DEVICE_SEARCH_PARAMS { dwSize: size_of::<BLUETOOTH_DEVICE_SEARCH_PARAMS>() as u32, fReturnAuthenticated: true.into(), fReturnRemembered: true.into(), ..Default::default() };
+        let mut d = BLUETOOTH_DEVICE_INFO { dwSize: size_of::<BLUETOOTH_DEVICE_INFO>() as u32, ..Default::default() };
+        let Ok(h) = BluetoothFindFirstDevice(&quoi, &mut d) else { return l };
+        loop {
+            if d.fAuthenticated.as_bool() && (d.ulClassofDevice >> 8) & 0x1f == 4 { // la classe « audio et vidéo »
+                let nom = &d.szName;
+                l.push(Appaire {
+                    adresse: format!("{:012X}", d.Address.Anonymous.ullLong & 0xffff_ffff_ffff),
+                    nom: String::from_utf16_lossy(&nom[..nom.iter().position(|c| *c == 0).unwrap_or(nom.len())]),
+                    connecte: d.fConnected.as_bool(),
+                });
+            }
+            if BluetoothFindNextDevice(h, &mut d).is_err() {
+                break;
+            }
+        }
+        let _ = BluetoothFindDeviceClose(h);
+    }
+    l
+}
+
 pub struct Casque {
     audio: IMMDeviceEnumerator,
     sessions: Option<Sessions>,
@@ -38,6 +72,7 @@ pub struct Casque {
     connues: HashMap<String, Option<Sortie>>,
     /// Celles que Windows n'a pas su décrire, déjà notées dans le journal.
     illisibles: HashSet<String>,
+    appaires: Vec<Appaire>,
 }
 
 fn texte(p: PWSTR) -> String {
@@ -56,7 +91,7 @@ pub fn adresse(chemin: &str) -> Option<String> {
 impl Casque {
     pub fn new() -> Result<Self> {
         let sessions = Sessions::RequestAsync().and_then(|op| attendre(op, 10)).ok();
-        Ok(Casque { audio: unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)? }, sessions, connues: HashMap::new(), illisibles: HashSet::new() })
+        Ok(Casque { audio: unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)? }, sessions, connues: HashMap::new(), illisibles: HashSet::new(), appaires: vec![] })
     }
 
     fn sortie(&self, d: &IMMDevice) -> Result<Option<Sortie>> {
@@ -65,18 +100,27 @@ impl Casque {
             let prise = topo.GetConnector(0)?;
             // La première question marche aussi quand le casque est déconnecté.
             let chemin = texte(prise.GetDeviceIdConnectedTo().or_else(|_| prise.GetConnectedTo()?.cast::<IPart>()?.GetTopologyObject()?.GetDeviceId())?);
-            if !chemin.to_lowercase().contains(r"\\?\bth") {
+            let nom = nom(d)?;
+            // Le nom sert quand le chemin ne dit rien : « Casque (ACCENTUM) ».
+            let bluetooth = chemin.to_lowercase().contains(r"\\?\bth");
+            let adresse = if bluetooth { adresse(&chemin) } else { None }.or_else(|| self.appaires.iter().find(|a| !a.nom.is_empty() && nom.contains(&a.nom)).map(|a| a.adresse.clone())).unwrap_or_default();
+            if !bluetooth && adresse.is_empty() {
                 return Ok(None);
             }
             let large: Vec<u16> = chemin.encode_utf16().chain([0]).collect();
             let commande = self.audio.GetDevice(windows::core::PCWSTR(large.as_ptr()))?.Activate(CLSCTX_ALL, None)?;
-            dire_ligne(&format!("casque-note sortie {chemin}, état {}", d.GetState()?.0));
-            Ok(Some(Sortie { adresse: adresse(&chemin).unwrap_or_default(), boitier: boitier(d)?, commande }))
+            dire_ligne(&format!("casque-note sortie {nom}, {adresse}, état {} : {chemin}", d.GetState()?.0));
+            Ok(Some(Sortie { adresse, boitier: boitier(d)?, commande }))
         }
     }
 
     /// Les sorties Bluetooth, et si chacune est connectée. Celle des appels n'a pas d'adresse : elle prend celle du même boîtier.
     fn sorties(&mut self) -> Result<Vec<(Sortie, bool)>> {
+        let a = appaires();
+        if a != self.appaires {
+            dire_ligne(&format!("casque-note appairés : {}", a.iter().map(|a| format!("{} {}{}", a.nom, a.adresse, if a.connecte { " connecté" } else { "" })).collect::<Vec<_>>().join(", ")));
+            self.appaires = a;
+        }
         let mut l = Vec::new();
         unsafe {
             let c = self.audio.EnumAudioEndpoints(eRender, DEVICE_STATE(DEVICE_STATE_ACTIVE.0 | DEVICE_STATE_UNPLUGGED.0))?;
@@ -112,8 +156,10 @@ impl Casque {
 
     fn etat(&mut self) -> String {
         let l = self.sorties().unwrap_or_default();
-        let ici = l.iter().find(|(_, active)| *active).map_or("-", |(s, _)| s.adresse.as_str()).to_string();
-        let mut tous: Vec<String> = l.into_iter().map(|(s, _)| s.adresse).collect();
+        // Un casque connecté dont on ne trouve aucune sortie compte quand même.
+        let ici = l.iter().find(|(_, active)| *active).map(|(s, _)| s.adresse.clone())
+            .or_else(|| self.appaires.iter().find(|a| a.connecte && l.iter().all(|(s, _)| s.adresse != a.adresse)).map(|a| a.adresse.clone())).unwrap_or("-".into());
+        let mut tous: Vec<String> = l.into_iter().map(|(s, _)| s.adresse).chain(self.appaires.iter().map(|a| a.adresse.clone())).collect();
         tous.sort();
         tous.dedup();
         format!("casque {ici} {} {}", !self.lectures().is_empty() as u8, tous.join(","))
@@ -196,6 +242,13 @@ fn boitier(d: &IMMDevice) -> Result<GUID> {
         let p = v.Anonymous.Anonymous.Anonymous.puuid as *const GUID; // VT_CLSID
         Ok(if p.is_null() { GUID::zeroed() } else { *p })
     }
+}
+
+/// Son nom dans les réglages de Windows : « Casque (ACCENTUM) ».
+fn nom(d: &IMMDevice) -> Result<String> {
+    use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
+    use windows::Win32::System::Com::STGM_READ;
+    Ok(unsafe { d.OpenPropertyStore(STGM_READ)?.GetValue(&PKEY_Device_FriendlyName)? }.to_string())
 }
 
 /// Prévenu dès qu'une lecture commence ou s'arrête, dans n'importe quelle appli.
