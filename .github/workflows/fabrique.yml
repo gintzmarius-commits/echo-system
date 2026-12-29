@@ -56,7 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{ essai: android, api: 35 }, { essai: casque, api: 36 }]
+        include: [{ essai: android, api: 35 }, { essai: casque, api: 36 }, { essai: notifs, api: 34 }]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

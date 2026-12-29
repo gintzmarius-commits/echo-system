@@ -163,7 +163,7 @@ function viser() {
     for (const g of places.get("sort-" + cote) ?? []) poser(g, x, y, 30);
     $("#d-" + cote).classList.toggle("garde", dedans.length > 0 || appareil[cote].t.but > 1);
   }
-  for (const [ou, haut] of [["entre", 156], ["deux", 98]]) (places.get(ou) ?? []).forEach((g, i, l) => poser(g, a.x + (i - (l.length - 1) / 2) * 112 * k, a.y - haut * k, 52));
+  (places.get("deux") ?? []).forEach((g, i, l) => poser(g, a.x + (i - (l.length - 1) / 2) * 112 * k, a.y - 98 * k, 52));
 }
 
 function dessiner() {
@@ -236,11 +236,17 @@ export function cacher() {
   reveiller();
 }
 export function rapprocher(oui) { ecart.but = oui ? 0 : 1; reveiller(); }
-/** Où montrer un casque : dans la bulle où on l'a glissé, contre l'appareil d'où sort le son, au-dessus pendant qu'il change d'appareil, ou entre les deux. */
-const placer = ({ fixe, ou }) => (fixe && [fixe, "entre", "deux"].includes(ou) ? "dans-" + fixe : ou);
+/** Où montrer un casque : dans la bulle où on l'a glissé, contre l'appareil d'où sort le son, ou entre les deux. */
+const placer = ({ fixe, ou }) => (fixe && (ou === fixe || ou === "deux") ? "dans-" + fixe : ou);
+/** Il y va tout de suite. Son icône bat le temps que la connexion se fasse. */
+function partirVers(g, place) {
+  if (["pc", "tel"].includes(place) && ["pc", "tel"].includes(g.place) && place !== g.place && !g.lache) g.y.v -= 900 * appareils().k; // il saute par-dessus
+  g.place = place;
+  g.icone.classList.toggle("dans", place.startsWith("dans-"));
+}
 /**
  * Montre les casques connectés. faire(adresse, demande) quand on en touche un ou qu'on le glisse ; choisir(ev, casque) pour son menu.
- * Un casque sort de l'appareil où il est, et y rentre quand il se déconnecte.
+ * Un casque sort de l'appareil où il est, et y rentre quand il se déconnecte. passe : il est en route vers l'appareil où on le montre.
  */
 export function poserCasques(liste, faire, choisir) {
   const a = appareils();
@@ -254,19 +260,25 @@ export function poserCasques(liste, faire, choisir) {
       g.icone.onclick = (e) => {
         if (g.glisse) return void (g.glisse = false);
         if (g.c.fixe) choisir(e, g.c);
-        else if (a[g.c.ou]) faire(g.c.adresse, g.c.ou === "pc" ? "tel" : "pc");
+        else if (a[g.c.ou]) {
+          const vers = g.c.ou === "pc" ? "tel" : "pc";
+          partirVers(g, vers);
+          g.icone.classList.add("passe");
+          faire(g.c.adresse, vers);
+          reveiller();
+        }
       };
       tirable(g, faire);
       if (!gl) { g.icone.classList.add("verre"); vitrer(g.icone); }
       casques.set(c.adresse, g);
       scene.append(g.icone);
     }
-    if (a[place] && a[g.place] && place !== g.place) g.y.v -= 900 * a.k; // il saute par-dessus
-    Object.assign(g, { c, place });
+    g.c = c;
+    if (!g.tenu) partirVers(g, place);
+    g.icone.classList.toggle("passe", c.passe);
     g.t.but = 1;
     g.icone.querySelector("strong").textContent = c.nom;
     g.icone.title = g.icone.ariaLabel = c.nom + ({ "dans-pc": ", gardé sur ce PC", "dans-tel": ", gardé sur le téléphone", pc: ", sur ce PC", tel: ", sur le téléphone" }[place] ?? "");
-    g.icone.classList.toggle("dans", place.startsWith("dans-") && !g.tenu);
   }
   for (const [adresse, g] of casques) if (!liste.some((c) => c.adresse === adresse)) {
     g.t.but = 0;
@@ -330,10 +342,12 @@ function tirable(g, faire) {
       if (m.type === "pointercancel") demande = "";
       else if (q) demande = c.fixe === q && c.ou === q ? "" : "fixer-" + q;
       else if (c.fixe) demande = "liberer";
-      else if (a[c.ou] && c.ou !== proche) demande = proche;
-      if (demande.startsWith("fixer")) g.place = "dans-" + q; // sans attendre la réponse
-      else if (demande === "liberer") g.place = a[c.ou] ? c.ou : c.fixe;
-      b.classList.toggle("dans", g.place.startsWith("dans-"));
+      else if (c.ou !== proche) demande = proche;
+      // sans attendre la réponse
+      g.lache = true;
+      partirVers(g, demande.startsWith("fixer") ? "dans-" + q : demande === "liberer" ? (a[c.ou] ? c.ou : c.fixe) : demande || g.place);
+      g.lache = false;
+      b.classList.toggle("passe", demande === proche || demande.startsWith("fixer") && c.ou !== q);
       if (demande) faire(c.adresse, demande);
       reveiller();
     };

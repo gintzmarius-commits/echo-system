@@ -23,6 +23,7 @@ func TestCasque(t *testing.T) {
 	defer func(d time.Duration) { tenue = d }(tenue)
 	tenue = 60 * time.Millisecond
 	ordres := make(chan string, 20)
+	partages := make(chan string, 20)
 	refus, rate := "", false
 	go func() {
 		for {
@@ -44,7 +45,14 @@ func TestCasque(t *testing.T) {
 	}()
 	go func() {
 		for o := range n.casqueOrdres {
+			if strings.HasPrefix(o, "partager") {
+				partages <- strings.Fields(o)[1]
+				continue
+			}
 			ordres <- "pc " + strings.Fields(o)[0]
+			if a, prend := strings.CutPrefix(o, "prendre "); prend && !slices.ContainsFunc(n.voirCasques(), func(v vueCasque) bool { return v.Adresse == a && v.Ou == "pc" && v.Passe }) {
+				t.Error("sa bulle n'est pas encore sur le PC")
+			}
 			if rate && strings.HasPrefix(o, "prendre") {
 				n.lireCasque("casque-fait 0")
 			} else {
@@ -109,10 +117,10 @@ func TestCasque(t *testing.T) {
 	pc(buds, 0)
 	dire(false)
 	attendus()
-	if v := vue(buds); v != (vueCasque{buds, "Galaxy Buds3", true, "", "pc", ""}) {
+	if v := vue(buds); v != (vueCasque{buds, "Galaxy Buds3", true, "", "pc", false, false, ""}) {
 		t.Fatalf("vue %+v", v)
 	}
-	if v := vue(autre); v != (vueCasque{autre, "ACCENTUM", false, "", "", ""}) {
+	if v := vue(autre); v != (vueCasque{autre, "ACCENTUM", false, "", "", false, false, ""}) {
 		t.Fatalf("vue %+v", v)
 	}
 
@@ -205,6 +213,48 @@ func TestCasque(t *testing.T) {
 	pc(autre, 1)
 	attendus("pc pause", "tel lacher", "pc prendre")
 	calmer()
+	// Deux casques sur le PC : il joue dans les deux. Un seul : comme d'habitude.
+	for _, c := range [][2]string{{buds + "," + autre, buds + "," + autre}, {autre, "-"}} {
+		pc(c[0], 0)
+		for o := ""; o != c[1]; {
+			select {
+			case o = <-partages:
+			case <-time.After(3 * time.Second):
+				t.Fatalf("partage %q attendu", c[1])
+			}
+		}
+	}
+	n.lireCasque("casque-muets " + autre)
+	if v := vue(autre); !v.Muet || vue(buds).Muet {
+		t.Fatalf("vue %+v", v)
+	}
+	n.lireCasque("casque-muets -")
+	// Deux demandes à la fois : la deuxième attend son tour, et sa bulle est déjà arrivée.
+	demander(autre, "liberer")
+	pc(autre+","+buds, 0)
+	dire(false)
+	calmer()
+	n.casquePasse.Lock()
+	fini := make(chan error, 2)
+	for _, a := range []string{buds, autre} {
+		go func() { fini <- n.demanderCasque(a, "tel") }()
+	}
+	time.Sleep(60 * time.Millisecond)
+	sur(buds, "tel", "")
+	sur(autre, "tel", "")
+	n.casquePasse.Unlock()
+	for range 2 {
+		if err := <-fini; err != nil {
+			t.Fatal(err)
+		}
+	}
+	for len(ordres) > 0 {
+		<-ordres
+	}
+	calmer()
+	pc(autre, 0)
+	demander(autre, "fixer-pc")
+	attendus()
 	// Le choix survit à un redémarrage.
 	if c, err := lireConfig(); err != nil || !slices.Equal(c.Casques, []ajoute{{buds, "Galaxy Buds3", ""}, {autre, "ACCENTUM", "pc"}}) {
 		t.Fatalf("config %+v, %v", c.Casques, err)
@@ -261,7 +311,7 @@ func TestCasque(t *testing.T) {
 	// Des écouteurs que l'autre ne connaît pas : on dit où les appairer. Leur nom vient de Windows si le téléphone ne les connaît pas.
 	n.lireCasque("casque-nom 222222222222 Mon casque")
 	n.lireCasque("casque 222222222222 0 222222222222")
-	if v := vue("222222222222"); v != (vueCasque{"222222222222", "Mon casque", false, "", "pc", "tel"}) || n.demanderCasque("222222222222", "fixer-tel") == nil {
+	if v := vue("222222222222"); v != (vueCasque{"222222222222", "Mon casque", false, "", "pc", false, false, "tel"}) || n.demanderCasque("222222222222", "fixer-tel") == nil {
 		t.Fatalf("vue %+v", v)
 	}
 	for _, d := range [][2]string{{buds, "frigo"}, {buds, "fixer-frigo"}, {"333333333333", "ajouter"}} {

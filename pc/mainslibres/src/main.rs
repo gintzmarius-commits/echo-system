@@ -9,6 +9,7 @@
 #![windows_subsystem = "windows"]
 
 mod casque;
+mod partage;
 
 use std::collections::HashMap;
 use std::io::{self, BufRead, Write};

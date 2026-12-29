@@ -100,11 +100,16 @@ function passerMessage() {
 // Un casque hors des bulles suit le son. Glissé dans la bulle d'un appareil, il y reste, d'où que sorte le son.
 const ICI = { pc: "ce PC", tel: "ton téléphone" };
 function montrerCasques(tous) {
-  const l = tous.filter((c) => c.ajoute && c.ou), seul = l.length === 1 && l[0], manque = l.find((c) => c.manque && c.ou !== "entre" && c.fixe !== c.ou);
+  const l = tous.filter((c) => c.ajoute && c.ou), seul = l.length === 1 && l[0], manque = l.find((c) => c.manque && !c.passe && c.fixe !== c.ou);
+  const sur = (ou) => l.filter((c) => c.ou === ou && !c.passe).length;
   dire(manque ? `${manque.nom} : appaire-le aussi avec ${ICI[manque.manque]}, dans ses réglages Bluetooth.`
+    : seul?.passe ? `${seul.nom} arrive sur ${ICI[seul.ou]}…`
     : seul?.fixe && seul.ou === seul.fixe ? `${seul.nom} reste sur ${ICI[seul.fixe]}. Glisse-le hors de la bulle pour qu'il suive le son.`
     : seul?.fixe && ICI[seul.ou] ? `${seul.nom} n'est pas venu sur ${ICI[seul.fixe]}. Glisse-le encore dans sa bulle pour réessayer.`
-    : seul ? `${seul.nom} : ` + { pc: "le son sort de ce PC. Clique dessus pour le passer au téléphone, ou glisse-le dans une bulle pour qu'il y reste.", tel: "le son sort du téléphone. Clique dessus pour l'avoir ici, ou glisse-le dans une bulle pour qu'il y reste.", entre: "il change d'appareil…", deux: "connecté aux deux appareils." }[seul.ou]
+    : seul ? `${seul.nom} : ` + { pc: "le son sort de ce PC. Clique dessus pour le passer au téléphone, ou glisse-le dans une bulle pour qu'il y reste.", tel: "le son sort du téléphone. Clique dessus pour l'avoir ici, ou glisse-le dans une bulle pour qu'il y reste.", deux: "connecté aux deux appareils." }[seul.ou]
+    : l.some((c) => c.muet) ? `Windows ne sait jouer que dans un casque à la fois sur ce PC : ${l.find((c) => c.muet).nom} reste muet.`
+    : sur("pc") > 1 ? `Le son de ce PC sort de ${sur("pc")} casques à la fois.`
+    : sur("tel") > 1 ? "Ce PC sait jouer dans plusieurs casques à la fois. Un téléphone, le plus souvent, dans un seul."
     : l.length ? "Autour des bulles, les casques suivent le son. Glisse-en un dans une bulle pour qu'il reste sur cet appareil." : "");
   poserCasques(l, demander, choisir);
   lister(tous);
@@ -137,7 +142,7 @@ function lister(tous) {
     b.c = c;
     b.ariaPressed = c.ajoute;
     b.querySelector("strong").textContent = c.nom;
-    b.querySelector("small").textContent = c.ou === "entre" ? "Change d'appareil…" : c.ou === "deux" ? "Connecté aux deux appareils" : c.ou ? `Connecté à ${ICI[c.ou]}` : c.ajoute ? "Pas connecté, sa bulle viendra avec lui" : "Pas connecté";
+    b.querySelector("small").textContent = c.passe ? `Arrive sur ${ICI[c.ou]}…` : c.ou === "deux" ? "Connecté aux deux appareils" : c.ou ? `Connecté à ${ICI[c.ou]}` : c.ajoute ? "Pas connecté, sa bulle viendra avec lui" : "Pas connecté";
     b.querySelector("i use").setAttribute("href", "icones.svg#" + (c.ajoute ? "Valider" : "Plus"));
   });
 }

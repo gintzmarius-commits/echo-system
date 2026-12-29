@@ -71,13 +71,13 @@ done""")
     attendre("téléphone relié", lambda: api("etat")["connecte"])
 
     def vue(nom=NOM):
-        return next((c for c in api("etat")["casques"] or [] if c["nom"] == nom), {"ou": "", "fixe": "", "ajoute": False})
+        return next((c for c in api("etat")["casques"] or [] if c["nom"] == nom), {"ou": "", "fixe": "", "ajoute": False, "passe": False})
 
     def ou(voulu, nom=NOM):
         for e in elements():  # Android demande son accord pour l'appairage
             if e[0].lower() in ("pair", "pair & connect"):
                 adb("shell", "input", "tap", str(e[1]), str(e[2]))
-        return vue(nom)["ou"] == voulu
+        return vue(nom)["ou"] == voulu and not vue(nom)["passe"]
 
     def appairer(nom, adresse):
         for essai in range(3):  # la demande se perd parfois quand l'émulateur vient de démarrer
@@ -95,8 +95,18 @@ done""")
     voir(NOM)
     capture(SORTIE, "1-sur-le-telephone")
     musique = lambda: adb("logcat", "-d", "-s", "Echo:I").decode().split("musique : ")[-1].split("\n")[0].strip()
+    lectures = lambda: adb("logcat", "-d", "-s", "Echo:I").count(b"une lecture commence")
 
-    ouvrir("EssaiActivity", "--es", "musique", "oui")
+    def jouer():
+        avant = lectures()
+        for _ in range(4):  # Android refuse parfois le son d'une page qui se ferme aussitôt
+            ouvrir("EssaiActivity", "--es", "musique", "oui")
+            time.sleep(1.5)
+            if lectures() > avant:
+                break
+
+
+    jouer()
     time.sleep(3)
     assert ou("tel") and vue()["ajoute"] and musique() == "joue", api("etat")
     with pousse.open("a") as f:
@@ -108,7 +118,7 @@ done""")
     capture(SORTIE, "2-sur-le-pc")
     time.sleep(4)
 
-    ouvrir("EssaiActivity", "--es", "musique", "oui")
+    jouer()
     attendre("la musique du téléphone le fait revenir", lambda: ou("tel"))
     capture(SORTIE, "3-goutte")
     assert "COUPÉ" not in journal.read_text().split("MUSIQUE RELIÉE")[-1] and journal.read_text().count("MUSIQUE RELIÉE") >= 2 and musique() == "joue", (journal.read_text(), musique())
@@ -135,7 +145,7 @@ done""")
     voir(NOM + ", gardé sur le PC")
     capture(SORTIE, "5-garde-sur-le-pc")
     time.sleep(4)
-    ouvrir("EssaiActivity", "--es", "musique", "oui")
+    jouer()
     time.sleep(6)
     assert ou("pc") and musique() == "joue", api("etat")
     ouvrir("EchoActivity")
@@ -148,12 +158,16 @@ done""")
     time.sleep(6)
     assert ou("tel"), api("etat")
     glisser(NOM + ", gardé sur ce téléphone", milieu("tel"), -150)
-    attendre("glissé dehors, il suit de nouveau le son", lambda: vue()["fixe"] == "" and ou("tel"))
+    attendre("glissé dehors, il va là où sort le son", lambda: vue()["fixe"] == "" and ou("pc"))
+    time.sleep(4)
+    toucher(NOM)
+    attendre("et la toucher le ramène", lambda: ou("tel"))
+    time.sleep(4)
 
     # Un casque connecté aux deux, comme un ACCENTUM : le téléphone a joué puis s'est tu, le PC joue, le téléphone doit lâcher la musique.
     dire_pc = lambda l: pousse.open("a").write(l + "\n")
     dire_pc(f"casque {cle} 0 {cle}")
-    ouvrir("EssaiActivity", "--es", "musique", "oui")
+    jouer()
     time.sleep(3)
     assert ou("tel") and musique() == "joue", api("etat")
     dire_pc(f"casque {cle} 1 {cle}")

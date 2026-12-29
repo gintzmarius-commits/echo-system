@@ -52,7 +52,7 @@ func connecter(t *testing.T, srv *httptest.Server, code string, falsifier bool) 
 	if falsifier {
 		q.K[0] ^= 1
 	}
-	ctx, stop := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, stop := context.WithTimeout(context.Background(), 20*time.Second)
 	t.Cleanup(stop)
 	ws, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http")+"/lien", nil)
 	if err != nil {

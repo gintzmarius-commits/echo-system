@@ -17,6 +17,9 @@ main > section { grid-area: 1 / 1; }
 .casque { width: 96px; height: 96px; gap: 3px; font-size: 12px; border-radius: 50%; }
 .dedans.casque .ic { width: 30px; height: 30px; stroke-width: 1.9; }
 .casque strong { max-width: 84px; }
+/* il arrive : son icône bat le temps de la connexion */
+.passe .ic { animation: battre .5s ease-in-out infinite alternate; }
+@keyframes battre { from { scale: .76; } to { scale: 1.14; } }
 /* gardé dans la bulle d'un appareil : une pastille sous son nom, qui lui fait de la place */
 #d-pc, #d-tel { transition: padding-bottom var(--ressort-duree) var(--ressort); }
 .garde { padding-bottom: 32px; }

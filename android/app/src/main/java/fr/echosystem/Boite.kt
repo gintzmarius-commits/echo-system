@@ -68,7 +68,7 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
 
     /** Ce qu'on fait d'un message qui arrive, pendant que l'utilisateur regarde son téléphone. */
     @Volatile var montrer: (Annonce) -> Unit = {}
-    private val dites = HashMap<String, Long>()
+    private val dites = HashMap<String, Pair<Long, Long>>() // quand, et dans quelle discussion
 
     /** L'allure choisie pour chaque conversation. Celles du PC sont à part : ce qu'on change sur un appareil ne change pas l'autre. */
     val apparences = MutableStateFlow(emptyMap<Long, Apparence>())
@@ -113,7 +113,8 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
 
     /** Supprime une discussion du téléphone, du PC, ou des deux. Android ne laisse que Google Messages effacer les SMS : ils y restent. */
     fun supprimer(fil: Long, tel: Boolean, pc: Boolean) {
-        val t = maxOf(System.currentTimeMillis(), tous.firstOrNull { it.id == fil }?.date ?: 0)
+        // La date d'un SMS est souvent arrondie à la seconde : celui qui arrive juste après doit rester visible.
+        val t = maxOf(System.currentTimeMillis() / 1000 * 1000 - 1, tous.firstOrNull { it.id == fil }?.date ?: 0)
         if (tel) lu(fil)
         effaces.edit().apply { if (tel) putLong("tel$fil", t); if (pc) putLong("pc$fil", t) }.apply()
         conversationsDe(fil).forEach { notes.effacer(it.cle, effaceJusque(fil)) }
@@ -164,14 +165,17 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
     /** Prévient le PC. */
     fun arrive(a: Annonce) = annoncer("recu", JSONObject().put("fil", a.fil).put("nom", a.nom).put("texte", a.texte).put("photo", a.photo ?: ""))
 
-    /** Montre ce message sur le téléphone. Une notification mise à jour repasse avec le même texte : on ne la montre qu'une fois. */
+    /**
+     * Montre ce message sur le téléphone. Une notification mise à jour repasse avec le même texte : on ne la montre qu'une fois.
+     * Au premier message d'une discussion, Android ne lui a pas encore donné son numéro : elle le prend au passage suivant.
+     */
     fun voir(a: Annonce) {
         val t = System.currentTimeMillis()
-        synchronized(dites) {
-            dites.values.removeAll { t - it > 8000 }
-            if (dites.put("${a.fil} ${a.texte}", t) != null) return
+        val avant = synchronized(dites) {
+            dites.values.removeAll { t - it.first > 8000 }
+            dites.put("${a.nom} ${a.texte}", t to a.fil)
         }
-        montrer(a)
+        if (avant == null) montrer(a) else if (avant.second != a.fil) Notifs.deplacer(ctx, avant.second, a)
     }
 
     /** La conversation de cette annonce, même si la liste ne la connaît pas encore. */
@@ -282,8 +286,14 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
                 actualiser()
             }
             Ecoute.retirer { filDe(it) == fil }
+            Notifs.retirer(ctx, fil)
         }
     }
+
+    fun numeros(fil: Long) = fils.value?.firstOrNull { it.id == fil }?.nums ?: lireFils().firstOrNull { it.id == fil }?.nums ?: error("Cette discussion n'existe plus.")
+
+    /** Ce message a-t-il déjà été lu ici ? */
+    fun dejaLu(fil: Long, date: Long) = date <= maxOf(lus.getLong("$fil", 0), effaceJusque(fil))
 
     // ---- Messages
 
@@ -533,7 +543,7 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
                 val c = Casque.ici ?: error("Le Bluetooth n'est pas prêt sur le téléphone.")
                 if (p.getString("faire") == "voir") { // le PC a vu un changement : on vérifie aussi ici
                     val l = p.getJSONArray("casques")
-                    Casque.vus.value = Casque.Vus(List(l.length()) { l.getJSONObject(it).run { Casque.Vue(getString("adresse"), getString("nom"), getBoolean("ajoute"), getString("fixe"), getString("ou"), getString("manque")) } }, p.optString("refus"))
+                    Casque.vus.value = Casque.Vus(List(l.length()) { l.getJSONObject(it).run { Casque.Vue(getString("adresse"), getString("nom"), getBoolean("ajoute"), getString("fixe"), getString("ou"), getBoolean("passe"), getBoolean("muet"), getString("manque")) } }, p.optString("refus"))
                     c.parler(false)
                     true
                 }

@@ -59,7 +59,10 @@ class Echo : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        boite.montrer = { a -> Handler(Looper.getMainLooper()).post { annoncer(a) } }
+        boite.montrer = { a ->
+            if (a.fil != 0L && Ecoute.remplace(this) && devant?.lit(a.fil) != true) Notifs.montrer(this, a, Ecoute.outils(a.fil))
+            Handler(Looper.getMainLooper()).post { annoncer(a) }
+        }
         demarrer()
     }
 
@@ -68,9 +71,9 @@ class Echo : Application() {
         if (getSystemService(NotificationManager::class.java).currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL) return // Ne pas déranger
         devant?.let { return it.annoncer(a) }
         if (a.fil == 0L && !Settings.canDrawOverlays(this)) return dire("${a.nom} : ${a.texte.replaceFirstChar(Char::lowercase)}")
-        if (a.app.isNotEmpty() || !Settings.canDrawOverlays(this)) return
+        if (!Settings.canDrawOverlays(this)) return
         if (!getSystemService(PowerManager::class.java).isInteractive || getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
-        Survol.montrer(this, a) { startActivity((if (it.fil == 0L) Intent(this, EchoActivity::class.java) else Intent(this, MessagesActivity::class.java).setAction(CONVERSATION).putExtra("fil", it.fil)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        Survol.montrer(this, a) { startActivity(if (it.fil == 0L) Intent(this, EchoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else Notifs.ouvrir(this, it.fil)) }
     }
 
     /** Lance ce qui peut l'être avec les autorisations du moment. Sans effet si c'est déjà fait. */

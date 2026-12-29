@@ -39,9 +39,9 @@ import org.json.JSONObject
 class Casque(private val ctx: Context, private val dire: (String, Any) -> Unit) {
     /**
      * Un casque que l'un des deux appareils connaît. [ajoute] : il est dans l'écosystème. [fixe] : l'appareil dans la bulle duquel on l'a glissé, ou rien s'il suit le son.
-     * [ou] : « pc », « tel », « deux », « entre » pendant qu'il change, ou rien s'il n'est pas connecté. [manque] : l'appareil avec lequel il faut encore l'appairer.
+     * [ou] : « pc », « tel », « deux », ou rien s'il n'est pas connecté. [passe] : il est en route vers là. [muet] : le PC joue déjà dans un autre et n'arrive pas à le servir aussi. [manque] : l'appareil avec lequel il faut encore l'appairer.
      */
-    data class Vue(val adresse: String, val nom: String, val ajoute: Boolean, val fixe: String, val ou: String, val manque: String)
+    data class Vue(val adresse: String, val nom: String, val ajoute: Boolean, val fixe: String, val ou: String, val passe: Boolean, val muet: Boolean, val manque: String)
 
     /** [refus] : pourquoi la dernière demande n'a pas marché. */
     data class Vus(val liste: List<Vue> = emptyList(), val refus: String = "", val quand: Long = SystemClock.elapsedRealtime())
@@ -59,6 +59,7 @@ class Casque(private val ctx: Context, private val dire: (String, Any) -> Unit) 
         override fun onPlaybackConfigChanged(l: MutableList<AudioPlaybackConfiguration>) {
             val oui = l.any { it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA }
             fond.removeCallbacks(demarre)
+            if (oui != joue) Log.i("Echo", "casque : ${if (oui) "une lecture commence" else "plus de lecture"}")
             // Un bruit d'interface ne dure pas : on n'appelle musique que ce qui tient une demi-seconde.
             if (oui && !joue) fond.postDelayed(demarre, 500) else if (!oui && joue) { joue = false; parler() }
         }

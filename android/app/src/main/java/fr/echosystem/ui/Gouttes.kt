@@ -5,9 +5,14 @@ import android.graphics.RuntimeShader
 import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -108,7 +113,7 @@ half4 main(float2 c) {
 private val EAU = spring<Float>(.46f, 120f, .001f)
 private val EAU_2D = spring(.4f, 190f, Offset(.4f, .4f))
 
-/** Où se pose un casque : autour d'un appareil (« tel », « pc »), dans sa bulle (« dans-tel »), en y rentrant (« sort-tel »), ou au milieu (« entre », « deux »). */
+/** Où se pose un casque : autour d'un appareil (« tel », « pc »), dans sa bulle (« dans-tel »), en y rentrant (« sort-tel »), ou au milieu (« deux »). */
 private data class Place(val ou: String, val rang: Int = 0, val nombre: Int = 1) {
     val dedans get() = ou.startsWith("dans-")
     val appareil get() = ou.substringAfter('-')
@@ -162,9 +167,9 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, casques: Casque.Vus, 
     /** Le centre d'une place, là où en sont les deux appareils à cet instant. */
     fun centre(p: Place): Offset {
         val milieu = p.rang - (p.nombre - 1) / 2f
-        if (p.ou == "entre" || p.ou == "deux") {
+        if (p.ou == "deux") {
             val (a, b) = goutte(0) to goutte(1)
-            return Offset((a.first + b.first) / 2 + milieu * 78 * dp, (a.second + b.second) / 2 - (if (p.ou == "entre") 122 else 64) * dp)
+            return Offset((a.first + b.first) / 2 + milieu * 78 * dp, (a.second + b.second) / 2 - 64 * dp)
         }
         val i = if (p.appareil == "tel") 0 else 1
         val (x, y, r) = goutte(i)
@@ -180,27 +185,28 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, casques: Casque.Vus, 
     fun rayon(p: Place) = when {
         p.dedans -> 13f
         p.ou.startsWith("sort-") -> 20f
-        p.nombre == 1 || p.ou == "entre" || p.ou == "deux" -> 36f
+        p.nombre == 1 || p.ou == "deux" -> 36f
         else -> minOf(33f, 88 * sin(minOf(.89f, 2.67f / (p.nombre - 1)) / 2) * .96f)
     }
     fun absolu(g: Casquette) = centre(g.place) + g.ecart.value
 
-    fun bouger(g: Casquette, p: Place) = portee.launch {
+    /** [lache] : du bout du doigt, il n'a pas à sauter. */
+    fun bouger(g: Casquette, p: Place, lache: Boolean = false) = portee.launch {
         if (g.tenue || g.place == p) return@launch
         val avant = absolu(g)
-        val saut = if (setOf(g.place.ou, p.ou) == setOf("tel", "pc")) Offset(0f, -900 * dp) else Offset.Zero // il saute par-dessus
+        val saut = if (!lache && setOf(g.place.ou, p.ou) == setOf("tel", "pc")) Offset(0f, -900 * dp) else Offset.Zero // il saute par-dessus
         g.place = p
         launch { g.rayon.animateTo(rayon(p), spring(.6f, 200f, .05f)) }
         g.ecart.snapTo(avant - centre(p))
         g.ecart.animateTo(Offset.Zero, spring(.62f, 90f, Offset(.4f, .4f)), saut)
     }
     /** Donne sa place à chaque casque connecté. Un nouveau sort de l'appareil où il est, un casque éteint y rentre. */
-    fun ranger(l: List<Casque.Vue>) {
+    fun ranger(l: List<Casque.Vue>, lache: Boolean = false) {
         val presents = l.filter { it.ajoute && it.ou.isNotEmpty() }
-        for ((ou, siens) in presents.groupBy { if (it.fixe.isNotEmpty() && it.ou in listOf(it.fixe, "entre", "deux")) "dans-${it.fixe}" else it.ou }) siens.forEachIndexed { rang, v ->
-            val g = petites.firstOrNull { it.vue.adresse == v.adresse } ?: Casquette(v, if (ou == "entre" || ou == "deux") Place(ou) else Place("sort-" + ou.substringAfter('-'))).also(petites::add)
+        for ((ou, siens) in presents.groupBy { if (it.fixe.isNotEmpty() && it.ou in listOf(it.fixe, "deux")) "dans-${it.fixe}" else it.ou }) siens.forEachIndexed { rang, v ->
+            val g = petites.firstOrNull { it.vue.adresse == v.adresse } ?: Casquette(v, if (ou == "deux") Place(ou) else Place("sort-" + ou.substringAfter('-'))).also(petites::add)
             g.vue = v
-            bouger(g, Place(ou, rang, siens.size))
+            bouger(g, Place(ou, rang, siens.size), lache)
             portee.launch { g.la.animateTo(1f, spring(.52f, 200f, .001f)) }
         }
         for (g in petites.filter { g -> presents.none { it.adresse == g.vue.adresse } }) {
@@ -214,8 +220,14 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, casques: Casque.Vus, 
     val etat by rememberUpdatedState(casques)
     val demande by rememberUpdatedState(demander)
     val menu by rememberUpdatedState(choisir)
+    /** L'utilisateur l'a décidé : le casque y va sans attendre la réponse du PC. S'il refuse, elle le remet à sa place. */
+    fun faire(v: Casque.Vue, quoi: String, lache: Boolean = false) {
+        val vers = quoi.removePrefix("fixer-")
+        ranger(etat.liste.map { if (it.adresse != v.adresse) it else if (quoi == "liberer") it.copy(fixe = "") else it.copy(fixe = if (vers == quoi) it.fixe else vers, ou = vers, passe = it.ou != vers) }, lache)
+        demande(v, quoi)
+    }
     fun toucher(g: Casquette): Boolean {
-        when { g.vue.fixe.isNotEmpty() -> menu(g.vue); g.vue.ou == "tel" -> demande(g.vue, "pc"); g.vue.ou == "pc" -> demande(g.vue, "tel") }
+        when { g.vue.fixe.isNotEmpty() -> menu(g.vue); g.vue.ou == "tel" -> faire(g.vue, "pc"); g.vue.ou == "pc" -> faire(g.vue, "tel") }
         return true
     }
     /** Le doigt est sur un casque : il le suit partout. Lâché dans une bulle, il y reste ; lâché dehors, il suit de nouveau le son. */
@@ -223,7 +235,8 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, casques: Casque.Vus, 
         val prise = absolu(g) - d.position
         val limite = d.uptimeMillis + viewConfiguration.longPressTimeoutMillis
         var vise: String? = null
-        fun distance(i: Int) = goutte(i).let { (x, y) -> (absolu(g) - Offset(x, y)).getDistance() }
+        fun distance(i: Int, o: Offset) = goutte(i).let { (x, y) -> (o - Offset(x, y)).getDistance() }
+        fun sous(o: Offset) = if (distance(0, o) < goutte(0).third + 6 * dp) "tel" else if (distance(1, o) < goutte(1).third + 6 * dp) "pc" else ""
         while (true) {
             val ev = if (g.tenue) awaitPointerEvent() else withTimeoutOrNull(maxOf(1, limite - SystemClock.uptimeMillis())) { awaitPointerEvent() }
             if (ev == null) return menu(g.vue) // appui long
@@ -231,21 +244,20 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, casques: Casque.Vus, 
             if (e == null || !g.tenue && e.isConsumed) break
             if (!e.pressed) {
                 if (!g.tenue) { toucher(g); return }
-                val (v, q) = g.vue to visee
-                val proche = if (distance(0) < distance(1)) "tel" else "pc"
-                val faire = when {
+                val o = e.position + prise // d'un geste vif, le dernier mouvement est loin de là où on lâche
+                val (v, q) = g.vue to sous(o)
+                val proche = if (distance(0, o) < distance(1, o)) "tel" else "pc"
+                val quoi = when {
                     q.isNotEmpty() -> if (v.fixe == q && v.ou == q) "" else "fixer-$q"
                     v.fixe.isNotEmpty() -> "liberer"
-                    v.ou.length < 4 && v.ou != proche -> proche
+                    v.ou != proche -> proche
                     else -> ""
                 }
                 g.tenue = false
                 visee = ""
                 portee.launch { g.rayon.animateTo(rayon(g.place), spring(.6f, 200f, .05f)) }
                 portee.launch { g.ecart.animateTo(Offset.Zero, spring(.62f, 90f, Offset(.4f, .4f))) }
-                // sans attendre la réponse du PC ; s'il refuse, elle le remet à sa place
-                ranger(etat.liste.map { if (it.adresse != v.adresse) it else if (faire.startsWith("fixer-")) it.copy(fixe = q, ou = q) else if (faire == "liberer") it.copy(fixe = "") else it })
-                if (faire.isNotEmpty()) demande(v, faire)
+                if (quoi.isEmpty()) ranger(etat.liste) else faire(v, quoi, true)
                 return
             }
             if (!g.tenue && (e.position - d.position).getDistance() > viewConfiguration.touchSlop * .7f) g.tenue = true
@@ -253,7 +265,7 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, casques: Casque.Vus, 
                 e.consume()
                 val voulu = e.position + prise
                 portee.launch { g.ecart.snapTo(voulu - centre(g.place)) }
-                visee = listOf("tel", "pc").firstOrNull { q -> goutte(if (q == "tel") 0 else 1).let { (x, y, r) -> (voulu - Offset(x, y)).getDistance() < r + 6 * dp } } ?: ""
+                visee = sous(voulu)
                 if (visee != vise) { vise = visee; portee.launch { g.rayon.animateTo(if (vise.isNullOrEmpty()) 36f else 13f, spring(.6f, 200f, .05f)) } }
             }
         }
@@ -303,7 +315,7 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, casques: Casque.Vus, 
     ) {
         Dedans(Icones.Telephone, 40.dp, if (relie) c.lien else c.texte, 56.dp) { t -> goutte(0, t).let { it.copy(second = it.second - 11 * density * monte[0].value) } }
         Dedans(Icones.Ordinateur, if (connu) 50.dp else 40.dp, if (relie) c.lien else c.doux, if (connu) 66.dp else 56.dp) { t -> goutte(1, t).let { it.copy(second = it.second - 11 * density * monte[1].value) } }
-        for (g in petites) key(g) { DansCasque(g, if (g.tenue) visee.isNotEmpty() else g.place.dedans, ::absolu, ::toucher) { v, faire -> demande(v, faire) } }
+        for (g in petites) key(g) { DansCasque(g, if (g.tenue) visee.isNotEmpty() else g.place.dedans, ::absolu, ::toucher) { v, quoi -> faire(v, quoi) } }
     }
 }
 
@@ -316,6 +328,9 @@ private fun DansCasque(g: Casquette, dedans: Boolean, absolu: (Casquette) -> Off
     (g.la.value * if (dedans) 1f else g.rayon.value / 36f).coerceIn(0f, 1.1f).let { scaleX = it; scaleY = it }
 }, Alignment.Center) {
     val v = g.vue
+    // il arrive : son icône bat le temps de la connexion
+    val bat = if (v.passe) rememberInfiniteTransition(label = "passe").animateFloat(.76f, 1.14f, infiniteRepeatable(tween(500), RepeatMode.Reverse), label = "passe") else null
+    val battre = Modifier.graphicsLayer { bat?.value?.let { scaleX = it; scaleY = it } }
     val dire = Modifier.clearAndSetSemantics {
         contentDescription = v.nom + when (v.fixe) { "tel" -> ", gardé sur ce téléphone"; "pc" -> ", gardé sur le PC"; else -> "" }
         role = Role.Button
@@ -323,11 +338,11 @@ private fun DansCasque(g: Casquette, dedans: Boolean, absolu: (Casquette) -> Off
         customActions = listOf("fixer-tel" to "Garder sur ce téléphone", "fixer-pc" to "Garder sur le PC", "liberer" to "Suivre le son").filter { (f, _) -> f != "fixer-${v.fixe}" && (f != "liberer" || v.fixe.isNotEmpty()) }
             .map { (f, nom) -> CustomAccessibilityAction(nom) { demander(v, f); true } }
     }
-    if (dedans) Box(dire.size(27.dp).background(couleurs.lien.copy(alpha = .17f), CircleShape), Alignment.Center) { Icone(Icones.Ecouteurs, null, couleur = couleurs.lien, taille = 16.dp) }
+    if (dedans) Box(dire.size(27.dp).background(couleurs.lien.copy(alpha = .17f), CircleShape), Alignment.Center) { Icone(Icones.Ecouteurs, null, battre, couleurs.lien, 16.dp) }
     else {
         if (!LENTILLE) Box(Modifier.size(72.dp).verre(LocalFond.current, flou = 0.dp))
         Column(dire.size(72.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-            Icone(Icones.Ecouteurs, null, couleur = couleurs.lien, taille = 23.dp)
+            Icone(Icones.Ecouteurs, null, battre, couleurs.lien, 23.dp)
             // en points : le nom doit tenir dans la goutte, même avec une grande police
             Texte(v.nom, Modifier.padding(top = 1.dp).widthIn(max = 60.dp), Style.mini.copy(lineHeight = with(LocalDensity.current) { 11.dp.toSp() }), lignes = 2, align = TextAlign.Center, graisse = FontWeight.SemiBold, taille = with(LocalDensity.current) { 10.dp.toSp() })
         }

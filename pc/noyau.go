@@ -71,13 +71,15 @@ type noyau struct {
 	casques       [2]casque
 	casquePasse   sync.Mutex        // un passage à la fois
 	casqueRepos   time.Time         // avant cette heure, une musique qui démarre ne fait rien
-	casqueEntre   string            // les écouteurs qui changent d'appareil en ce moment
+	casqueRoute   map[string]int    // les casques qui changent d'appareil, et vers lequel
 	casqueSon     string            // le dernier appareil qui a joué : pc, tel, ou rien
 	casqueNoms    map[string]string // leurs noms dans Windows
 	casqueDouble  map[string]bool   // les écouteurs déjà vus connectés aux deux à la fois
 	casqueDire    sync.Mutex
 	casquePerdu   map[string]time.Time // depuis quand un casque n'est plus nulle part. Sous casqueDire
 	casqueDernier string               // le dernier casque allumé ou écouté, parmi ceux qui suivent le son
+	casquesMuets  []string             // ceux où le PC n'arrive pas à jouer en même temps que dans un autre
+	casquePartage string               // les casques du PC qui jouent ensemble. Sous casqueDire
 	casquesVus    []vueCasque          // ce qu'on a dit en dernier
 	casqueOrdres  chan string
 	casqueFait    chan bool
@@ -131,7 +133,7 @@ func alea(n int) []byte {
 }
 
 func nouveauNoyau() (*noyau, error) {
-	n := &noyau{abonnes: map[chan []byte]bool{}, ordres: make(chan struct{}, 1), casqueNoms: map[string]string{}, casqueDouble: map[string]bool{}, casquePerdu: map[string]time.Time{}, casqueOrdres: make(chan string), casqueFait: make(chan bool, 1), notifier: func(avis) {}}
+	n := &noyau{abonnes: map[chan []byte]bool{}, ordres: make(chan struct{}, 1), casqueNoms: map[string]string{}, casqueDouble: map[string]bool{}, casqueRoute: map[string]int{}, casquePerdu: map[string]time.Time{}, casqueOrdres: make(chan string), casqueFait: make(chan bool, 1), notifier: func(avis) {}}
 	c, err := lireConfig()
 	if err != nil && !os.IsNotExist(err) {
 		log.Printf("config illisible, on repart de zéro : %v", err)
