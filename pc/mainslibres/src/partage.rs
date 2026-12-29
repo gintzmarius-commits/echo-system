@@ -154,7 +154,7 @@ mod tests {
             let client: IAudioClient = audio.GetDevice(&HSTRING::from(&source))?.Activate(CLSCTX_ALL, None)?;
             let format = client.GetMixFormat()?;
             let (voies, rythme) = ((*format).nChannels as usize, (*format).nSamplesPerSec);
-            assert_eq!((*format).wBitsPerSample, 32);
+            assert_eq!({ (*format).wBitsPerSample }, 32);
             let mut jouer = Sortie::new(&audio, &source, format)?;
             let mut n = 0;
             let mut ecouter = |secondes| -> Result<f32> {
