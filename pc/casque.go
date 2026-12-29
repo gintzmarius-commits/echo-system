@@ -23,7 +23,10 @@ const (
 	surTel
 )
 
-var cotes = [2]string{"pc", "tel"}
+var (
+	cotes = [2]string{"pc", "tel"}
+	tenue = 8 * time.Second
+)
 
 //go:embed casque.png
 var imageCasque []byte
@@ -131,10 +134,16 @@ func (n *noyau) suivreCasque(qui int, c casque) {
 	demarre = demarre && time.Now().After(n.casqueRepos)
 	n.casques[qui] = c
 	adresse, deux := n.aCeder(qui), c.Ici != "" && c.Ici == autre.Ici
-	if deux {
-		n.casqueDouble[c.Ici] = true
-	}
 	n.mu.Unlock()
+	if deux { // un passage les montre un instant aux deux : ça ne compte que si ça dure
+		time.AfterFunc(tenue, func() {
+			n.mu.Lock()
+			defer n.mu.Unlock()
+			if n.casqueEntre == "" && n.casques[surPC].Ici == c.Ici && n.casques[surTel].Ici == c.Ici {
+				n.casqueDouble[c.Ici] = true
+			}
+		})
+	}
 	if avant.Ici != c.Ici || !maps.Equal(avant.Noms, c.Noms) {
 		log.Printf("écouteurs, %s : connectés %q, connus %v", [2]string{"PC", "téléphone"}[qui], c.Ici, c.Noms)
 	}

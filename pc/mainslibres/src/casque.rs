@@ -98,7 +98,7 @@ impl Casque {
         unsafe {
             let topo: IDeviceTopology = d.Activate(CLSCTX_ALL, None)?;
             let prise = topo.GetConnector(0)?;
-            // La première question marche aussi quand le casque est déconnecté.
+            // Selon le pilote, une seule des deux questions a une réponse.
             let chemin = texte(prise.GetDeviceIdConnectedTo().or_else(|_| prise.GetConnectedTo()?.cast::<IPart>()?.GetTopologyObject()?.GetDeviceId())?);
             let nom = nom(d)?;
             // Le nom sert quand le chemin ne dit rien : « Casque (ACCENTUM) ».
