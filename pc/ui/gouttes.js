@@ -211,7 +211,7 @@ export function cacher() {
   reveiller();
 }
 export function rapprocher(oui) { ecart.but = oui ? 0 : 1; reveiller(); }
-/** Les écouteurs sont sur le PC, sur le téléphone, sur les deux, en route ou loin (détachés, au-dessus), ou absents. */
+/** Les écouteurs sont sur le PC, sur le téléphone, sur les deux, en route (détachés, au-dessus), ou absents. */
 export function poserCasque(ou) {
   casque.t.but = ou ? 1 : 0;
   if (ou) cote.but = { pc: 0, tel: 1 }[ou] ?? 0.5;
