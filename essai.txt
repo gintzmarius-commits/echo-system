@@ -1,0 +1,13 @@
+   0.1 sortie CABLE Input (VB-Audio Virtual Cable)
+  12.1 SON silence [0, 2.3283064365386963e-10]
+  19.8 SON bip [65, 0.34029245376586914]
+  27.2 SON Notification.Default [65, 0.3213224411010742]
+  35.2 SON Notification.SMS [90, 0.235687255859375]
+  37.3 toast Un  
+  43.3 SON bannière [83, 0.3238525390625]
+  43.6 toast Deux Enabled 
+  49.6 SON sans bannière [0, 2.3283064365386963e-10]
+  49.8 toast Trois Enabled 
+  55.8 SON sans bannière, encore [0, 2.3283064365386963e-10]
+  55.9 toast Quatre Enabled 
+  62.0 SON bannière revenue [0, 2.3283064365386963e-10]
