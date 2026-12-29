@@ -18,6 +18,8 @@ func TestCasque(t *testing.T) {
 		t.Fatal(err)
 	}
 	const buds = "A4C6F0112233"
+	defer func(d time.Duration) { tenue = d }(tenue)
+	tenue = 60 * time.Millisecond
 	ordres := make(chan string, 20)
 	refus, rate := "", false
 	go func() {
@@ -143,6 +145,7 @@ func TestCasque(t *testing.T) {
 	dire(buds, false)
 	time.Sleep(100 * time.Millisecond)
 	n.lireCasque("casque " + buds + " 0 " + buds)
+	time.Sleep(2 * tenue)
 	sur := func(ou string) {
 		t.Helper()
 		if v := n.voirCasque(); v.Ou != ou {

@@ -179,10 +179,16 @@ class Casque(private val ctx: Context, private val dire: (String, Any) -> Unit) 
     }
 
     /** Les lecteurs en cours, mis en pause. Il faut l'accès aux notifications, le même que pour les RCS ; sans lui, la musique continue. */
-    private fun pause(): List<MediaController> = runCatching { ctx.getSystemService(MediaSessionManager::class.java).getActiveSessions(ComponentName(ctx, Ecoute::class.java)) }
-        .onFailure { Log.w("Echo", "casque : pause impossible", it) }.getOrDefault(emptyList())
-        .onEach { Log.i("Echo", "casque : ${it.packageName}, état ${it.playbackState?.state}") }
-        .filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }.onEach { it.transportControls.pause() }
+    private fun pause(): List<MediaController> {
+        val l = runCatching { ctx.getSystemService(MediaSessionManager::class.java).getActiveSessions(ComponentName(ctx, Ecoute::class.java)) }
+            .onFailure { Log.w("Echo", "casque : pause impossible", it) }.getOrDefault(emptyList()).filter { it.joue }
+        // Un lecteur occupé perd parfois l'ordre : on le répète.
+        repeat(3) { l.filter { it.joue }.forEach { it.transportControls.pause() }; if (attendre(500) { l.none { it.joue } }) return l }
+        Log.w("Echo", "casque : ${l.filter { it.joue }.map { it.packageName }} ne se met pas en pause")
+        return l
+    }
+
+    private val MediaController.joue get() = playbackState?.state == PlaybackState.STATE_PLAYING
 
     private fun reprendre() { enPause.forEach { it.transportControls.play() }; enPause = emptyList() }
 
