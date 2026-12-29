@@ -30,10 +30,12 @@ main > section { grid-area: 1 / 1; }
 #etat { font-size: 17px; font-weight: 580; min-height: 1.5em; text-align: center; }
 #etat { max-width: 52ch; }
 #ou-casque { max-width: 52ch; margin-top: 4px; text-align: center; }
-#ajouter { display: flex; align-items: center; gap: 9px; margin-top: 14px; padding: 0 22px 0 17px; background: var(--verre); color: var(--texte); }
-#ajouter .ic { color: var(--lien); }
+.suite { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 10px; }
+.suite .bouton:not([hidden]) { display: flex; align-items: center; gap: 9px; margin-top: 14px; padding: 0 22px 0 17px; background: var(--verre); color: var(--texte); }
+.suite .bouton .ic { color: var(--lien); }
 #bluetooth { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 0 24px 0 18px; }
-#relie .lien { padding: 10px 16px; margin-top: 4px; font-weight: 580; color: var(--rouge); }
+#relie .lien { padding: 10px 16px; margin-top: 4px; font-weight: 580; }
+#retirer { color: var(--rouge); }
 
 #associer { width: 366px; border-radius: 44px; padding: 28px 28px 18px; text-align: center; clip-path: inset(-60px round 90px); }
 .qr { position: relative; width: 236px; aspect-ratio: 1; margin: 0 auto 16px; transform-style: preserve-3d; transition: transform var(--ressort-duree) var(--ressort); }

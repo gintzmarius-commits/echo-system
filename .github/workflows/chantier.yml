@@ -28,9 +28,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 35, vers: vues, essai: notifs }
+          - { api: 36, vers: vues, essai: casque }
           - { api: 36, vers: vues-36, essai: casque }
-          - { api: 34, vers: vues-34, essai: casque }
+          - { api: 36, vers: vues-34, essai: casque }
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

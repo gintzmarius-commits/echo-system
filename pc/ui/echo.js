@@ -84,7 +84,9 @@ async function afficher(e) {
   basculer($("#bluetooth"), sansBT && !aide, { translate: "0 60vh" }, REBOND);
   montrerCasques(e.connecte ? e.casques ?? [] : []);
   basculer($("#ajouter"), e.relie && e.connecte, { translate: "0 60vh" }, REBOND);
-  const texte = !e.relie ? "" : aide ? "Sur ton téléphone, ouvre Echo-system et touche « Relier le PC en Bluetooth ». Accepte le même code sur les deux écrans."
+  basculer($("#notifs"), e.verre === "non" || e.verre === "accord", { translate: "0 60vh" }, REBOND);
+  basculer($("#bannieres"), e.verre === "oui", { translate: "0 60vh" }, REBOND);
+  const texte = !e.relie ? "" : e.verre === "accord" ? "Windows demande ton accord. Dans la page « Accès aux notifications », active-le pour les applis de bureau et pour Echo-system." : aide ? "Sur ton téléphone, ouvre Echo-system et touche « Relier le PC en Bluetooth ». Accepte le même code sur les deux écrans."
     : e.connecte ? (e.voie === "bt" ? "Relié en Bluetooth. " : "Relié par le Wi-Fi. ") + (e.mains.relie ? "Quand tu appelles d'ici, le son sort de ce PC." : e.voie === "bt" ? `Le son des appels reste sur le téléphone (${e.mains.etat || "non installé"}).` : "Tes messages et tes appels arrivent ici en direct.")
     : "Téléphone introuvable. " + (e.bt ? "Est-il à côté, avec le Bluetooth allumé ?" : "Est-il sur le même Wi-Fi ?");
   if ($("#etat").textContent === texte) return;
@@ -146,6 +148,7 @@ function lister(tous) {
     b.querySelector("i use").setAttribute("href", "icones.svg#" + (c.ajoute ? "Valider" : "Plus"));
   });
 }
+for (const [b, oui] of [["#notifs", true], ["#bannieres", false]]) $(b).onclick = () => api("notifs", oui).catch((x) => dire(x.message));
 $("#appairer").onclick = () => api("bluetooth").catch((x) => ($("#aucun").textContent = x.message));
 // Windows ne se laisse trouver que quand sa page Bluetooth est ouverte.
 let aide = false;
