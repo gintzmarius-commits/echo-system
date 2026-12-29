@@ -1,7 +1,7 @@
 """Les notifications de messages : celle de Google Messages s'en va, la nôtre la remplace. Sur un émulateur, avec de vrais SMS."""
 import pathlib, re, subprocess, sys, time
 
-from android import adb, capture, elements, ouvrir
+from android import adb, capture, ecrire, elements, ouvrir, toucher
 from pc import attendre
 
 SORTIE = pathlib.Path("captures")
@@ -57,6 +57,28 @@ try:
     film.wait()
     adb("pull", "/sdcard/f.mp4", str(SORTIE / "goutte.mp4"))
     subprocess.run(f"cd {SORTIE} && ffmpeg -loglevel error -i goutte.mp4 -vf 'fps=20,scale=270:-1,crop=270:150:0:0,tile=10x8' -frames:v 2 film-%d.png", shell=True)
+    # Répondre depuis la notification.
+    adb("shell", "cmd", "statusbar", "expand-notifications")
+    time.sleep(2)
+    for e in elements():
+        if e[0] == "Expand":
+            adb("shell", "input", "tap", str(e[1]), str(e[2]))
+            time.sleep(1.5)
+            if any(x[0] == "Marquer comme lu" for x in elements()):
+                break
+    capture(SORTIE, "2-boutons")
+    if any(x[0] == "Répondre" for x in elements()):
+        toucher("Répondre")
+        time.sleep(2)
+        ecrire("Bien recu")
+        toucher("Send")
+        attendre("la réponse part en SMS", lambda: b"Bien recu" in adb("shell", "content query --uri content://sms/sent --projection body"))
+        attendre("et la notification s'en va", lambda: len(nous()) == deja - 1, 15)
+        deja -= 1
+    else:
+        print("boutons introuvables :", [e[0] for e in elements()])
+    adb("shell", "cmd", "statusbar", "collapse")
+    time.sleep(1)
     adb("shell", "cmd notification post -S messaging --conversation 'Ines RCS' --message 'Ines RCS:Coucou en RCS' essai texte")
     attendre("un RCS aussi", lambda: len(nous()) == deja + 1)
     attendre("et sa notification d'origine est partie", lambda: not [n for n in eux() if n[0] != GOOGLE])

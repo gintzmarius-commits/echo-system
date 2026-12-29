@@ -1,6 +1,5 @@
 package fr.echosystem.ui
 
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -194,15 +193,10 @@ private fun etapes(a: EchoActivity, bride: Boolean): List<Etape> = buildList {
     if (!rcs) add(Etape(Icones.Cloche, "Recevoir aussi les RCS", "Dans la liste, active « Echo-system : messages RCS ». Google ne les donne que par les notifications.") { a.lancer(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) })
     val survol = Settings.canDrawOverlays(a)
     val xiaomi = Build.MANUFACTURER.equals("xiaomi", true)
-    if (!survol) add(Etape(Icones.Goutte, "Les messages en goutte de verre", "Pour qu'ils tombent aussi par-dessus tes autres applis. " + if (xiaomi) "Autorise les fenêtres pop-up, et celles « en arrière-plan »." else "Choisis Echo-system dans la liste.") {
+    if (!survol) add(Etape(Icones.Goutte, "Les messages en goutte de verre", "Ils remplacent alors les notifications de Google Messages et des autres messageries. " + if (xiaomi) "Autorise les fenêtres pop-up, et celles « en arrière-plan »." else "Choisis Echo-system dans la liste.") {
         if (xiaomi) a.reglagesXiaomi() else a.lancer(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", a.packageName, null)))
     })
-    val reglages = a.getSharedPreferences("echo", Context.MODE_PRIVATE)
     if (survol && rcs && !NotificationManagerCompat.from(a).areNotificationsEnabled()) add(Etape(Icones.Cloche, "Montrer les notifications d'Echo-system", "Elles remplaceront celles de Google Messages et des autres messageries.") { a.lancer(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, a.packageName)) })
-    if (survol && rcs && !reglages.getBoolean("doublon", false)) add(Etape(Icones.Cloche, "Une seule bulle par message", "Echo-system retire celle de Google Messages, mais elle peut apparaître un instant. Pour l'éviter, coupe dans ses notifications " + if (xiaomi) "« Notifications flottantes »." else "« Afficher à l'écran ».") {
-        reglages.edit().putBoolean("doublon", true).apply()
-        a.lancer(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, "com.google.android.apps.messaging"))
-    })
     if ((!sms || !rcs || !survol && Build.VERSION.SDK_INT >= 35) && Build.VERSION.SDK_INT >= 33) add(Etape(Icones.Bouclier, "Débloquer les autorisations", "Si Android refuse : dans cette fiche, les trois points en haut, puis « Autoriser les paramètres restreints ».") { a.ouvrirFiche() })
     if (!a.permis(*Activite.CONTACTS)) add(Etape(Icones.Gens, "Voir et modifier tes contacts", "Pour les noms, les photos et l'appli Contacts.") { a.avec(*Activite.CONTACTS) {} })
     if (!a.permis(*Activite.APPELS)) add(Etape(Icones.Appeler, "Passer des appels", "Pour Téléphone, et pour appeler depuis ton PC.") { a.avec(*Activite.APPELS) {} })

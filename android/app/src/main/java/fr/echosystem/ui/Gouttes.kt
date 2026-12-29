@@ -235,7 +235,8 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, casques: Casque.Vus, 
         val prise = absolu(g) - d.position
         val limite = d.uptimeMillis + viewConfiguration.longPressTimeoutMillis
         var vise: String? = null
-        fun distance(i: Int) = goutte(i).let { (x, y) -> (absolu(g) - Offset(x, y)).getDistance() }
+        fun distance(i: Int, o: Offset) = goutte(i).let { (x, y) -> (o - Offset(x, y)).getDistance() }
+        fun sous(o: Offset) = if (distance(0, o) < goutte(0).third + 6 * dp) "tel" else if (distance(1, o) < goutte(1).third + 6 * dp) "pc" else ""
         while (true) {
             val ev = if (g.tenue) awaitPointerEvent() else withTimeoutOrNull(maxOf(1, limite - SystemClock.uptimeMillis())) { awaitPointerEvent() }
             if (ev == null) return menu(g.vue) // appui long
@@ -243,8 +244,9 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, casques: Casque.Vus, 
             if (e == null || !g.tenue && e.isConsumed) break
             if (!e.pressed) {
                 if (!g.tenue) { toucher(g); return }
-                val (v, q) = g.vue to visee
-                val proche = if (distance(0) < distance(1)) "tel" else "pc"
+                val o = e.position + prise // d'un geste vif, le dernier mouvement est loin de là où on lâche
+                val (v, q) = g.vue to sous(o)
+                val proche = if (distance(0, o) < distance(1, o)) "tel" else "pc"
                 val quoi = when {
                     q.isNotEmpty() -> if (v.fixe == q && v.ou == q) "" else "fixer-$q"
                     v.fixe.isNotEmpty() -> "liberer"
@@ -263,7 +265,7 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, casques: Casque.Vus, 
                 e.consume()
                 val voulu = e.position + prise
                 portee.launch { g.ecart.snapTo(voulu - centre(g.place)) }
-                visee = listOf("tel", "pc").firstOrNull { q -> goutte(if (q == "tel") 0 else 1).let { (x, y, r) -> (voulu - Offset(x, y)).getDistance() < r + 6 * dp } } ?: ""
+                visee = sous(voulu)
                 if (visee != vise) { vise = visee; portee.launch { g.rayon.animateTo(if (vise.isNullOrEmpty()) 36f else 13f, spring(.6f, 200f, .05f)) } }
             }
         }
