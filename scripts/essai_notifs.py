@@ -117,10 +117,12 @@ try:
     capture(SORTIE, "4-verrouille")
 
     # Toutes les autres applis : leur notification reste, la goutte remplace la bulle d'Android.
-    adb("shell", "input", "keyevent", "82")
-    adb("shell", "wm", "dismiss-keyguard")
-    adb("shell", "input", "keyevent", "HOME")
-    time.sleep(2)
+    def a_l_accueil():
+        adb("shell", "wm", "dismiss-keyguard")
+        adb("shell", "input", "keyevent", "HOME")
+        time.sleep(2)
+        return b"launcher" in adb_encore("shell", "dumpsys activity activities | grep -i resumedactivity")
+    attendre("retour à l'écran d'accueil", a_l_accueil)
     autre("colis", "Avant", "Pas encore associé")
     time.sleep(3)
     assert importance("colis") == 4 and not goutte(), "sans l'association, on ne touche à rien"

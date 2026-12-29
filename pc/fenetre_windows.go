@@ -185,7 +185,11 @@ func zoneNotification(n *noyau) {
 			log.Print(err)
 		}
 	}
-	ouvrirFil := func(fil int64) {
+	ouvrirFil := func(fil int64, appli string) {
+		if appli != "" {
+			go ouvrirAppli(appli) // la fenêtre de la goutte n'attend pas qu'elle démarre
+			return
+		}
 		if fil == 0 { // la goutte des écouteurs
 			ouvrir("echo-system")
 			return
@@ -233,7 +237,7 @@ func zoneNotification(n *noyau) {
 				menu()
 			case clicBulle:
 				if f := dernierFil.Load(); f != 0 {
-					ouvrirFil(f)
+					ouvrirFil(f, "")
 				} else {
 					ouvrir("telephone")
 				}
@@ -267,6 +271,9 @@ func zoneNotification(n *noyau) {
 			verre.arrivee <- r
 			return
 		}
+		if r.appli != "" {
+			return // Windows l'a déjà rangée dans son centre de notifications
+		}
 		dernierFil.Store(r.Fil)
 		d := base(nifInfo)
 		d.drapeauxInfo = 0x4 | 0x20 // notre icône, en grand
@@ -278,11 +285,15 @@ func zoneNotification(n *noyau) {
 		}
 	}
 	n.mu.Unlock()
+	if err == nil {
+		n.brancherNotifs(reglagesWindows{})
+	}
 
 	var m message
 	for {
 		r, _, _ := pGetMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
 		if int32(r) <= 0 {
+			n.perdreNotifs() // on nous a quittés : les bannières de Windows reviennent
 			return
 		}
 		pDispatch.Call(uintptr(unsafe.Pointer(&m)))

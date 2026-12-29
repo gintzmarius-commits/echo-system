@@ -42,6 +42,7 @@ type calque struct {
 // page : ce que dit une notification. Quand un autre message arrive, sa page pousse la précédente vers le haut.
 type page struct {
 	fil                   int64
+	appli                 string
 	photo, titre, texte   calque
 	boutons               []calque // refuser, répondre
 	place, dTitre, dTexte ressort

@@ -7,32 +7,24 @@ permissions:
 concurrency: { group: chantier-win, cancel-in-progress: true }
 jobs:
   essai:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, windows-11-arm]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12", architecture: x64 }
       - shell: pwsh
         run: |
-          rustup target add x86_64-pc-windows-msvc
-          $env:CARGO_BUILD_TARGET = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'x86_64-pc-windows-msvc' } else { '' }
-          if ($env:CARGO_BUILD_TARGET) { (Get-Content pc/mainslibres/fabriquer.ps1 -Raw).Replace('target\release', 'target\x86_64-pc-windows-msvc\release') | Set-Content -Encoding utf8 pc/mainslibres/fabriquer.ps1 } else { Remove-Item Env:CARGO_BUILD_TARGET }
-          ./pc/mainslibres/fabriquer.ps1
-          Set-Location $env:GITHUB_WORKSPACE
-          Import-Certificate out/mains-libres.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
-      - shell: powershell
-        run: Add-AppxPackage out/mains-libres.msix; Get-AppxPackage EchoSystem.MainsLibres
-      - run: pip install -q pillow
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile v.zip; Expand-Archive v.zip v
+          foreach ($c in Get-ChildItem v -Filter *.cat) { $s = (Get-AuthenticodeSignature $c.FullName).SignerCertificate; if ($s) { $m = New-Object System.Security.Cryptography.X509Certificates.X509Store 'TrustedPublisher','LocalMachine'; $m.Open('ReadWrite'); $m.Add($s); $m.Close() } }
+          Start-Process v/VBCABLE_Setup_x64.exe -ArgumentList '-i','-h' -Wait
+          Start-Service audiosrv; Start-Sleep 5
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q pillow pycaw comtypes
       - shell: bash
         env: { PYTHONUTF8: 1 }
-        run: mkdir -p captures; python -u scripts/banc_notifs.py > captures/essai.txt 2>&1 || true; cat captures/essai.txt
+        run: mkdir -p captures; python -u scripts/banc_son_toast.py > captures/essai.txt 2>&1 || true; cat captures/essai.txt
       - if: always()
         shell: bash
         run: |
-          mkdir -p captures; cd captures && git init -q -b vues-${{ matrix.os }} && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}" --allow-empty
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vues-${{ matrix.os }}
+          mkdir -p captures; cd captures && git init -q -b vues-windows-latest && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}" --allow-empty
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vues-windows-latest
