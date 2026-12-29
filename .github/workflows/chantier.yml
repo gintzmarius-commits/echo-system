@@ -23,6 +23,7 @@ jobs:
           $env:CARGO_BUILD_TARGET = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'x86_64-pc-windows-msvc' } else { '' }
           if ($env:CARGO_BUILD_TARGET) { (Get-Content pc/mainslibres/fabriquer.ps1 -Raw).Replace('target\release', 'target\x86_64-pc-windows-msvc\release') | Set-Content -Encoding utf8 pc/mainslibres/fabriquer.ps1 } else { Remove-Item Env:CARGO_BUILD_TARGET }
           ./pc/mainslibres/fabriquer.ps1
+          Set-Location $env:GITHUB_WORKSPACE
           Import-Certificate out/mains-libres.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
       - shell: powershell
         run: Add-AppxPackage out/mains-libres.msix; Get-AppxPackage EchoSystem.MainsLibres
