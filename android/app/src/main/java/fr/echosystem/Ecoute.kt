@@ -46,7 +46,8 @@ class Ecoute : NotificationListenerService() {
         val autres = style.messages.filter { it.person != null }
         val dernier = autres.lastOrNull()?.person ?: return
         val nom = (style.conversationTitle ?: dernier.name ?: return).toString()
-        val num = autres.firstNotNullOfOrNull { it.person?.uri?.takeIf { u -> u.startsWith("tel:") } }?.let { Uri.decode(it.substring(4)) } ?: ""
+        val num = autres.firstNotNullOfOrNull { it.person?.uri?.takeIf { u -> u.startsWith("tel:") } }?.let { Uri.decode(it.substring(4)) }
+            ?: nom.takeIf { it.none(Char::isLetter) && it.count(Char::isDigit) >= 8 } ?: "" // un inconnu : Google n'écrit son numéro que dans le titre
         val c = Conversation("${s.packageName}|${s.notification.shortcutId ?: nom}", app, nom, if (style.isGroupConversation) "" else num, style.isGroupConversation)
         s.notification.actions?.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true }?.let { boutons[c.cle] = it }
         cles[s.key] = c

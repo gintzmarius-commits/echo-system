@@ -59,6 +59,7 @@ class Casque(private val ctx: Context, private val dire: (String, Any) -> Unit) 
         override fun onPlaybackConfigChanged(l: MutableList<AudioPlaybackConfiguration>) {
             val oui = l.any { it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA }
             fond.removeCallbacks(demarre)
+            if (oui != joue) Log.i("Echo", "casque : ${if (oui) "une lecture commence" else "plus de lecture"}")
             // Un bruit d'interface ne dure pas : on n'appelle musique que ce qui tient une demi-seconde.
             if (oui && !joue) fond.postDelayed(demarre, 500) else if (!oui && joue) { joue = false; parler() }
         }
