@@ -5,7 +5,7 @@ main { height: 100%; display: grid; place-items: center; padding-bottom: 116px; 
 main > section { grid-area: 1 / 1; }
 #relie { display: grid; justify-items: center; }
 .absent { visibility: hidden; }
-.scene { position: relative; width: min(760px, 96vw, 118vh); aspect-ratio: 76 / 30; }
+.scene { position: relative; margin-top: 38px; width: min(760px, 96vw, 118vh); aspect-ratio: 76 / 30; }
 .dedans { position: absolute; left: 0; top: 0; width: 150px; height: 130px; display: grid; align-content: center; justify-items: center; gap: 7px; text-align: center; line-height: 1.2; font-size: 14.5px; cursor: grab; touch-action: none; user-select: none; }
 .dedans:active { cursor: grabbing; }
 .dedans.verre { position: absolute; width: 190px; height: 190px; border-radius: 50%; }
@@ -20,6 +20,8 @@ main > section { grid-area: 1 / 1; }
 .connecte .dedans .ic { color: var(--lien); }
 #etat { font-size: 17px; font-weight: 580; min-height: 1.5em; text-align: center; }
 #etat { max-width: 52ch; }
+#ou-casque { max-width: 52ch; margin-top: 4px; text-align: center; }
+#d-casque.loin .ic, #d-casque.loin strong { color: var(--doux); }
 #bluetooth { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 0 24px 0 18px; }
 #relie .lien { padding: 10px 16px; margin-top: 4px; font-weight: 580; color: var(--rouge); }
 
@@ -41,6 +43,7 @@ dialog p { margin-top: 8px; }
 dialog .bouton:not(.rouge) { background: var(--verre); color: var(--texte); --verre: var(--verre-carte); }
 @media (max-width: 640px) { #d-casque strong { display: none; } }
 @media (max-height: 640px) {
+  .scene { margin-top: 22px; }
   main { padding-bottom: 92px; }
   #associer { padding: 18px 24px 10px; }
   .qr { width: 196px; margin-bottom: 8px; }

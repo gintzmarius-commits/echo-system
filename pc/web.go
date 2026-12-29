@@ -94,6 +94,7 @@ func (n *noyau) web() http.Handler {
 	})
 
 	mux.HandleFunc("POST /api/associer", func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body) // sinon Windows coupe parfois la réponse d'une connexion qui se ferme
 		code, err := n.associer()
 		if err != nil {
 			repondreJSON(w, nil, err)

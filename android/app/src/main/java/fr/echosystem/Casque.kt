@@ -33,8 +33,8 @@ import org.json.JSONObject
  */
 @SuppressLint("MissingPermission") // permis() est regardé avant chaque usage
 class Casque(private val ctx: Context, private val dire: (String, Any) -> Unit) {
-    /** Où sont les écouteurs que les deux appareils connaissent : « pc », « tel », ou « entre » pendant qu'ils changent. */
-    data class Vue(val nom: String, val ou: String)
+    /** Où sont les écouteurs que les deux appareils connaissent : « pc », « tel », « deux », « loin », ou « entre » pendant qu'ils changent. [manque] : l'appareil avec lequel il faut encore les appairer. */
+    data class Vue(val nom: String, val ou: String, val manque: String)
 
     private val fond = Handler(HandlerThread("casque").apply { start() }.looper)
     private val audio = ctx.getSystemService(AudioManager::class.java)

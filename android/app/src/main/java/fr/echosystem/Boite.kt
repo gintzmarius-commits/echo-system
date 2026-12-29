@@ -531,7 +531,7 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
             "reprendre" -> { Appels.reprendre(); true }
             "casque" -> {
                 val c = Casque.ici ?: error("Le Bluetooth n'est pas prêt sur le téléphone.")
-                if (p.getString("faire") == "voir") { Casque.vue.value = p.getString("ou").ifEmpty { null }?.let { Casque.Vue(p.getString("nom"), it) }; true }
+                if (p.getString("faire") == "voir") { Casque.vue.value = p.getString("ou").ifEmpty { null }?.let { Casque.Vue(p.getString("nom"), it, p.optString("manque")) }; true }
                 else c.faire(p.getString("faire"), p.getString("adresse")).also { if (it && p.getString("faire") == "prendre") montrer(Annonce(0, p.optString("nom").ifEmpty { "Tes écouteurs" }, "Le son sort de ce téléphone", null)) }
             }
             "pc" -> { Reglages.bt(ctx, p.getString("bt")); annoncer("telephone"); true }
