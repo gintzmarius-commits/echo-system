@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -14,12 +15,15 @@ import (
 )
 
 // Les écouteurs suivent la musique : quand elle démarre sur un appareil, ils quittent l'autre pour lui.
-// Des Galaxy Buds ne tiennent qu'une connexion à la fois, alors l'un doit lâcher avant que l'autre prenne. Le noyau voit les deux, c'est lui qui décide.
+// Des Galaxy Buds ne tiennent qu'une connexion à la fois, alors l'un doit lâcher avant que l'autre prenne. D'autres casques en tiennent deux :
+// là, il suffit de mettre l'autre appareil en pause. Le noyau voit les deux, c'est lui qui décide.
 
 const (
 	surPC = iota
 	surTel
 )
+
+var cotes = [2]string{"pc", "tel"}
 
 //go:embed casque.png
 var imageCasque []byte
@@ -35,7 +39,7 @@ type casque struct {
 type vueCasque struct {
 	Adresse string `json:"adresse"`
 	Nom     string `json:"nom"`
-	Ou      string `json:"ou"`     // pc, tel, deux, loin s'ils ne sont connectés nulle part, ou entre pendant qu'ils changent d'appareil
+	Ou      string `json:"ou"`     // pc, tel, deux s'ils sont connectés aux deux et que rien n'a encore joué, loin s'ils ne sont connectés nulle part, ou entre pendant qu'ils changent d'appareil
 	Manque  string `json:"manque"` // pc ou tel : l'appareil avec lequel il faut encore les appairer
 }
 
@@ -67,7 +71,7 @@ func (n *noyau) voirCasque() vueCasque {
 	case n.casqueEntre != "":
 		return vue(n.casqueEntre, "entre")
 	case pc.Ici != "" && pc.Ici == tel.Ici:
-		return vue(pc.Ici, "deux")
+		return vue(pc.Ici, cmp.Or(n.casqueSon, "deux"))
 	case pc.Ici != "":
 		return vue(pc.Ici, "pc")
 	case tel.Ici != "":
@@ -117,10 +121,19 @@ func (n *noyau) direCasque() {
 // suivreCasque reçoit l'état d'un appareil. Une musique qui démarre fait venir les écouteurs ; une musique qui continue, non.
 func (n *noyau) suivreCasque(qui int, c casque) {
 	n.mu.Lock()
-	avant := n.casques[qui]
-	demarre := c.Joue && !avant.Joue && time.Now().After(n.casqueRepos)
+	avant, autre := n.casques[qui], n.casques[1-qui]
+	demarre := c.Joue && !avant.Joue
+	if demarre {
+		n.casqueSon = cotes[qui]
+	} else if !c.Joue && autre.Joue {
+		n.casqueSon = cotes[1-qui]
+	}
+	demarre = demarre && time.Now().After(n.casqueRepos)
 	n.casques[qui] = c
-	adresse := n.aCeder(qui)
+	adresse, deux := n.aCeder(qui), c.Ici != "" && c.Ici == autre.Ici
+	if deux {
+		n.casqueDouble[c.Ici] = true
+	}
 	n.mu.Unlock()
 	if avant.Ici != c.Ici || !maps.Equal(avant.Noms, c.Noms) {
 		log.Printf("écouteurs, %s : connectés %q, connus %v", [2]string{"PC", "téléphone"}[qui], c.Ici, c.Noms)
@@ -131,7 +144,26 @@ func (n *noyau) suivreCasque(qui int, c casque) {
 	}
 	if demarre && adresse != "" {
 		go n.passerCasque(qui, adresse)
+	} else if demarre && deux && autre.Joue {
+		go n.donnerSon(qui)
 	}
+}
+
+// donnerSon : le casque est connecté aux deux et joue le premier qui a commencé. On met l'autre en pause pour entendre celui-ci.
+func (n *noyau) donnerSon(vers int) {
+	if !n.casquePasse.TryLock() {
+		return
+	}
+	defer n.casquePasse.Unlock()
+	n.mu.Lock()
+	adresse := n.casques[vers].Ici
+	n.mu.Unlock()
+	n.ordreCasque(1-vers, "pause", adresse)
+	n.mu.Lock()
+	n.casqueSon, n.casqueRepos = cotes[vers], time.Now().Add(3*time.Second)
+	n.mu.Unlock()
+	log.Print("écouteurs : connectés aux deux, le son passe sur le ", [2]string{"PC", "téléphone"}[vers])
+	n.direCasque()
 }
 
 // passerCasque fait venir les écouteurs sur un appareil. La musique y attend en pause : elle ne sort jamais par ses haut-parleurs.
@@ -143,7 +175,10 @@ func (n *noyau) passerCasque(vers int, adresse string) error {
 	de, repos := 1-vers, 3*time.Second // le temps que les pauses et les reprises se calment
 	n.mu.Lock()
 	n.casqueEntre = adresse
-	tenait := n.casques[de].Ici == adresse
+	tenait, liberer := n.casques[de].Ici == adresse, "lacher"
+	if n.casqueDouble[adresse] {
+		liberer = "pause" // il tient deux connexions : inutile de couper l'autre
+	}
 	n.mu.Unlock()
 	go n.direCasque()
 	defer func() {
@@ -153,7 +188,7 @@ func (n *noyau) passerCasque(vers int, adresse string) error {
 		go n.direCasque()
 	}()
 	n.ordreCasque(vers, "pause", adresse)
-	if _, err := n.ordreCasque(de, "lacher", adresse); err != nil {
+	if _, err := n.ordreCasque(de, liberer, adresse); err != nil {
 		n.ordreCasque(vers, "reprendre", adresse)
 		return err
 	}
@@ -248,8 +283,12 @@ func (n *noyau) demanderCasque(ou string) error {
 		return fmt.Errorf("Ces écouteurs ne sont pas encore appairés avec %s.", [2]string{"ce PC", "le téléphone"}[vers])
 	}
 	n.mu.Lock()
-	deja := n.casques[vers].Ici != ""
+	deja, ailleurs := n.casques[vers].Ici != "", n.casques[1-vers].Ici != ""
 	n.mu.Unlock()
+	if deja && ailleurs {
+		n.donnerSon(vers)
+		n.ordreCasque(vers, "reprendre", vue.Adresse)
+	}
 	if deja {
 		return nil
 	}

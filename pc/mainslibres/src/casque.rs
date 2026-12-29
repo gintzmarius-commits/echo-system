@@ -6,7 +6,7 @@
 //!           « casque-note … » : pour le journal
 
 use super::{attendre, dire_ligne};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ptr::null_mut;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::thread::{sleep, spawn};
@@ -36,6 +36,8 @@ pub struct Casque {
     sessions: Option<Sessions>,
     /// Ce qu'on a déjà appris de chaque sortie de Windows : None si elle n'est pas Bluetooth.
     connues: HashMap<String, Option<Sortie>>,
+    /// Celles que Windows n'a pas su décrire, déjà notées dans le journal.
+    illisibles: HashSet<String>,
 }
 
 fn texte(p: PWSTR) -> String {
@@ -54,18 +56,21 @@ pub fn adresse(chemin: &str) -> Option<String> {
 impl Casque {
     pub fn new() -> Result<Self> {
         let sessions = Sessions::RequestAsync().and_then(|op| attendre(op, 10)).ok();
-        Ok(Casque { audio: unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)? }, sessions, connues: HashMap::new() })
+        Ok(Casque { audio: unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)? }, sessions, connues: HashMap::new(), illisibles: HashSet::new() })
     }
 
     fn sortie(&self, d: &IMMDevice) -> Result<Option<Sortie>> {
         unsafe {
             let topo: IDeviceTopology = d.Activate(CLSCTX_ALL, None)?;
-            let chemin = texte(topo.GetConnector(0)?.GetConnectedTo()?.cast::<IPart>()?.GetTopologyObject()?.GetDeviceId()?);
+            let prise = topo.GetConnector(0)?;
+            // La première question marche aussi quand le casque est déconnecté.
+            let chemin = texte(prise.GetDeviceIdConnectedTo().or_else(|_| prise.GetConnectedTo()?.cast::<IPart>()?.GetTopologyObject()?.GetDeviceId())?);
             if !chemin.to_lowercase().contains(r"\\?\bth") {
                 return Ok(None);
             }
             let large: Vec<u16> = chemin.encode_utf16().chain([0]).collect();
             let commande = self.audio.GetDevice(windows::core::PCWSTR(large.as_ptr()))?.Activate(CLSCTX_ALL, None)?;
+            dire_ligne(&format!("casque-note sortie {chemin}, état {}", d.GetState()?.0));
             Ok(Some(Sortie { adresse: adresse(&chemin).unwrap_or_default(), boitier: boitier(d)?, commande }))
         }
     }
@@ -79,10 +84,14 @@ impl Casque {
                 let d = c.Item(i)?;
                 let id = texte(d.GetId()?);
                 if !self.connues.contains_key(&id) {
-                    let s = self.sortie(&d).unwrap_or(None);
-                    self.connues.insert(id.clone(), s);
+                    match self.sortie(&d) {
+                        Ok(s) => { self.connues.insert(id.clone(), s); }
+                        Err(e) => if self.illisibles.insert(id.clone()) { // on redemandera : un casque déconnecté se laisse parfois lire plus tard
+                            dire_ligne(&format!("casque-note sortie {id} illisible, état {} : {e}", d.GetState()?.0));
+                        }
+                    }
                 }
-                if let Some(s) = &self.connues[&id] {
+                if let Some(Some(s)) = self.connues.get(&id) {
                     l.push((s.clone(), d.GetState()? == DEVICE_STATE_ACTIVE));
                 }
             }

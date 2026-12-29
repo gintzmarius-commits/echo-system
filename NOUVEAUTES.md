@@ -1,5 +1,5 @@
-Tes écouteurs restent toujours visibles dans Echo-system.
+La bulle de tes écouteurs suit enfin le son.
 
-- Leur bulle s'affiche même quand ils ne sont connectés à rien : elle flotte, grisée, au-dessus du PC et du téléphone. Touche-la pour les faire venir ici.
-- Une phrase dit où ils sont, ou ce qui manque, par exemple s'il faut encore les appairer avec le PC.
-- Le journal note ce que chaque appareil voit de tes écouteurs.
+- Le PC ne voyait pas un casque déjà déconnecté au démarrage d'Echo-system, même quand il se connectait ensuite. La bulle restait donc sur le téléphone, et le passage vers le PC ne se faisait pas.
+- Avec un casque connecté aux deux appareils à la fois, la bulle va sur celui qui joue. Quand tu lances de la musique sur l'un, l'autre se met en pause pour laisser passer le son.
+- Toucher la bulle de ce genre de casque met l'autre appareil en pause et reprend la musique ici.
