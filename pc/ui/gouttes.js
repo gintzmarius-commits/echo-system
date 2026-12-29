@@ -141,7 +141,7 @@ function places() {
   const x = s.x + s.width / 2 - 12 * k, y = s.y + s.height / 2;
   const a = [x - loin + px, y + py, 98 * k * Math.max(0, pc.t.x)], b = [x - loin + 2 * loin * sorti.x + tx, y + ty, (56 + 24 * Math.min(1, sorti.x)) * k * Math.max(0, tel.t.x)];
   // Les écouteurs se posent sur l'épaule de leur appareil, d'où ils sortent, et sautent par-dessus pour rejoindre l'autre.
-  const v = cote.x, t = Math.max(0, casque.t.x), de = 98 * t * k, vers = 84 * t * k, saut = Math.sin(Math.PI * Math.min(1, Math.max(0, v))) * 76 * k * haut.x;
+  const v = cote.x, t = Math.max(0, casque.t.x), de = 98 * t * k, vers = 84 * t * k, saut = Math.sin(Math.PI * Math.min(1, Math.max(0, v))) * 92 * k * haut.x;
   const c = [(a[0] - de) * (1 - v) + (b[0] + vers) * v + casque.x.x, (a[1] - de) * (1 - v) + (b[1] - vers) * v - saut + casque.y.x, 52 * k * t];
   return [a, b, c];
 }
