@@ -68,7 +68,7 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
 
     /** Ce qu'on fait d'un message qui arrive, pendant que l'utilisateur regarde son téléphone. */
     @Volatile var montrer: (Annonce) -> Unit = {}
-    private val dites = HashMap<String, Long>()
+    private val dites = HashMap<String, Pair<Long, Long>>() // quand, et dans quelle discussion
 
     /** L'allure choisie pour chaque conversation. Celles du PC sont à part : ce qu'on change sur un appareil ne change pas l'autre. */
     val apparences = MutableStateFlow(emptyMap<Long, Apparence>())
@@ -165,14 +165,17 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
     /** Prévient le PC. */
     fun arrive(a: Annonce) = annoncer("recu", JSONObject().put("fil", a.fil).put("nom", a.nom).put("texte", a.texte).put("photo", a.photo ?: ""))
 
-    /** Montre ce message sur le téléphone. Une notification mise à jour repasse avec le même texte : on ne la montre qu'une fois. */
+    /**
+     * Montre ce message sur le téléphone. Une notification mise à jour repasse avec le même texte : on ne la montre qu'une fois.
+     * Au premier message d'une discussion, Android ne lui a pas encore donné son numéro : elle le prend au passage suivant.
+     */
     fun voir(a: Annonce) {
         val t = System.currentTimeMillis()
-        synchronized(dites) {
-            dites.values.removeAll { t - it > 8000 }
-            if (dites.put("${a.fil} ${a.texte}", t) != null) return
+        val avant = synchronized(dites) {
+            dites.values.removeAll { t - it.first > 8000 }
+            dites.put("${a.nom} ${a.texte}", t to a.fil)
         }
-        montrer(a)
+        if (avant == null) montrer(a) else if (avant.second != a.fil) Notifs.deplacer(ctx, avant.second, a)
     }
 
     /** La conversation de cette annonce, même si la liste ne la connaît pas encore. */

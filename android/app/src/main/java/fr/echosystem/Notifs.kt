@@ -48,6 +48,13 @@ object Notifs {
         nm.notify(tag, 1, n.build())
     }
 
+    /** Cette discussion a changé de numéro : sa notification doit ouvrir la bonne. */
+    fun deplacer(ctx: Context, de: Long, a: Annonce) {
+        if (service(ctx).activeNotifications.none { it.tag == "fil$de" }) return
+        retirer(ctx, de)
+        montrer(ctx, a, Ecoute.outils(de), true)
+    }
+
     fun retirer(ctx: Context, fil: Long) = service(ctx).cancel("fil$fil", 1)
 
     fun ouvrir(ctx: Context, fil: Long): Intent = Intent(ctx, MessagesActivity::class.java).setAction(Echo.CONVERSATION).putExtra("fil", fil).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

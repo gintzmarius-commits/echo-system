@@ -87,6 +87,7 @@ class Ecoute : NotificationListenerService() {
                 }
             }
             if (neuf) boite.actualiser()
+            if (System.currentTimeMillis() - m.timestamp < 7_000) boite.voir(annonce(c, m.person?.name?.toString() ?: "", dit))
         }, 2500)
     }
 

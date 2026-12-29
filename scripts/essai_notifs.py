@@ -11,16 +11,26 @@ GOOGLE = "com.google.android.apps.messaging"
 
 def notifs():
     """Les notifications en place : (paquet, étiquette, canal)."""
-    t = adb("shell", "dumpsys", "notification", "--noredact").decode(errors="replace").split("Notification List:")[1].split("\n  \n")[0]
+    t = adb_encore("shell", "dumpsys", "notification", "--noredact").decode(errors="replace").split("Notification List:")[1].split("\n  \n")[0]
     return [(m[1], m[2], m[3]) for m in re.finditer(r"NotificationRecord\(\S+ pkg=(\S+) .*?tag=(\S+) .*?Notification\(channel=(\S+)", t)]
 
 
-nous = lambda: [n for n in notifs() if n[0] == "fr.echosystem" and n[2] == "messages"]
+def adb_encore(*a):  # l'émulateur se tait parfois un instant
+    for _ in range(5):
+        try:
+            return adb(*a)
+        except subprocess.CalledProcessError:
+            time.sleep(4)
+    return adb(*a)
+
+
+nous = lambda: [n for n in notifs() if n[0] == "fr.echosystem" and n[1].startswith("fil")]
 eux = lambda: [n for n in notifs() if n[0] in (GOOGLE, "com.android.shell")]
 try:
     adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
     adb("install", "-g", sys.argv[1])
     adb("shell", "cmd", "notification", "allow_listener", "fr.echosystem/fr.echosystem.Ecoute")
+    adb("shell", "appops", "set", "fr.echosystem", "SYSTEM_ALERT_WINDOW", "deny")
     ouvrir("EchoActivity")
     time.sleep(6)
     adb("shell", "input", "keyevent", "HOME")
@@ -39,7 +49,9 @@ try:
     time.sleep(2.2)
     capture(SORTIE, "1-goutte")
     attendre("la nôtre est là", nous, 15)
-    attendre("celle de Google est partie", lambda: not [n for n in eux() if "Coucou" in str(n)] and len(eux()) <= 1, 15)
+    time.sleep(4)
+    assert len(nous()) == 1 and nous()[0][1].startswith("fil") and "-" not in nous()[0][1], notifs()  # une seule, avec son vrai numéro
+    attendre("celle de Google est partie", lambda: len(eux()) <= 1, 15)  # il reste celle d'avant l'autorisation
     print(notifs())
     film.wait()
     adb("pull", "/sdcard/f.mp4", str(SORTIE / "goutte.mp4"))
