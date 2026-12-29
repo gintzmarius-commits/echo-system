@@ -15,6 +15,10 @@ jobs:
           Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile v.zip; Expand-Archive v.zip v
           foreach ($c in Get-ChildItem v -Filter *.cat) { $s = (Get-AuthenticodeSignature $c.FullName).SignerCertificate; if ($s) { $m = New-Object System.Security.Cryptography.X509Certificates.X509Store 'TrustedPublisher','LocalMachine'; $m.Open('ReadWrite'); $m.Add($s); $m.Close() } }
           Start-Process v/VBCABLE_Setup_x64.exe -ArgumentList '-i','-h' -Wait
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/HiFiCableAsioBridgeSetup_v1007.zip -OutFile h.zip; Expand-Archive h.zip h
+          Get-ChildItem h -Recurse | ForEach-Object { $_.FullName } | Tee-Object son0.txt
+          foreach ($c in Get-ChildItem h -Recurse -Filter *.cat) { $s = (Get-AuthenticodeSignature $c.FullName).SignerCertificate; if ($s) { $m = New-Object System.Security.Cryptography.X509Certificates.X509Store 'TrustedPublisher','LocalMachine'; $m.Open('ReadWrite'); $m.Add($s); $m.Close() } }
+          foreach ($e in Get-ChildItem h -Recurse -Filter *Setup*.exe) { $p = Start-Process $e.FullName -ArgumentList '-i','-h' -PassThru; if (-not $p.WaitForExit(60000)) { $p.Kill(); "bloqué : $e" | Tee-Object -Append son0.txt } }
           Start-Service audiosrv; Start-Sleep 5
           Get-PnpDevice -Class AudioEndpoint | Format-Table -AutoSize FriendlyName, Status | Out-String | Tee-Object son.txt
       - shell: pwsh
@@ -22,5 +26,5 @@ jobs:
       - if: always()
         shell: bash
         run: |
-          mkdir -p sortie; cat son.txt essai.txt > sortie/essai.txt; cd sortie; git init -q -b vues-win; git add -A; git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues"
+          mkdir -p sortie; cat son0.txt son.txt essai.txt > sortie/essai.txt; cd sortie; git init -q -b vues-win; git add -A; git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vues-win

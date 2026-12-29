@@ -5,6 +5,7 @@
 //!   écrit : « casque AABB…,CCDD… 1 AABB…,CCDD… » : les écouteurs connectés ici ou « - », d'abord ceux d'où sort le son, si de la musique joue, et tous ceux que Windows connaît
 //!           « casque-fait 1 » : l'ordre est exécuté, 0 s'il n'a pas marché
 //!           « casque-nom A4C6F0112233 Galaxy Buds3 Pro » : son nom dans Windows
+//!           « casque-muets AABB… » : ceux où le son devrait sortir aussi, mais Windows refuse ; « casque-muets - » : aucun
 //!           « casque-note … » : pour le journal
 
 use super::partage::Partage;
@@ -181,18 +182,20 @@ impl Casque {
     }
 
     /// Recopie le son vers les autres casques voulus, si Windows joue dans l'un d'eux. S'il joue ailleurs, l'utilisateur l'a choisi : on le laisse.
-    fn partager(&mut self, voulus: &[String], partage: &mut Option<Partage>) {
+    /// Renvoie ceux qui restent muets, parce que Windows refuse.
+    fn partager(&mut self, voulus: &[String], partage: &mut Option<Partage>) -> String {
         let l: Vec<Sortie> = if voulus.is_empty() { vec![] } else { self.sorties().unwrap_or_default().into_iter().filter(|(s, active)| *active && voulus.contains(&s.adresse)).map(|(s, _)| s).collect() };
         let source = unsafe { self.audio.GetDefaultAudioEndpoint(eRender, eConsole).and_then(|d| Ok(texte(d.GetId()?))) }.unwrap_or_default();
         let premier = l.iter().find(|s| s.id == source).map(|s| s.adresse.clone());
-        let cibles: Vec<String> = voulus.iter().filter(|a| premier.is_some() && premier.as_ref() != Some(*a))
-            .filter_map(|a| l.iter().filter(|s| s.adresse == *a).max_by_key(|s| self.qualite(&s.id)).map(|s| s.id.clone())).collect();
+        let (autres, cibles): (Vec<String>, Vec<String>) = voulus.iter().filter(|a| premier.is_some() && premier.as_ref() != Some(*a))
+            .filter_map(|a| l.iter().filter(|s| s.adresse == *a).max_by_key(|s| self.qualite(&s.id)).map(|s| (a.clone(), s.id.clone()))).unzip();
         if cibles.is_empty() {
             *partage = None;
         } else if !partage.as_ref().is_some_and(|p| p.fait(&source, &cibles)) {
             *partage = None; // l'ancien s'arrête d'abord
             *partage = Some(Partage::new(source, cibles));
         }
+        if partage.as_ref().is_some_and(|p| !p.joue()) { autres.join(",") } else { "-".into() }
     }
 
     /// Un casque a parfois deux sorties : celle des appels, en mono, n'est pas pour la musique.
@@ -318,9 +321,13 @@ pub fn conduire(rx: Receiver<String>, tx: Sender<String>) {
         let _ = s.SessionsChanged(&TypedEventHandler::new(move |s: windows::core::Ref<Sessions>, _| { if let Some(s) = s.as_ref() { suivre(s, &t); } let _ = t.send(String::new()); Ok(()) }));
     }
     let (mut dit, mut en_pause, mut suivant) = (String::new(), Vec::new(), None);
-    let (mut voulus, mut partage) = (Vec::<String>::new(), None);
+    let (mut voulus, mut partage, mut muets) = (Vec::<String>::new(), None, String::from("-"));
     loop {
-        c.partager(&voulus, &mut partage);
+        let m = c.partager(&voulus, &mut partage);
+        if m != muets {
+            dire_ligne(&format!("casque-muets {m}"));
+            muets = m;
+        }
         match suivant.take().map_or_else(|| rx.recv_timeout(Duration::from_secs(3)), Ok) {
             Ok(l) => {
                 let mut m = l.split_whitespace();

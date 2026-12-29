@@ -78,6 +78,7 @@ type noyau struct {
 	casqueDire    sync.Mutex
 	casquePerdu   map[string]time.Time // depuis quand un casque n'est plus nulle part. Sous casqueDire
 	casqueDernier string               // le dernier casque allumé ou écouté, parmi ceux qui suivent le son
+	casquesMuets  []string             // ceux où le PC n'arrive pas à jouer en même temps que dans un autre
 	casquePartage string               // les casques du PC qui jouent ensemble. Sous casqueDire
 	casquesVus    []vueCasque          // ce qu'on a dit en dernier
 	casqueOrdres  chan string

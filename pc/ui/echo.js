@@ -101,11 +101,15 @@ function passerMessage() {
 const ICI = { pc: "ce PC", tel: "ton téléphone" };
 function montrerCasques(tous) {
   const l = tous.filter((c) => c.ajoute && c.ou), seul = l.length === 1 && l[0], manque = l.find((c) => c.manque && !c.passe && c.fixe !== c.ou);
+  const sur = (ou) => l.filter((c) => c.ou === ou && !c.passe).length;
   dire(manque ? `${manque.nom} : appaire-le aussi avec ${ICI[manque.manque]}, dans ses réglages Bluetooth.`
     : seul?.passe ? `${seul.nom} arrive sur ${ICI[seul.ou]}…`
     : seul?.fixe && seul.ou === seul.fixe ? `${seul.nom} reste sur ${ICI[seul.fixe]}. Glisse-le hors de la bulle pour qu'il suive le son.`
     : seul?.fixe && ICI[seul.ou] ? `${seul.nom} n'est pas venu sur ${ICI[seul.fixe]}. Glisse-le encore dans sa bulle pour réessayer.`
     : seul ? `${seul.nom} : ` + { pc: "le son sort de ce PC. Clique dessus pour le passer au téléphone, ou glisse-le dans une bulle pour qu'il y reste.", tel: "le son sort du téléphone. Clique dessus pour l'avoir ici, ou glisse-le dans une bulle pour qu'il y reste.", deux: "connecté aux deux appareils." }[seul.ou]
+    : l.some((c) => c.muet) ? `Windows ne sait jouer que dans un casque à la fois sur ce PC : ${l.find((c) => c.muet).nom} reste muet.`
+    : sur("pc") > 1 ? `Le son de ce PC sort de ${sur("pc")} casques à la fois.`
+    : sur("tel") > 1 ? "Ce PC sait jouer dans plusieurs casques à la fois. Un téléphone, le plus souvent, dans un seul."
     : l.length ? "Autour des bulles, les casques suivent le son. Glisse-en un dans une bulle pour qu'il reste sur cet appareil." : "");
   poserCasques(l, demander, choisir);
   lister(tous);

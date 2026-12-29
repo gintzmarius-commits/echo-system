@@ -117,10 +117,10 @@ func TestCasque(t *testing.T) {
 	pc(buds, 0)
 	dire(false)
 	attendus()
-	if v := vue(buds); v != (vueCasque{buds, "Galaxy Buds3", true, "", "pc", false, ""}) {
+	if v := vue(buds); v != (vueCasque{buds, "Galaxy Buds3", true, "", "pc", false, false, ""}) {
 		t.Fatalf("vue %+v", v)
 	}
-	if v := vue(autre); v != (vueCasque{autre, "ACCENTUM", false, "", "", false, ""}) {
+	if v := vue(autre); v != (vueCasque{autre, "ACCENTUM", false, "", "", false, false, ""}) {
 		t.Fatalf("vue %+v", v)
 	}
 
@@ -224,6 +224,11 @@ func TestCasque(t *testing.T) {
 			}
 		}
 	}
+	n.lireCasque("casque-muets " + autre)
+	if v := vue(autre); !v.Muet || vue(buds).Muet {
+		t.Fatalf("vue %+v", v)
+	}
+	n.lireCasque("casque-muets -")
 	// Deux demandes à la fois : la deuxième attend son tour, et sa bulle est déjà arrivée.
 	demander(autre, "liberer")
 	pc(autre+","+buds, 0)
@@ -306,7 +311,7 @@ func TestCasque(t *testing.T) {
 	// Des écouteurs que l'autre ne connaît pas : on dit où les appairer. Leur nom vient de Windows si le téléphone ne les connaît pas.
 	n.lireCasque("casque-nom 222222222222 Mon casque")
 	n.lireCasque("casque 222222222222 0 222222222222")
-	if v := vue("222222222222"); v != (vueCasque{"222222222222", "Mon casque", false, "", "pc", false, "tel"}) || n.demanderCasque("222222222222", "fixer-tel") == nil {
+	if v := vue("222222222222"); v != (vueCasque{"222222222222", "Mon casque", false, "", "pc", false, false, "tel"}) || n.demanderCasque("222222222222", "fixer-tel") == nil {
 		t.Fatalf("vue %+v", v)
 	}
 	for _, d := range [][2]string{{buds, "frigo"}, {buds, "fixer-frigo"}, {"333333333333", "ajouter"}} {

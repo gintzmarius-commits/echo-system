@@ -18,6 +18,7 @@ pub struct Partage {
     cibles: Vec<String>,
     arret: Arc<AtomicBool>,
     fil: JoinHandle<()>,
+    debut: Instant,
 }
 
 impl Partage {
@@ -31,12 +32,17 @@ impl Partage {
                 dire_ligne(&format!("casque-note partage arrêté : {:#x} {}", e.code().0, e.message()));
             }
         });
-        Partage { source, cibles, arret, fil }
+        Partage { source, cibles, arret, fil, debut: Instant::now() }
     }
 
-    /// Fait-il déjà ce travail ? Il s'arrête de lui-même quand un casque disparaît.
+    /// Est-ce déjà ce travail ? Si Windows l'a refusé, on ne le redemande qu'une fois par minute.
     pub fn fait(&self, source: &str, cibles: &[String]) -> bool {
-        self.source == source && self.cibles == cibles && !self.fil.is_finished()
+        self.source == source && self.cibles == cibles && (self.joue() || self.debut.elapsed() < Duration::from_secs(60))
+    }
+
+    /// Certains pilotes ne jouent que dans un casque à la fois : le fil s'arrête alors aussitôt.
+    pub fn joue(&self) -> bool {
+        !self.fil.is_finished()
     }
 }
 
@@ -171,7 +177,7 @@ mod tests {
             let avant = ecouter(1)?;
             let p = Partage::new(source.clone(), vec![autre.clone()]);
             let pendant = ecouter(3)?;
-            assert!(p.fait(&source, &[autre]), "le partage s'est arrêté");
+            assert!(p.joue() && p.fait(&source, &[autre]), "le partage s'est arrêté");
             drop(p);
             ecouter(1)?;
             let apres = ecouter(1)?;

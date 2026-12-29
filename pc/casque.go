@@ -55,6 +55,7 @@ type vueCasque struct {
 	Fixe    string `json:"fixe"`
 	Ou      string `json:"ou"`     // pc, tel, deux s'il est connecté aux deux et que rien n'a encore joué, vide s'il n'est pas connecté
 	Passe   bool   `json:"passe"`  // il est en route vers là
+	Muet    bool   `json:"muet"`   // sur le PC avec un autre casque, mais Windows n'y joue pas : son pilote n'en sert qu'un à la fois
 	Manque  string `json:"manque"` // pc ou tel : l'appareil avec lequel il faut encore l'appairer
 }
 
@@ -112,7 +113,7 @@ func (n *noyau) voirCasques() []vueCasque {
 		case ici && la: // gardé quelque part, il y est
 			v.Ou = cmp.Or(e.Fixe, n.casqueSon, "deux")
 		case ici:
-			v.Ou = "pc"
+			v.Ou, v.Muet = "pc", slices.Contains(n.casquesMuets, a)
 		case la:
 			v.Ou = "tel"
 		}
@@ -468,6 +469,12 @@ func (n *noyau) ordreCasque(qui int, faire, adresse string) (bool, error) {
 func (n *noyau) lireCasque(l string) {
 	m := strings.Fields(l)
 	switch {
+	case m[0] == "casque-muets" && len(m) == 2:
+		n.mu.Lock()
+		n.casquesMuets = strings.Split(m[1], ",")
+		n.mu.Unlock()
+		log.Print("écouteurs, PC : ", l)
+		go n.direCasques()
 	case m[0] == "casque-fait" && len(m) == 2:
 		select {
 		case n.casqueFait <- m[1] == "1":
