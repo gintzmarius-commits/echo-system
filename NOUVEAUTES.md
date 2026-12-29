@@ -1,5 +1,5 @@
-Tes écouteurs passent mieux du téléphone au PC.
+Tes écouteurs restent toujours visibles dans Echo-system.
 
-- Le PC les appelle sans arrêt, directement par leur adresse, jusqu'à ce qu'ils répondent, au lieu d'abandonner au bout de 12 secondes.
-- Pendant ce temps, le téléphone ne les reprend plus de lui-même.
-- Le journal d'Echo-system note chaque étape, pour comprendre si un modèle d'écouteurs résiste.
+- Leur bulle s'affiche même quand ils ne sont connectés à rien : elle flotte, grisée, au-dessus du PC et du téléphone. Touche-la pour les faire venir ici.
+- Une phrase dit où ils sont, ou ce qui manque, par exemple s'il faut encore les appairer avec le PC.
+- Le journal note ce que chaque appareil voit de tes écouteurs.

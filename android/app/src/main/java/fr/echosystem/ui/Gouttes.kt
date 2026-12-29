@@ -105,6 +105,8 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, casque: Casque.Vue?, 
     LaunchedEffect(relie) { ecart.animateTo(if (relie) 0f else 1f, EAU) }
     val la = remember { Animatable(0f) } // les écouteurs sortent de leur appareil, et y rentrent quand on les range
     val cote = remember { Animatable(0f) } // 0 : sur ce téléphone, 1 : sur le PC
+    val haut = remember { Animatable(1f) } // 0 : posés entre les deux, connectés aux deux
+    LaunchedEffect(casque?.ou == "deux") { haut.animateTo(if (casque?.ou == "deux") 0f else 1f, spring(.6f, 90f, .001f)) }
     LaunchedEffect(casque?.ou) {
         val but = when (casque?.ou) { "tel" -> 0f; "pc" -> 1f; else -> .5f }
         if (casque != null) { if (la.value == 0f) cote.snapTo(but) else launch { cote.animateTo(but, spring(.6f, 55f, .001f)) } }
@@ -126,17 +128,17 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, casque: Casque.Vue?, 
         val (a, b) = goutte(0, t, dp) to goutte(1, t, dp)
         val v = cote.value
         val (de, vers) = 60 * dp * la.value to (if (connu) 69 else 60) * dp * la.value
-        return Triple((a.first - de) * (1 - v) + (b.first + vers) * v + tire[2].value.x, (a.second - de) * (1 - v) + (b.second - vers) * v - sin(v.coerceIn(0f, 1f) * PI.toFloat()) * 30 * dp + tire[2].value.y, 36 * dp * la.value.coerceAtLeast(0f))
+        return Triple((a.first - de) * (1 - v) + (b.first + vers) * v + tire[2].value.x, (a.second - de) * (1 - v) + (b.second - vers) * v - sin(v.coerceIn(0f, 1f) * PI.toFloat()) * 50 * dp * haut.value + tire[2].value.y, 36 * dp * la.value.coerceAtLeast(0f))
     }
 
     val ou by rememberUpdatedState(casque?.ou)
-    fun passer(): Boolean { when (ou) { "tel" -> Casque.ici?.demander("pc"); "pc" -> Casque.ici?.demander("tel") }; return true }
+    fun passer(): Boolean { when (ou) { "tel" -> Casque.ici?.demander("pc"); "pc", "loin" -> Casque.ici?.demander("tel") }; return true }
 
     val calque = rememberGraphicsLayer()
     val shader = remember<Any?> { if (LENTILLE) lentille(FUSION, 2) else null } // sans type : avant Android 13, le nommer ici ferait planter
     var ici: LayoutCoordinates? by remember { mutableStateOf(null, neverEqualPolicy()) }
     Box(
-        modifier.fillMaxWidth().height(236.dp).onGloballyPositioned { ici = it }
+        modifier.fillMaxWidth().height(256.dp).onGloballyPositioned { ici = it }
             .drawBehind {
                 val p = ici
                 val (a, b) = goutte(0, size, density) to goutte(1, size, density)
@@ -177,7 +179,7 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, casque: Casque.Vue?, 
     ) {
         Dedans(Icones.Telephone, 40.dp, if (relie) c.lien else c.texte, 56.dp) { goutte(0, it, density) }
         Dedans(Icones.Ordinateur, if (connu) 50.dp else 40.dp, if (relie) c.lien else c.doux, if (connu) 66.dp else 56.dp) { goutte(1, it, density) }
-        Dedans(Icones.Ecouteurs, 27.dp, c.lien, 36.dp, Modifier.semantics { contentDescription = casque?.nom ?: "Écouteurs"; role = Role.Button; onClick("Changer d'appareil", ::passer) }.takeIf { casque != null } ?: Modifier) { ecouteurs(it, density) }
+        Dedans(Icones.Ecouteurs, 27.dp, if (casque?.ou == "loin") c.doux else c.lien, 36.dp, Modifier.semantics { contentDescription = casque?.nom ?: "Écouteurs"; role = Role.Button; onClick("Changer d'appareil", ::passer) }.takeIf { casque != null } ?: Modifier) { ecouteurs(it, density) }
     }
 }
 

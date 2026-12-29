@@ -82,7 +82,7 @@ func TestCasque(t *testing.T) {
 	n.lireCasque("casque " + buds + " 1 " + buds + ",222222222222")
 	dire("", false)
 	attendus()
-	if v := n.voirCasque(); v != (vueCasque{buds, "Galaxy Buds3", "pc"}) {
+	if v := n.voirCasque(); v != (vueCasque{buds, "Galaxy Buds3", "pc", ""}) {
 		t.Fatalf("vue %+v", v)
 	}
 	dire("", true)
@@ -119,13 +119,41 @@ func TestCasque(t *testing.T) {
 	rate = false
 	calmer()
 
+	// Connectés nulle part, on les montre quand même. Les demander ici ne dérange pas l'autre appareil s'ils ne viennent pas.
+	dire("", false)
+	time.Sleep(100 * time.Millisecond)
+	n.lireCasque("casque - 0 " + buds)
+	if v := n.voirCasque(); v != (vueCasque{buds, "Galaxy Buds3", "loin", ""}) {
+		t.Fatalf("vue %+v", v)
+	}
+	if n.demanderCasque("pc") != nil {
+		t.Fatal("ils auraient dû venir")
+	}
+	attendus("pc pause", "tel lacher", "pc prendre")
+	calmer()
+	rate = true
+	if n.demanderCasque("pc") == nil {
+		t.Fatal("échec passé sous silence")
+	}
+	attendus("pc pause", "tel lacher", "pc prendre")
+	rate = false
+	calmer()
+
+	// Connectés aux deux à la fois.
+	dire(buds, false)
+	time.Sleep(100 * time.Millisecond)
+	n.lireCasque("casque " + buds + " 0 " + buds)
+	if v := n.voirCasque(); v.Ou != "deux" {
+		t.Fatalf("vue %+v", v)
+	}
+
 	// Des écouteurs que le PC ne connaît pas ne bougent pas.
 	dire("111111111111", false)
 	time.Sleep(100 * time.Millisecond)
 	n.lireCasque("casque - 0 " + buds)
 	n.lireCasque("casque - 1 " + buds)
 	attendus()
-	if v := n.voirCasque(); v.Ou != "" {
+	if v := n.voirCasque(); v != (vueCasque{"111111111111", "Enceinte", "tel", "pc"}) || n.demanderCasque("pc") == nil {
 		t.Fatalf("vue %+v", v)
 	}
 	if n.demanderCasque("frigo") == nil {

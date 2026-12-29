@@ -88,7 +88,15 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
                 Modifier.padding(horizontal = 40.dp).padding(top = 4.dp), Style.petit, couleurs.doux, align = TextAlign.Center,
             )
             casque?.let { e ->
-                Texte(when (e.ou) { "tel" -> "${e.nom} : le son sort de ce téléphone. Touche leur bulle pour les passer au PC."; "pc" -> "${e.nom} : le son sort de ton PC. Touche leur bulle pour les avoir ici."; else -> "${e.nom} : ils changent d'appareil…" },
+                Texte("${e.nom} : " + when {
+                    e.ou == "entre" -> "ils changent d'appareil…"
+                    e.manque == "pc" -> "appaire-les aussi avec ton PC, dans ses réglages Bluetooth."
+                    e.manque == "tel" -> "appaire-les aussi avec ce téléphone, dans ses réglages Bluetooth."
+                    e.ou == "tel" -> "le son sort de ce téléphone. Touche leur bulle pour les passer au PC."
+                    e.ou == "pc" -> "le son sort de ton PC. Touche leur bulle pour les avoir ici."
+                    e.ou == "deux" -> "connectés aux deux appareils."
+                    else -> "pas connectés. Mets-les, puis touche leur bulle pour les avoir ici."
+                },
                     Modifier.padding(horizontal = 40.dp).padding(top = 6.dp).arrivee(y = 60.dp), Style.petit, couleurs.doux, align = TextAlign.Center)
             }
             if (pc == null) BoutonPlein("Scanner le code", Modifier.padding(top = 18.dp), actif = sms) { scanner.launch(options()) }

@@ -102,8 +102,9 @@ const pc = { t: ressort(0, 400, 23), x: ressort(0, 190, 11), y: ressort(0, 190, 
 const tel = { t: ressort(0, 400, 23), x: ressort(0, 190, 11), y: ressort(0, 190, 11), icone: $("#d-tel") };
 const casque = { t: ressort(0, 200, 15), x: ressort(0, 190, 11), y: ressort(0, 190, 11), icone: $("#d-casque"), tire: 0 };
 const cote = ressort(0, 55, 9); // les écouteurs : 0 sur le PC, 1 sur le téléphone
+const haut = ressort(1, 90, 11); // 0 : posés entre les deux, connectés aux deux
 const gouttes = [pc, tel, casque];
-const ressorts = [ecart, sorti, passe, cote, ...gouttes.flatMap((g) => [g.t, g.x, g.y])];
+const ressorts = [ecart, sorti, passe, cote, haut, ...gouttes.flatMap((g) => [g.t, g.x, g.y])];
 
 let precedente = 0, reveille = false;
 function reveiller() {
@@ -140,7 +141,7 @@ function places() {
   const x = s.x + s.width / 2 - 12 * k, y = s.y + s.height / 2;
   const a = [x - loin + px, y + py, 98 * k * Math.max(0, pc.t.x)], b = [x - loin + 2 * loin * sorti.x + tx, y + ty, (56 + 24 * Math.min(1, sorti.x)) * k * Math.max(0, tel.t.x)];
   // Les écouteurs se posent sur l'épaule de leur appareil, d'où ils sortent, et sautent par-dessus pour rejoindre l'autre.
-  const v = cote.x, t = Math.max(0, casque.t.x), de = 98 * t * k, vers = 84 * t * k, saut = Math.sin(Math.PI * Math.min(1, Math.max(0, v))) * 84 * k;
+  const v = cote.x, t = Math.max(0, casque.t.x), de = 98 * t * k, vers = 84 * t * k, saut = Math.sin(Math.PI * Math.min(1, Math.max(0, v))) * 76 * k * haut.x;
   const c = [(a[0] - de) * (1 - v) + (b[0] + vers) * v + casque.x.x, (a[1] - de) * (1 - v) + (b[1] - vers) * v - saut + casque.y.x, 52 * k * t];
   return [a, b, c];
 }
@@ -210,10 +211,11 @@ export function cacher() {
   reveiller();
 }
 export function rapprocher(oui) { ecart.but = oui ? 0 : 1; reveiller(); }
-/** Les écouteurs sont sur le PC, sur le téléphone, entre les deux, ou nulle part. */
+/** Les écouteurs sont sur le PC, sur le téléphone, sur les deux, en route ou loin (détachés, au-dessus), ou absents. */
 export function poserCasque(ou) {
   casque.t.but = ou ? 1 : 0;
-  if (ou) cote.but = { pc: 0, entre: 0.5, tel: 1 }[ou];
+  if (ou) cote.but = { pc: 0, tel: 1 }[ou] ?? 0.5;
+  haut.but = ou === "deux" ? 0 : 1;
   if (casque.t.x === 0) cote.x = cote.but; // ils sortent de l'appareil où ils sont, sans voyager
   casque.icone.disabled = !ou;
   reveiller();
