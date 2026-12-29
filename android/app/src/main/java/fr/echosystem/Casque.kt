@@ -116,7 +116,7 @@ class Casque(private val ctx: Context, private val dire: (String, Any) -> Unit) 
                 pause()
                 appels?.let { basculer(it, "disconnect", d) } // d'abord les appels : le dernier profil qui part emporte la liaison
                 musique?.let { basculer(it, "disconnect", d) }
-                return attendre(5000) { d !in connectes() }.also { ceder(d) }
+                return attendre(5000) { d !in connectes() }.also { parler(false); ceder(d) } // Android peut annoncer la coupure avec plusieurs secondes de retard
             }
             "prendre" -> {
                 val d = appareil(adresse)
@@ -130,6 +130,7 @@ class Casque(private val ctx: Context, private val dire: (String, Any) -> Unit) 
                         Thread.sleep(300) // le temps qu'Android y envoie le son
                         reprendre()
                         noter("connectés", debut)
+                        parler(false)
                         return true
                     }
                 }
