@@ -1,0 +1,55 @@
+sys.getwindowsversion(major=10, minor=0, build=26200, platform=2, service_pack='')
+   0.0 fenêtres au départ []
+  15.9 toast Un  
+  24.0 fenêtres 1-banniere set()
+  24.0 ===== nu
+  24.1    < paquet 0 - lancé sans identité Windows
+  27.3    < notifs 1
+  27.8    < casque - 0
+  28.1    > - -
+  28.1    > notifs demander
+  28.1    < libre 0 -
+  28.1    < notifs-note demande : Ok(UserNotificationListenerAccessStatus(1))
+  28.1    < notifs 1
+  30.6 Allow
+Allow
+ 
+  30.6    > notifs suivre
+  34.5 toast Deux nu Enabled 
+  35.1    < notif	{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe	Windows PowerShell 5.1	Deux nu	lue ?
+  41.6 fenêtres 3-nu set()
+  42.8 toast Trois nu Enabled 
+  43.2    < notif	{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe	Windows PowerShell 5.1	Trois nu	sans bannière, tout de suite
+  49.9 fenêtres 4-nu set()
+  50.8 toast Quatre nu Enabled 
+  51.3    < notif	{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe	Windows PowerShell 5.1	Quatre nu	sans bannière, encore
+  55.9 fenêtres 5-nu set()
+  57.1 toast Cinq nu Enabled 
+  57.2    < notif	{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe	Windows PowerShell 5.1	Cinq nu	bannière revenue
+  64.2 fenêtres 6-nu set()
+  66.2 ===== paquet
+  69.5    < casque - 0
+  70.4    > - -
+  70.4    > notifs demander
+  70.4    < libre 0 -
+  70.4    < notifs-note demande : Ok(UserNotificationListenerAccessStatus(1))
+  70.4    < notifs 1
+  72.4 Allow
+Allow
+ 
+  72.4    > notifs suivre
+  76.3 toast Deux paquet Enabled 
+  76.4    < notif	{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe	Windows PowerShell 5.1	Deux paquet	lue ?
+  83.4 fenêtres 3-paquet set()
+  84.8 toast Trois paquet Enabled 
+  84.9    < notif	{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe	Windows PowerShell 5.1	Trois paquet	sans bannière, tout de suite
+  91.9 fenêtres 4-paquet set()
+  92.7 toast Quatre paquet Enabled 
+  93.5    < notif	{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe	Windows PowerShell 5.1	Quatre paquet	sans bannière, encore
+  97.8 fenêtres 5-paquet set()
+  99.0 toast Cinq paquet Enabled 
+  99.7    < notif	{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe	Windows PowerShell 5.1	Cinq paquet	bannière revenue
+ 106.1 fenêtres 6-paquet set()
+('Windows.SystemToast.AutoPlay', [('LastNotificationAddedTime', 134430611059160976)])
+('Windows.SystemToast.StartupApp', [('Enabled', 0)])
+('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}', [])
