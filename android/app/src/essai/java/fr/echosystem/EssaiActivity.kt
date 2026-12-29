@@ -44,7 +44,7 @@ import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.sin
 
-/** Relie sans caméra (code), remplace le canal Bluetooth par une prise réseau (bt), publie une notification de RCS (rcs, num) ou d'une autre appli (autre, appel), appaire un casque (casque), joue de la musique (musique), ou remplit un téléphone vide (semer). */
+/** Relie sans caméra (code), prend cet appareil Bluetooth pour le PC (pc), remplace le canal Bluetooth par une prise réseau (bt), publie une notification de RCS (rcs, num) ou d'une autre appli (autre, appel), appaire un casque (casque), joue de la musique (musique), ou remplit un téléphone vide (semer). */
 class EssaiActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -56,6 +56,7 @@ class EssaiActivity : Activity() {
             override fun close() = s.close()
         } } } }
         intent.getStringExtra("code")?.let { e.relier(Association.depuisQR(it)!!) }
+        intent.getStringExtra("pc")?.let { Reglages.bt(this, it) }
         intent.getStringExtra("casque")?.let { Log.i("Echo", "appairage : ${Bluetooth.radio(this)?.getRemoteDevice(it)?.createBond()}") }
         if (intent.hasExtra("musique")) musique()
         intent.getIntExtra("niveau", -1).let { if (it >= 0) Fluidite.niveau = it }
