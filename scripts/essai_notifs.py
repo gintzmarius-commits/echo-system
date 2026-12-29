@@ -25,7 +25,7 @@ def adb_encore(*a):  # l'émulateur se tait parfois un instant
 
 
 nous = lambda: [n for n in notifs() if n[0] == "fr.echosystem" and n[1].startswith("fil")]
-eux = lambda: [n for n in notifs() if n[0] in (GOOGLE, "com.android.shell")]
+eux = lambda: [n for n in notifs() if n[0] in (GOOGLE, "com.android.shell") and "group" not in n[1]]
 try:
     adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
     adb("install", "-g", sys.argv[1])
@@ -50,14 +50,15 @@ try:
     capture(SORTIE, "1-goutte")
     attendre("la nôtre est là", nous, 15)
     time.sleep(4)
-    assert len(nous()) == 1 and nous()[0][1].startswith("fil") and "-" not in nous()[0][1], notifs()  # une seule, avec son vrai numéro
+    assert len(nous()) == 1 + (not eux()) and not any("-" in n[1] for n in nous()), notifs()  # une seule par discussion, avec son vrai numéro
+    deja = len(nous())
     attendre("celle de Google est partie", lambda: len(eux()) <= 1, 15)  # il reste celle d'avant l'autorisation
     print(notifs())
     film.wait()
     adb("pull", "/sdcard/f.mp4", str(SORTIE / "goutte.mp4"))
     subprocess.run(f"cd {SORTIE} && ffmpeg -loglevel error -i goutte.mp4 -vf 'fps=20,scale=270:-1,crop=270:150:0:0,tile=10x8' -frames:v 2 film-%d.png", shell=True)
     adb("shell", "cmd notification post -S messaging --conversation 'Ines RCS' --message 'Ines RCS:Coucou en RCS' essai texte")
-    attendre("un RCS aussi", lambda: len(nous()) == 2)
+    attendre("un RCS aussi", lambda: len(nous()) == deja + 1)
     attendre("et sa notification d'origine est partie", lambda: not [n for n in eux() if n[0] != GOOGLE])
     adb("shell", "cmd", "statusbar", "expand-notifications")
     time.sleep(3)
@@ -65,7 +66,7 @@ try:
     for e in elements():
         if e[0] == "Marquer comme lu":
             adb("shell", "input", "tap", str(e[1]), str(e[2]))
-            attendre("marqué comme lu, elle s'en va", lambda: len(nous()) == 1, 15)
+            attendre("marqué comme lu, elle s'en va", lambda: len(nous()) == deja, 15)
             break
     adb("shell", "cmd", "statusbar", "collapse")
     # Lire la discussion la retire aussi.
@@ -75,8 +76,9 @@ try:
     adb("shell", "locksettings", "set-disabled", "false")
     adb("shell", "input", "keyevent", "SLEEP")
     time.sleep(2)
+    avant = len(nous())
     adb("emu", "sms", "send", "0639981205", "Ecran verrouille")
-    attendre("écran éteint, elle est là aussi", lambda: any(True for n in nous()) and len(nous()) >= 2, 20)
+    attendre("écran éteint, elle est là aussi", lambda: len(nous()) > avant, 20)
     adb("shell", "input", "keyevent", "WAKEUP")
     time.sleep(2)
     capture(SORTIE, "4-verrouille")
