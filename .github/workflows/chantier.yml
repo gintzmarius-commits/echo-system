@@ -6,25 +6,67 @@ permissions:
   contents: write
 concurrency: { group: chantier-win, cancel-in-progress: true }
 jobs:
-  essai:
+  ml:
     runs-on: windows-latest
-    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - shell: pwsh
+      - run: pwsh -NoProfile -File pc/mainslibres/fabriquer.ps1
+      - uses: actions/upload-artifact@v4
+        with: { name: mains-libres, path: out/mains-libres.* }
+  pc:
+    needs: ml
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: mains-libres, path: out }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: pc/go.mod, cache-dependency-path: pc/go.sum }
+      - run: sudo apt-get update -q && sudo apt-get install -yq nsis && pc/fabriquer.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: pc, path: out/*.exe }
+  autre-compte: # installé par un autre administrateur que celui dont le bureau est ouvert
+    needs: pc
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: pc }
+      - shell: powershell
         run: |
-          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile v.zip; Expand-Archive v.zip v
-          foreach ($c in Get-ChildItem v -Filter *.cat) { $s = (Get-AuthenticodeSignature $c.FullName).SignerCertificate; if ($s) { $m = New-Object System.Security.Cryptography.X509Certificates.X509Store 'TrustedPublisher','LocalMachine'; $m.Open('ReadWrite'); $m.Add($s); $m.Close() } }
-          Start-Process v/VBCABLE_Setup_x64.exe -ArgumentList '-i','-h' -Wait
-          Start-Service audiosrv; Start-Sleep 5
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: pip install -q pillow pycaw comtypes
-      - shell: bash
-        env: { PYTHONUTF8: 1 }
-        run: mkdir -p captures; python -u scripts/banc_son_toast.py > captures/essai.txt 2>&1 || true; cat captures/essai.txt
+          mkdir C:\essai, captures | Out-Null; Copy-Item Echo-system-Installation.exe C:\essai
+          $m = ConvertTo-SecureString 'Essai-2026-xyz!' -AsPlainText -Force
+          New-LocalUser autre -Password $m | Out-Null; Add-LocalGroupMember -SID S-1-5-32-544 -Member autre
+          Register-ScheduledTask essai -User autre -Password 'Essai-2026-xyz!' -RunLevel Highest -Action (New-ScheduledTaskAction -Execute C:\essai\Echo-system-Installation.exe -Argument /S) | Out-Null
+          Start-ScheduledTask essai; Start-Sleep 3
+          for ($i = 0; $i -lt 80 -and (Get-ScheduledTask essai).State -eq 'Running'; $i++) { Start-Sleep 2 }
+          (Get-ScheduledTaskInfo essai).LastTaskResult
+          & { Get-Content 'C:\Program Files\Echo-system\pose.txt' -Encoding UTF8; whoami; Get-AppxPackage EchoSystem.MainsLibres | Format-List Name, Status; Test-Path $env:LOCALAPPDATA\Microsoft\WindowsApps\echo-mains-libres.exe } *>&1 | Out-String -Width 300 | Tee-Object captures\autre.txt
       - if: always()
         shell: bash
         run: |
-          mkdir -p captures; cd captures && git init -q -b vues-windows-latest && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}" --allow-empty
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vues-windows-latest
+          cd captures && git init -q -b vues-win11 && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vues-win11
+  essai:
+    needs: pc
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: pc }
+      - run: pip install -q websockets cryptography pillow
+      - shell: bash
+        env: { PYTHONUTF8: 1 }
+        run: |
+          mkdir -p captures
+          ./Echo-system-Installation.exe //S
+          python -u scripts/essai_windows.py > captures/essai.txt 2>&1 || true
+          cat captures/essai.txt
+          cp "$LOCALAPPDATA/Echo-system/journal.txt" captures/journal.txt || true
+      - if: always()
+        shell: bash
+        run: |
+          cd captures && git init -q -b vues-win && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vues-win
