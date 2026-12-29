@@ -44,7 +44,7 @@ import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.sin
 
-/** Relie sans caméra (code), remplace le canal Bluetooth par une prise réseau (bt), publie une notification de RCS (rcs, num), appaire un casque (casque), joue de la musique (musique), ou remplit un téléphone vide (semer). */
+/** Relie sans caméra (code), remplace le canal Bluetooth par une prise réseau (bt), publie une notification de RCS (rcs, num) ou d'une autre appli (autre, appel), appaire un casque (casque), joue de la musique (musique), ou remplit un téléphone vide (semer). */
 class EssaiActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -60,6 +60,7 @@ class EssaiActivity : Activity() {
         if (intent.hasExtra("musique")) musique()
         intent.getIntExtra("niveau", -1).let { if (it >= 0) Fluidite.niveau = it }
         intent.getStringExtra("paiement")?.let { Paiement.simulee = Paiement.Situation(Paiement.Etat.valueOf(it)) }
+        intent.getStringExtra("autre")?.let { autre(it, intent.hasExtra("appel")) }
         intent.getStringExtra("rcs")?.let { rcs(it, intent.getStringExtra("num")!!) }
         // On reste à l'écran pendant le travail : Android gèle les applis passées derrière.
         val pay = intent.hasExtra("cartes")
@@ -103,6 +104,17 @@ class EssaiActivity : Activity() {
                 .addMessage(texte, System.currentTimeMillis(), lui))
             .addAction(NotificationCompat.Action.Builder(null, "Répondre", rep).addRemoteInput(RemoteInput.Builder("texte").setLabel("Répondre").build()).build())
             .build())
+    }
+
+    /** La notification d'une autre appli, qui veut faire surgir sa bulle : « canal|titre|texte ». */
+    private fun autre(t: String, appel: Boolean) {
+        val (canal, titre, texte) = t.split('|')
+        val g = getSystemService(NotificationManager::class.java)
+        g.createNotificationChannel(NotificationChannel(canal, "Essai $canal", NotificationManager.IMPORTANCE_HIGH))
+        val ouvrir = PendingIntent.getActivity(this, 0, Intent(android.provider.Settings.ACTION_SETTINGS), PendingIntent.FLAG_IMMUTABLE)
+        val n = NotificationCompat.Builder(this, canal).setSmallIcon(R.drawable.ic_petit).setContentTitle(titre).setContentText(texte).setContentIntent(ouvrir).setAutoCancel(true)
+        if (appel) n.setCategory(NotificationCompat.CATEGORY_CALL).setFullScreenIntent(ouvrir, true)
+        g.notify(titre.hashCode(), n.build())
     }
 
     /** Des cartes inventées, dont une lue dans une image et un billet lu dans un PDF, comme le ferait « Choisir une image ou un PDF ». */

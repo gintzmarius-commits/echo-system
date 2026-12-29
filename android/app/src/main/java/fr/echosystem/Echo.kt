@@ -73,7 +73,7 @@ class Echo : Application() {
         if (a.fil == 0L && !Settings.canDrawOverlays(this)) return dire("${a.nom} : ${a.texte.replaceFirstChar(Char::lowercase)}")
         if (!Settings.canDrawOverlays(this)) return
         if (!getSystemService(PowerManager::class.java).isInteractive || getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
-        Survol.montrer(this, a) { startActivity(if (it.fil == 0L) Intent(this, EchoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else Notifs.ouvrir(this, it.fil)) }
+        Survol.montrer(this, a) { it.ouvrir?.invoke() ?: startActivity(if (it.fil == 0L) Intent(this, EchoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else Notifs.ouvrir(this, it.fil)) }
     }
 
     /** Lance ce qui peut l'être avec les autorisations du moment. Sans effet si c'est déjà fait. */

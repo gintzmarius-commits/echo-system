@@ -50,6 +50,7 @@ import fr.echosystem.Appels
 import fr.echosystem.Association
 import fr.echosystem.Bluetooth
 import fr.echosystem.BuildConfig
+import fr.echosystem.Bulles
 import fr.echosystem.Casque
 import fr.echosystem.ContactsActivity
 import fr.echosystem.EchoActivity
@@ -70,6 +71,8 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
     var propose by remember { mutableStateOf<Association?>(null) }
     var mauvais by remember { mutableStateOf(false) }
     var retirer by remember { mutableStateOf(false) }
+    var rendre by remember { mutableStateOf(false) }
+    val verre = remember(a.autorisations) { Bulles.actives(a) }
     // L'utilisateur confirme toujours : un QR piégé donnerait accès à tous ses SMS.
     val scanner = rememberLauncherForActivityResult(ScanContract()) { r -> r.contents?.let { t -> propose = Association.depuisQR(t); mauvais = propose == null } }
     val casques by Casque.vus.collectAsState()
@@ -90,6 +93,7 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
         }
         Feuille(d, mauvais, { mauvais = false }) { Question("Ce n'est pas le bon code", "Scanne celui qu'affiche Echo-system sur ton PC.", "Réessayer", { mauvais = false }) { scanner.launch(options()) } }
         Feuille(d, retirer, { retirer = false }) { Question("Retirer $pc ?", "Ce PC n'aura plus accès à tes messages, à tes contacts ni à tes appels.", "Retirer", { retirer = false }, true) { a.app.relier(null) } }
+        Feuille(d, rendre, { rendre = false }) { Question("Remettre les bulles d'Android ?", "Les autres applis feront à nouveau surgir les leurs. À faire aussi avant de désinstaller Echo-system, sinon elles resteraient coupées.", "Remettre", { rendre = false }) { a.bulles(false) } }
         Feuille(d, ajouter, { ajouter = false }) {
             Texte("Ajouter un périphérique", Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 6.dp), Style.page)
             Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
@@ -171,6 +175,7 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
                     }
                 }
             }
+            if (verre) Texte("Remettre les bulles d'Android", Modifier.padding(top = 14.dp).touche { rendre = true }.padding(10.dp), Style.petit, couleurs.doux)
             if (Fluidite.rythme > 0) Texte(
                 "Version ${BuildConfig.VERSION_NAME}. ${Fluidite.rythme} images par seconde, ${(100 * Fluidite.retard).roundToInt()} % en retard. Verre ${if (Fluidite.niveau == 2) "complet" else "allégé"}.",
                 Modifier.padding(horizontal = 28.dp, vertical = 20.dp), Style.mini, couleurs.doux, align = TextAlign.Center,
@@ -197,6 +202,7 @@ private fun etapes(a: EchoActivity, bride: Boolean): List<Etape> = buildList {
         if (xiaomi) a.reglagesXiaomi() else a.lancer(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", a.packageName, null)))
     })
     if (survol && rcs && !NotificationManagerCompat.from(a).areNotificationsEnabled()) add(Etape(Icones.Cloche, "Montrer les notifications d'Echo-system", "Elles remplaceront celles de Google Messages et des autres messageries.") { a.lancer(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, a.packageName)) })
+    if (survol && rcs && (if (Bulles.associe(a)) !Bulles.voulues(a) else a.bluetooth == Bluetooth.Etat.PRET)) add(Etape(Icones.Goutte, "Toutes les notifications en goutte de verre", "WhatsApp, Gmail et toutes les autres." + if (Bulles.associe(a)) "" else " Android te demande d'abord d'associer Echo-system à ton PC : accepte.") { a.bulles(true) })
     if ((!sms || !rcs || !survol && Build.VERSION.SDK_INT >= 35) && Build.VERSION.SDK_INT >= 33) add(Etape(Icones.Bouclier, "Débloquer les autorisations", "Si Android refuse : dans cette fiche, les trois points en haut, puis « Autoriser les paramètres restreints ».") { a.ouvrirFiche() })
     if (!a.permis(*Activite.CONTACTS)) add(Etape(Icones.Gens, "Voir et modifier tes contacts", "Pour les noms, les photos et l'appli Contacts.") { a.avec(*Activite.CONTACTS) {} })
     if (!a.permis(*Activite.APPELS)) add(Etape(Icones.Appeler, "Passer des appels", "Pour Téléphone, et pour appeler depuis ton PC.") { a.avec(*Activite.APPELS) {} })

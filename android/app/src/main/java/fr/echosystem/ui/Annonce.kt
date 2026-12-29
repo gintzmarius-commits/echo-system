@@ -12,6 +12,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -48,6 +49,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -239,7 +241,7 @@ private fun BoxScope.Chute(a: Annonce, etat: Annonces, fond: Decor?, heure: Dp, 
                         else portee.launch { glisse.animateTo(Offset.Zero, GELEE_2D) }
                     }, onDragCancel = { portee.launch { glisse.animateTo(Offset.Zero, GELEE_2D) } }) { e, d -> e.consume(); if (!part) portee.launch { glisse.snapTo(glisse.value + d) } }
                 }
-                .clickable(null, null, !part, "Ouvrir la conversation", Role.Button) {
+                .clickable(null, null, !part, if (a.fil == 0L) "Ouvrir" else "Ouvrir la conversation", Role.Button) {
                     ouvrir(a)
                     if (vol == null) portee.launch { remonter() }
                     else if (!part) {
@@ -253,7 +255,8 @@ private fun BoxScope.Chute(a: Annonce, etat: Annonces, fond: Decor?, heure: Dp, 
                 .heightIn(min = 72.dp).padding(horizontal = 13.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (a.fil == 0L) Box(Modifier.graphicsLayer { translationX = -7.dp.toPx() * (1f - ouvre.value) }.size(46.dp).background(couleurs.lien.copy(alpha = .16f), CircleShape), Alignment.Center) { Icone(Icones.Ecouteurs, null, couleur = couleurs.lien, taille = 24.dp) }
+            if (a.image != null) Image(remember(a) { a.image.asImageBitmap() }, null, Modifier.graphicsLayer { translationX = -7.dp.toPx() * (1f - ouvre.value) }.size(46.dp))
+            else if (a.fil == 0L) Box(Modifier.graphicsLayer { translationX = -7.dp.toPx() * (1f - ouvre.value) }.size(46.dp).background(couleurs.lien.copy(alpha = .16f), CircleShape), Alignment.Center) { Icone(Icones.Ecouteurs, null, couleur = couleurs.lien, taille = 24.dp) }
             else Avatar(a.nom, a.photo, 46.dp, Modifier.graphicsLayer { translationX = -7.dp.toPx() * (1f - ouvre.value); if (vole) translationY = -glisse.value.y }, a.groupe, vol)
             Column(Modifier.padding(start = 13.dp).weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

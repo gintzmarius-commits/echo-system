@@ -2,6 +2,7 @@ package fr.echosystem
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import java.text.Normalizer
@@ -58,8 +59,11 @@ data class Piece(val id: String, val type: String, val nom: String = "", val l: 
     private companion object { val TEXTES = listOf(".txt", ".csv", ".log", ".md", ".json", ".xml", ".ini") }
 }
 
-/** Un message qui vient d'arriver, à montrer dans une goutte de verre (ui/Annonce.kt). fil 0 : ce sont les écouteurs qui arrivent. */
-data class Annonce(val fil: Long, val nom: String, val texte: String, val photo: String?, val groupe: Boolean = false, val app: String = "")
+/**
+ * Un message qui vient d'arriver, à montrer dans une goutte de verre (ui/Annonce.kt).
+ * fil 0 : ce sont les écouteurs qui arrivent ou, s'il y a [image] et [ouvrir], la notification d'une autre appli.
+ */
+data class Annonce(val fil: Long, val nom: String, val texte: String, val photo: String?, val groupe: Boolean = false, val app: String = "", val image: Bitmap? = null, val ouvrir: (() -> Unit)? = null)
 
 /**
  * L'allure d'une conversation. couleur : son rang dans COULEURS (ui/Allure.kt), 0 pour celle de l'appli.

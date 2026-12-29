@@ -120,7 +120,7 @@ abstract class Activite : ComponentActivity() {
                                 }
                             }
                         }
-                        GoutteAnnonce(annonces, tout, WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), "annonce") { if (it.fil == 0L) startActivity(Intent(this@Activite, EchoActivity::class.java)) else pile.ouvrir(Route.Conversation(app.boite.fil(it)), "annonce") }
+                        GoutteAnnonce(annonces, tout, WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), "annonce") { if (it.ouvrir != null) it.ouvrir.invoke() else if (it.fil == 0L) startActivity(Intent(this@Activite, EchoActivity::class.java)) else pile.ouvrir(Route.Conversation(app.boite.fil(it)), "annonce") }
                     }
                 }
             }
