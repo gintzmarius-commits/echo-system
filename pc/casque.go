@@ -223,7 +223,10 @@ func (n *noyau) suivreCasque(qui int, c casque) {
 	} else if !c.Joue && autre.Joue {
 		n.casqueSon = cotes[1-qui]
 	}
-	demarre = demarre && time.Now().After(n.casqueRepos)
+	if demarre && time.Now().Before(n.casqueRepos) {
+		log.Printf("écouteurs : la lecture qui démarre sur le %s ne compte pas, un changement vient de finir", noms[qui])
+		demarre = false
+	}
 	n.casques[qui] = c
 	if n.cfg.Casques == nil { // le premier casque s'ajoute tout seul, les suivants avec le bouton
 		for _, a := range slices.Concat(c.Ici, autre.Ici) {

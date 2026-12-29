@@ -5,10 +5,11 @@
 //! Le noyau le lance et lui parle ligne par ligne.
 //!   reçu : « AABBCCDDEEFF pc », l'adresse Bluetooth du téléphone ou « - », puis où doit sortir l'appel en cours : pc, tel, ou « - » pour ne toucher à rien
 //!   écrit : « pret 1 pc détail » : l'état, si le téléphone est joignable en mains libres, où sort l'appel en cours, et une précision pour le journal
-//! Les lignes qui commencent par « casque » parlent des écouteurs : casque.rs.
+//! Les lignes qui commencent par « casque » parlent des écouteurs : casque.rs. Celles qui commencent par « notif », des notifications de Windows : notifs.rs.
 #![windows_subsystem = "windows"]
 
 mod casque;
+mod notifs;
 mod partage;
 
 use std::collections::HashMap;
@@ -201,13 +202,17 @@ fn main() {
     let (tc, rc) = mpsc::channel();
     let reveil = tc.clone();
     std::thread::spawn(move || casque::conduire(rc, reveil)); // à part : connecter le téléphone prend parfois trente secondes
+    let (tn, rn) = mpsc::channel();
+    let prevenir = tn.clone();
+    std::thread::spawn(move || notifs::conduire(rn, prevenir));
     std::thread::spawn(move || {
         for l in io::stdin().lock().lines() {
             match l {
-                Ok(l) => match l.strip_prefix("casque ") {
-                    Some(o) => { let _ = tc.send(o.to_string()); }
-                    None => { let _ = t.send(Avis::Ordre(l)); }
-                },
+                Ok(l) => {
+                    if let Some(o) = l.strip_prefix("casque ") { let _ = tc.send(o.to_string()); }
+                    else if let Some(o) = l.strip_prefix("notifs ") { let _ = tn.send(o.to_string()); }
+                    else { let _ = t.send(Avis::Ordre(l)); }
+                }
                 Err(_) => break,
             }
         }
