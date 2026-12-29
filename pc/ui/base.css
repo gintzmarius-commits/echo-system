@@ -81,6 +81,14 @@ input::placeholder, textarea::placeholder { color: var(--doux); opacity: 1; }
 .touche:not(.verre):active { scale: .94; transition: scale .08s ease-out; }
 .touche:disabled { opacity: .45; cursor: default; scale: none; }
 
+/* Le menu d'un clic droit (menu.js) */
+#menu { --verre: color-mix(in srgb, var(--fond) 82%, transparent); --flou: 8; position: fixed; z-index: 20; width: max-content; min-width: 220px; max-width: min(320px, 100vw - 16px); border-radius: 26px; padding: 6px; overflow: hidden; }
+#menu button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 44px; padding: 0 16px 0 14px; border-radius: 20px; text-align: left; font-weight: 580; }
+#menu button:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--texte) 9%, transparent); outline: none; }
+#menu .danger { color: var(--rouge); }
+#menu p { padding: 10px 14px 8px; font-size: 14px; color: var(--doux); }
+#menu b { display: block; font-size: 16px; font-weight: 720; color: var(--texte); margin-bottom: 3px; }
+
 /* Le disque pâle et la lettre vive de chaque prénom. */
 .pastille {
   width: var(--t, 48px); height: var(--t, 48px); border-radius: 50%; display: grid; place-items: center; flex: none; overflow: hidden;

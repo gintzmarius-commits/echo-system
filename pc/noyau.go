@@ -37,6 +37,8 @@ type config struct {
 	Jeton string `json:"jeton"`
 	// shortcut: un seul téléphone à la fois, passer à une liste quand un deuxième appareil arrive.
 	Tel *telephone `json:"tel,omitempty"`
+	// Les casques de l'écosystème (casque.go). Absent tant qu'aucun n'y est entré.
+	Casques []ajoute `json:"casques"`
 }
 
 // avis : un message qui vient d'arriver sur le téléphone, ou un appel. Photo est l'identifiant de celle du contact, image son contenu.
@@ -66,17 +68,19 @@ type noyau struct {
 	cote      string        // où doit sortir l'appel en cours : pc, tel, ou rien
 	ordres    chan struct{} // réveille conduireMainsLibres
 
-	casques      [2]casque
-	casquePasse  sync.Mutex        // un passage à la fois
-	casqueRepos  time.Time         // avant cette heure, une musique qui démarre ne fait rien
-	casqueEntre  string            // les écouteurs qui changent d'appareil en ce moment
-	casqueSon    string            // le dernier appareil qui a joué : pc, tel, ou rien
-	casqueNoms   map[string]string // leurs noms dans Windows
-	casqueDouble map[string]bool   // les écouteurs déjà vus connectés aux deux à la fois
-	casqueDire   sync.Mutex
-	casqueVue    vueCasque // ce qu'on a dit en dernier
-	casqueOrdres chan string
-	casqueFait   chan bool
+	casques       [2]casque
+	casquePasse   sync.Mutex        // un passage à la fois
+	casqueRepos   time.Time         // avant cette heure, une musique qui démarre ne fait rien
+	casqueEntre   string            // les écouteurs qui changent d'appareil en ce moment
+	casqueSon     string            // le dernier appareil qui a joué : pc, tel, ou rien
+	casqueNoms    map[string]string // leurs noms dans Windows
+	casqueDouble  map[string]bool   // les écouteurs déjà vus connectés aux deux à la fois
+	casqueDire    sync.Mutex
+	casquePerdu   map[string]time.Time // depuis quand un casque n'est plus nulle part. Sous casqueDire
+	casqueDernier string               // le dernier casque allumé ou écouté, parmi ceux qui suivent le son
+	casquesVus    []vueCasque          // ce qu'on a dit en dernier
+	casqueOrdres  chan string
+	casqueFait    chan bool
 
 	abonnes  map[chan []byte]bool
 	lecture  bool // la fenêtre Messages est au premier plan
@@ -127,7 +131,7 @@ func alea(n int) []byte {
 }
 
 func nouveauNoyau() (*noyau, error) {
-	n := &noyau{abonnes: map[chan []byte]bool{}, ordres: make(chan struct{}, 1), casqueNoms: map[string]string{}, casqueDouble: map[string]bool{}, casqueOrdres: make(chan string), casqueFait: make(chan bool, 1), notifier: func(avis) {}}
+	n := &noyau{abonnes: map[chan []byte]bool{}, ordres: make(chan struct{}, 1), casqueNoms: map[string]string{}, casqueDouble: map[string]bool{}, casquePerdu: map[string]time.Time{}, casqueOrdres: make(chan string), casqueFait: make(chan bool, 1), notifier: func(avis) {}}
 	c, err := lireConfig()
 	if err != nil && !os.IsNotExist(err) {
 		log.Printf("config illisible, on repart de zéro : %v", err)
@@ -141,15 +145,15 @@ func nouveauNoyau() (*noyau, error) {
 }
 
 type etat struct {
-	PC       string    `json:"pc"`
-	Relie    bool      `json:"relie"`
-	Connecte bool      `json:"connecte"`
-	Nom      string    `json:"nom"`
-	Voie     string    `json:"voie"`  // bt ou wifi quand il est connecté
-	Radio    bool      `json:"radio"` // ce PC a le Bluetooth allumé
-	BT       bool      `json:"bt"`    // le téléphone est déjà venu en Bluetooth
-	Mains    mains     `json:"mains"`
-	Casque   vueCasque `json:"casque"`
+	PC       string      `json:"pc"`
+	Relie    bool        `json:"relie"`
+	Connecte bool        `json:"connecte"`
+	Nom      string      `json:"nom"`
+	Voie     string      `json:"voie"`  // bt ou wifi quand il est connecté
+	Radio    bool        `json:"radio"` // ce PC a le Bluetooth allumé
+	BT       bool        `json:"bt"`    // le téléphone est déjà venu en Bluetooth
+	Mains    mains       `json:"mains"`
+	Casques  []vueCasque `json:"casques"`
 }
 
 func nomPC() string {
@@ -160,7 +164,7 @@ func nomPC() string {
 func (n *noyau) etat() etat {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	e := etat{PC: nomPC(), Relie: n.cfg.Tel != nil, Connecte: n.session(false) != nil, Radio: n.radio != "", Mains: n.mains, Casque: n.casqueVue}
+	e := etat{PC: nomPC(), Relie: n.cfg.Tel != nil, Connecte: n.session(false) != nil, Radio: n.radio != "", Mains: n.mains, Casques: n.casquesVus}
 	if n.cfg.Tel != nil {
 		e.Nom, e.BT = n.cfg.Tel.Nom, n.cfg.Tel.BT != ""
 	}
@@ -324,6 +328,7 @@ func (n *noyau) accueillir(voie int, w http.ResponseWriter, r *http.Request) {
 		t.BT = r.RemoteAddr
 	}
 	n.cfg.Tel = t
+	n.casquesVus = nil // il ne les a pas encore vus
 	if err := n.sauver(); err != nil {
 		log.Printf("sauvegarde impossible : %v", err)
 	}
@@ -408,14 +413,20 @@ func (n *noyau) accueillir(voie int, w http.ResponseWriter, r *http.Request) {
 			if json.Unmarshal(p.P, &c) == nil {
 				n.suivreCasque(surTel, c)
 			}
-		case p.Ev == "journal":
+		case p.Ev == "note": // pour notre journal
 			var t string
 			json.Unmarshal(p.P, &t)
 			log.Printf("téléphone : %.200q", t)
-		case p.Ev == "casque-ici": // l'utilisateur les demande, depuis le téléphone
-			var ou string
-			json.Unmarshal(p.P, &ou)
-			go n.demanderCasque(ou)
+		case p.Ev == "casque-demande": // l'utilisateur a touché ou glissé un casque, sur le téléphone
+			var d demandeCasque
+			if json.Unmarshal(p.P, &d) == nil {
+				go func() {
+					if err := n.demanderCasque(d.Adresse, d.Faire); err != nil {
+						log.Print("écouteurs : ", err)
+						n.montrerCasques(n.voirCasques(), err.Error())
+					}
+				}()
+			}
 		case p.Ev != "":
 			n.diffuser(p.Ev, p.P)
 		default:

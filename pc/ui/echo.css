@@ -10,17 +10,25 @@ main > section { grid-area: 1 / 1; }
 .dedans:active { cursor: grabbing; }
 .dedans.verre { position: absolute; width: 190px; height: 190px; border-radius: 50%; }
 #d-tel.verre { width: 156px; height: 156px; }
-#d-casque.verre { width: 104px; height: 104px; }
+.casque.verre { width: 104px; height: 104px; }
 .dedans strong { max-width: 128px; overflow-wrap: anywhere; font-weight: 680; }
 .dedans .ic { width: 50px; height: 50px; stroke-width: 1.7; }
 #d-tel .ic { width: 40px; height: 40px; stroke-width: 1.9; }
-#d-casque { width: 96px; height: 96px; gap: 3px; font-size: 12px; }
-#d-casque .ic { width: 30px; height: 30px; stroke-width: 1.9; }
-#d-casque strong { max-width: 84px; }
+.casque { width: 96px; height: 96px; gap: 3px; font-size: 12px; border-radius: 50%; }
+.dedans.casque .ic { width: 30px; height: 30px; stroke-width: 1.9; }
+.casque strong { max-width: 84px; }
+/* gardé dans la bulle d'un appareil : une pastille sous son nom, qui lui fait de la place */
+#d-pc, #d-tel { transition: padding-bottom var(--ressort-duree) var(--ressort); }
+.garde { padding-bottom: 32px; }
+.casque.dans { width: 36px; height: 36px; background: color-mix(in srgb, var(--lien) 17%, transparent); }
+.dedans.casque.dans .ic { width: 20px; height: 20px; stroke-width: 2.1; }
+.casque.dans strong { display: none; }
 .connecte .dedans .ic { color: var(--lien); }
 #etat { font-size: 17px; font-weight: 580; min-height: 1.5em; text-align: center; }
 #etat { max-width: 52ch; }
 #ou-casque { max-width: 52ch; margin-top: 4px; text-align: center; }
+#ajouter { display: flex; align-items: center; gap: 9px; margin-top: 14px; padding: 0 22px 0 17px; background: var(--verre); color: var(--texte); }
+#ajouter .ic { color: var(--lien); }
 #bluetooth { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 0 24px 0 18px; }
 #relie .lien { padding: 10px 16px; margin-top: 4px; font-weight: 580; color: var(--rouge); }
 
@@ -38,9 +46,24 @@ main > section { grid-area: 1 / 1; }
 dialog { --verre: color-mix(in srgb, var(--fond) 70%, transparent); --flou: 10; position: fixed !important; margin: auto; border: 0; border-radius: 36px; padding: 26px; width: 390px; color: var(--texte); }
 dialog::backdrop { background: light-dark(#12151b1f, #00000066); }
 dialog p { margin-top: 8px; }
+.choix .bouton { padding: 0 14px; }
 .choix { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 22px; }
-dialog .bouton:not(.rouge) { background: var(--verre); color: var(--texte); --verre: var(--verre-carte); }
-@media (max-width: 640px) { #d-casque strong { display: none; } }
+#connus { display: grid; gap: 4px; margin: 14px -10px 0; max-height: 46vh; overflow-y: auto; }
+.connu { display: flex; align-items: center; gap: 13px; padding: 9px 10px; border-radius: 22px; text-align: left; }
+@media (hover: hover) { .connu:hover { background: var(--verre-carte); } }
+.connu > .ic { width: 25px; height: 25px; color: var(--lien); }
+.connu span { flex: 1; min-width: 0; display: grid; line-height: 1.3; }
+.connu strong { font-weight: 680; overflow-wrap: anywhere; }
+.connu small { font-size: 13px; }
+.connu i { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--lien) 13%, transparent); color: var(--lien); }
+.connu[aria-pressed=true] i { background: var(--accent); color: #fff; }
+.connu i .ic { width: 19px; height: 19px; stroke-width: 2.4; }
+dialog .bouton:not(.rouge, .bleu) { background: var(--verre); color: var(--texte); --verre: var(--verre-carte); }
+@media (max-width: 640px) {
+  .casque strong { display: none; }
+  .garde { padding-bottom: 26px; gap: 2px; font-size: 12.5px; }
+  .garde .ic, #d-tel.garde .ic { width: 30px; height: 30px; }
+}
 @media (max-height: 640px) {
   .scene { margin-top: 22px; }
   main { padding-bottom: 92px; }

@@ -1,7 +1,7 @@
 //! Les écouteurs Bluetooth, côté PC : qui joue de la musique, et de quoi les lâcher ou les reprendre.
 //! C'est le noyau qui décide (pc/casque.go) : ce fil lui dit ce qu'il voit et exécute ses ordres.
-//!   reçu : « pause », « reprendre », « lacher AABBCCDDEEFF », « prendre AABBCCDDEEFF »
-//!   écrit : « casque AABBCCDDEEFF 1 AABB…,CCDD… » : les écouteurs connectés ici ou « - », si de la musique joue, et tous ceux que Windows connaît
+//!   reçu : « pause », « reprendre », « lacher AABBCCDDEEFF », « ecarter AABBCCDDEEFF » (pareil, sans toucher à la musique), « prendre AABBCCDDEEFF »
+//!   écrit : « casque AABB…,CCDD… 1 AABB…,CCDD… » : les écouteurs connectés ici ou « - », d'abord ceux d'où sort le son, si de la musique joue, et tous ceux que Windows connaît
 //!           « casque-fait 1 » : l'ordre est exécuté, 0 s'il n'a pas marché
 //!           « casque-nom A4C6F0112233 Galaxy Buds3 Pro » : son nom dans Windows
 //!           « casque-note … » : pour le journal
@@ -17,7 +17,7 @@ use windows::Foundation::TypedEventHandler;
 use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSession as Session, GlobalSystemMediaTransportControlsSessionManager as Sessions, GlobalSystemMediaTransportControlsSessionPlaybackStatus as Lecture,
 };
-use windows::Win32::Media::Audio::{eRender, IDeviceTopology, IMMDevice, IMMDeviceEnumerator, IPart, MMDeviceEnumerator, DEVICE_STATE, DEVICE_STATE_ACTIVE, DEVICE_STATE_UNPLUGGED};
+use windows::Win32::Media::Audio::{eConsole, eRender, IDeviceTopology, IMMDevice, IMMDeviceEnumerator, IPart, MMDeviceEnumerator, DEVICE_STATE, DEVICE_STATE_ACTIVE, DEVICE_STATE_UNPLUGGED};
 use windows::Win32::Media::KernelStreaming::{
     IKsControl, KSPROPSETID_BtAudio, KSIDENTIFIER, KSIDENTIFIER_0, KSIDENTIFIER_0_0, KSPROPERTY_ONESHOT_DISCONNECT, KSPROPERTY_ONESHOT_RECONNECT, KSPROPERTY_TYPE_GET,
 };
@@ -27,6 +27,7 @@ use windows::core::PWSTR;
 /// Une sortie audio Bluetooth. Un même casque en a parfois deux : la musique et les appels.
 #[derive(Clone)]
 struct Sortie {
+    id: String,
     adresse: String,
     boitier: GUID,
     commande: IKsControl,
@@ -111,7 +112,7 @@ impl Casque {
             let large: Vec<u16> = chemin.encode_utf16().chain([0]).collect();
             let commande = self.audio.GetDevice(windows::core::PCWSTR(large.as_ptr()))?.Activate(CLSCTX_ALL, None)?;
             dire_ligne(&format!("casque-note sortie {nom}, {adresse}, état {} : {chemin}", d.GetState()?.0));
-            Ok(Some(Sortie { adresse, boitier: boitier(d)?, commande }))
+            Ok(Some(Sortie { id: texte(d.GetId()?), adresse, boitier: boitier(d)?, commande }))
         }
     }
 
@@ -158,15 +159,28 @@ impl Casque {
         l.into_iter().filter(|s| s.GetPlaybackInfo().and_then(|i| i.PlaybackStatus()) == Ok(Lecture::Playing)).collect()
     }
 
-    fn etat(&mut self) -> String {
-        let l = self.sorties().unwrap_or_default();
+    /// Les écouteurs connectés ici, d'abord ceux d'où sort le son, puis tous ceux que Windows connaît.
+    fn presents(&mut self) -> (Vec<String>, Vec<String>) {
+        let mut l = self.sorties().unwrap_or_default();
+        let voulue = unsafe { self.audio.GetDefaultAudioEndpoint(eRender, eConsole).and_then(|d| Ok(texte(d.GetId()?))) }.unwrap_or_default();
+        l.sort_by_key(|(s, _)| s.id != voulue);
+        let mut ici = Vec::new();
         // Un casque connecté dont on ne trouve aucune sortie compte quand même.
-        let ici = l.iter().find(|(_, active)| *active).map(|(s, _)| s.adresse.clone())
-            .or_else(|| self.appaires.iter().find(|a| a.connecte && l.iter().all(|(s, _)| s.adresse != a.adresse)).map(|a| a.adresse.clone())).unwrap_or("-".into());
+        let muets = self.appaires.iter().filter(|a| a.connecte && l.iter().all(|(s, _)| s.adresse != a.adresse)).map(|a| &a.adresse);
+        for a in l.iter().filter(|(_, active)| *active).map(|(s, _)| &s.adresse).chain(muets) {
+            if !ici.contains(a) {
+                ici.push(a.clone());
+            }
+        }
         let mut tous: Vec<String> = l.into_iter().map(|(s, _)| s.adresse).chain(self.appaires.iter().map(|a| a.adresse.clone())).collect();
         tous.sort();
         tous.dedup();
-        format!("casque {ici} {} {}", !self.lectures().is_empty() as u8, tous.join(","))
+        (ici, tous)
+    }
+
+    fn etat(&mut self) -> String {
+        let (ici, tous) = self.presents();
+        format!("casque {} {} {}", if ici.is_empty() { "-".into() } else { ici.join(",") }, !self.lectures().is_empty() as u8, tous.join(","))
     }
 
     /// Met la musique en pause et dit laquelle.
@@ -275,9 +289,9 @@ pub fn conduire(rx: Receiver<String>, tx: Sender<String>) {
         // shortcut : une session gardée est écoutée plusieurs fois, un réveil de trop ne coûte qu'une lecture de l'état.
         let _ = s.SessionsChanged(&TypedEventHandler::new(move |s: windows::core::Ref<Sessions>, _| { if let Some(s) = s.as_ref() { suivre(s, &t); } let _ = t.send(String::new()); Ok(()) }));
     }
-    let (mut dit, mut en_pause) = (String::new(), Vec::new());
+    let (mut dit, mut en_pause, mut suivant) = (String::new(), Vec::new(), None);
     loop {
-        match rx.recv_timeout(Duration::from_secs(3)) {
+        match suivant.take().map_or_else(|| rx.recv_timeout(Duration::from_secs(3)), Ok) {
             Ok(l) => {
                 let mut m = l.split_whitespace();
                 let fait = match (m.next(), m.next()) {
@@ -287,7 +301,11 @@ pub fn conduire(rx: Receiver<String>, tx: Sender<String>) {
                         true
                     }
                     (Some("reprendre"), _) => { reprendre(&mut en_pause); true }
-                    (Some("lacher"), Some(a)) => { c.pause(); c.basculer(a, false) }
+                    (Some("lacher"), Some(a)) => {
+                        if c.presents().0.first().is_some_and(|b| b == a) { c.pause(); } // sinon la musique sort ailleurs, elle peut continuer
+                        c.basculer(a, false)
+                    }
+                    (Some("ecarter"), Some(a)) => c.basculer(a, false),
                     (Some("prendre"), Some(a)) => {
                         let la = c.basculer(a, true);
                         if la { reprendre(&mut en_pause); }
@@ -295,7 +313,7 @@ pub fn conduire(rx: Receiver<String>, tx: Sender<String>) {
                     }
                     _ => { // un simple réveil
                         sleep(Duration::from_millis(250)); // un morceau qui s'enchaîne s'arrête un instant
-                        while rx.try_recv().is_ok_and(|l| l.is_empty()) {}
+                        suivant = ordre(&rx);
                         parler(&mut c, &mut dit);
                         continue;
                     }
@@ -307,6 +325,11 @@ pub fn conduire(rx: Receiver<String>, tx: Sender<String>) {
             Err(RecvTimeoutError::Disconnected) => return,
         }
     }
+}
+
+/// Passe les réveils en attente, et renvoie l'ordre qui se trouvait derrière.
+fn ordre(rx: &Receiver<String>) -> Option<String> {
+    rx.try_iter().find(|l| !l.is_empty())
 }
 
 fn reprendre(l: &mut Vec<Session>) {
@@ -325,6 +348,15 @@ fn parler(c: &mut Casque, dit: &mut String) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn aucun_ordre_perdu() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        for l in ["", "", "lacher A", "", "prendre A"] {
+            tx.send(l.to_string()).unwrap();
+        }
+        assert_eq!((super::ordre(&rx), super::ordre(&rx), super::ordre(&rx)), (Some("lacher A".into()), Some("prendre A".into()), None));
+    }
+
     #[test]
     fn repond() {
         assert!(super::repond(10049) && !super::repond(10060));
