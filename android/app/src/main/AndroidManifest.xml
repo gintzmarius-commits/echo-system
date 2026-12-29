@@ -146,6 +146,7 @@
             <intent-filter><action android:name="android.telecom.InCallService" /></intent-filter>
         </service>
         <receiver android:name=".ActionAppel" android:exported="false" />
+        <receiver android:name=".ActionMessage" android:exported="false" />
         <receiver android:name=".Demarrage" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

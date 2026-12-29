@@ -160,7 +160,9 @@ abstract class Activite : ComponentActivity() {
     }
 
     /** Un message arrive pendant qu'on est là. Rien à montrer si sa conversation est déjà ouverte. */
-    fun annoncer(a: Annonce) { if ((pile.page as? Route.Conversation)?.fil?.id != a.fil) annonces.montrer(a) }
+    fun annoncer(a: Annonce) { if (!lit(a.fil)) annonces.montrer(a) }
+
+    fun lit(fil: Long) = (pile.page as? Route.Conversation)?.fil?.id == fil
 
     /** Fait [f] si tout est autorisé, sinon demande d'abord. */
     fun avec(vararg p: String, f: () -> Unit) {

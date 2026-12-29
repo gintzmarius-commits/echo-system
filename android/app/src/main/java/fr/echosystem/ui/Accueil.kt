@@ -98,7 +98,7 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
                     Icone(Icones.Ecouteurs, null, Modifier.padding(14.dp), couleurs.lien)
                     Column(Modifier.weight(1f).padding(vertical = 11.dp)) {
                         Texte(c.nom, style = Style.nom, lignes = 1)
-                        Texte(when (c.ou) { "" -> if (c.ajoute) "Pas connecté, sa bulle viendra avec lui" else "Pas connecté"; "entre" -> "Change d'appareil…"; "deux" -> "Connecté aux deux appareils"; else -> "Connecté à ${CHEZ[c.ou]}" }, style = Style.petit, couleur = couleurs.doux)
+                        Texte(when { c.ou.isEmpty() -> if (c.ajoute) "Pas connecté, sa bulle viendra avec lui" else "Pas connecté"; c.passe -> "Arrive sur ${CHEZ[c.ou]}…"; c.ou == "deux" -> "Connecté aux deux appareils"; else -> "Connecté à ${CHEZ[c.ou]}" }, style = Style.petit, couleur = couleurs.doux)
                     }
                     Box(Modifier.padding(horizontal = 10.dp).size(34.dp).background(if (c.ajoute) couleurs.accent else couleurs.lien.copy(alpha = .13f), CircleShape), Alignment.Center) { Icone(if (c.ajoute) Icones.Valider else Icones.Plus, null, couleur = if (c.ajoute) Color.White else couleurs.lien, taille = 19.dp) }
                 }
@@ -131,12 +131,15 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
             )
             val vus = casques.liste.filter { it.ajoute && it.ou.isNotEmpty() }
             val seul = vus.singleOrNull()
-            val manque = vus.firstOrNull { it.manque.isNotEmpty() && it.ou != "entre" && it.fixe != it.ou }
+            val manque = vus.firstOrNull { it.manque.isNotEmpty() && !it.passe && it.fixe != it.ou }
             val texte = when {
                 casques.refus.isNotEmpty() -> casques.refus
                 manque != null -> "${manque.nom} : appaire-le aussi avec ${if (manque.manque == "pc") "ton PC" else "ce téléphone"}, dans ses réglages Bluetooth."
+                vus.any { it.muet } -> "Windows ne sait jouer que dans un casque à la fois sur ton PC : ${vus.first { it.muet }.nom} reste muet."
+                vus.count { it.ou == "pc" && !it.passe } > 1 -> "Le son de ton PC sort de ${vus.count { it.ou == "pc" && !it.passe }} casques à la fois."
+                vus.count { it.ou == "tel" && !it.passe } > 1 -> "Ton PC sait jouer dans plusieurs casques à la fois. Un téléphone, le plus souvent, dans un seul."
                 seul == null -> if (vus.isEmpty()) "" else "Autour des bulles, les casques suivent le son. Glisse-en un dans une bulle pour qu'il reste sur cet appareil."
-                seul.ou == "entre" -> "${seul.nom} : il change d'appareil…"
+                seul.passe -> "${seul.nom} arrive sur ${CHEZ[seul.ou]}…"
                 seul.fixe.isNotEmpty() && seul.ou in CHEZ && seul.ou != seul.fixe -> "${seul.nom} n'est pas venu sur ${CHEZ[seul.fixe]}. Glisse-le encore dans sa bulle pour réessayer."
                 seul.fixe.isNotEmpty() -> "${seul.nom} reste sur ${CHEZ[seul.fixe]}. Glisse-le hors de la bulle pour qu'il suive le son."
                 seul.ou == "tel" -> "${seul.nom} : le son sort de ce téléphone. Touche-le pour le passer au PC, ou glisse-le dans une bulle pour qu'il y reste."
@@ -195,7 +198,8 @@ private fun etapes(a: EchoActivity, bride: Boolean): List<Etape> = buildList {
         if (xiaomi) a.reglagesXiaomi() else a.lancer(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", a.packageName, null)))
     })
     val reglages = a.getSharedPreferences("echo", Context.MODE_PRIVATE)
-    if (survol && rcs && !reglages.getBoolean("doublon", false)) add(Etape(Icones.Cloche, "Une seule bulle par message", "Celle de Google Messages s'affiche encore. Dans ses notifications, coupe " + if (xiaomi) "« Notifications flottantes »." else "« Afficher à l'écran ».") {
+    if (survol && rcs && !NotificationManagerCompat.from(a).areNotificationsEnabled()) add(Etape(Icones.Cloche, "Montrer les notifications d'Echo-system", "Elles remplaceront celles de Google Messages et des autres messageries.") { a.lancer(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, a.packageName)) })
+    if (survol && rcs && !reglages.getBoolean("doublon", false)) add(Etape(Icones.Cloche, "Une seule bulle par message", "Echo-system retire celle de Google Messages, mais elle peut apparaître un instant. Pour l'éviter, coupe dans ses notifications " + if (xiaomi) "« Notifications flottantes »." else "« Afficher à l'écran ».") {
         reglages.edit().putBoolean("doublon", true).apply()
         a.lancer(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, "com.google.android.apps.messaging"))
     })

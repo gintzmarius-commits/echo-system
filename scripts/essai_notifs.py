@@ -1,0 +1,75 @@
+"""Les notifications de messages : celle de Google Messages s'en va, la nôtre la remplace. Sur un émulateur, avec de vrais SMS."""
+import pathlib, re, subprocess, sys, time
+
+from android import adb, capture, elements, ouvrir
+from pc import attendre
+
+SORTIE = pathlib.Path("captures")
+SORTIE.mkdir(exist_ok=True)
+GOOGLE = "com.google.android.apps.messaging"
+
+
+def notifs():
+    """Les notifications en place : (paquet, étiquette, canal)."""
+    t = adb("shell", "dumpsys", "notification", "--noredact").decode(errors="replace").split("Notification List:")[1].split("\n  \n")[0]
+    return [(m[1], m[2], m[3]) for m in re.finditer(r"NotificationRecord\(\S+ pkg=(\S+) .*?tag=(\S+) .*?Notification\(channel=(\S+)", t)]
+
+
+nous = lambda: [n for n in notifs() if n[0] == "fr.echosystem" and n[2] == "messages"]
+eux = lambda: [n for n in notifs() if n[0] in (GOOGLE, "com.android.shell")]
+try:
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+    adb("install", "-g", sys.argv[1])
+    adb("shell", "cmd", "notification", "allow_listener", "fr.echosystem/fr.echosystem.Ecoute")
+    ouvrir("EchoActivity")
+    time.sleep(6)
+    adb("shell", "input", "keyevent", "HOME")
+
+    # Sans le droit d'afficher par-dessus, on ne touche pas à celle de Google.
+    adb("emu", "sms", "send", "0639981204", "Avant l autorisation")
+    attendre("Google Messages prévient", eux)
+    time.sleep(5)
+    assert eux() and not nous(), notifs()
+
+    adb("shell", "appops", "set", "fr.echosystem", "SYSTEM_ALERT_WINDOW", "allow")
+    time.sleep(2)
+    film = subprocess.Popen(["adb", "shell", "screenrecord", "--bit-rate", "8000000", "--time-limit", "8", "/sdcard/f.mp4"])
+    time.sleep(2)
+    adb("emu", "sms", "send", "0639981203", "Coucou en verre")
+    time.sleep(2.2)
+    capture(SORTIE, "1-goutte")
+    attendre("la nôtre est là", nous, 15)
+    attendre("celle de Google est partie", lambda: not [n for n in eux() if "Coucou" in str(n)] and len(eux()) <= 1, 15)
+    print(notifs())
+    film.wait()
+    adb("pull", "/sdcard/f.mp4", str(SORTIE / "goutte.mp4"))
+    subprocess.run(f"cd {SORTIE} && ffmpeg -loglevel error -i goutte.mp4 -vf 'fps=20,scale=270:-1,crop=270:150:0:0,tile=10x8' -frames:v 2 film-%d.png", shell=True)
+    adb("shell", "cmd notification post -S messaging --conversation 'Ines RCS' --message 'Ines RCS:Coucou en RCS' essai texte")
+    attendre("un RCS aussi", lambda: len(nous()) == 2)
+    attendre("et sa notification d'origine est partie", lambda: not [n for n in eux() if n[0] != GOOGLE])
+    adb("shell", "cmd", "statusbar", "expand-notifications")
+    time.sleep(3)
+    capture(SORTIE, "2-volet")
+    for e in elements():
+        if e[0] == "Marquer comme lu":
+            adb("shell", "input", "tap", str(e[1]), str(e[2]))
+            attendre("marqué comme lu, elle s'en va", lambda: len(nous()) == 1, 15)
+            break
+    adb("shell", "cmd", "statusbar", "collapse")
+    # Lire la discussion la retire aussi.
+    ouvrir("MessagesActivity")
+    time.sleep(3)
+    capture(SORTIE, "3-messages")
+    adb("shell", "locksettings", "set-disabled", "false")
+    adb("shell", "input", "keyevent", "SLEEP")
+    time.sleep(2)
+    adb("emu", "sms", "send", "0639981205", "Ecran verrouille")
+    attendre("écran éteint, elle est là aussi", lambda: any(True for n in nous()) and len(nous()) >= 2, 20)
+    adb("shell", "input", "keyevent", "WAKEUP")
+    time.sleep(2)
+    capture(SORTIE, "4-verrouille")
+    print("TOUT EST BON")
+finally:
+    print(notifs())
+    capture(SORTIE, "9-fin")
+    (SORTIE / "notifs-android.txt").write_bytes(adb("logcat", "-d", "-s", "Echo:*", "AndroidRuntime:E")[-30000:])

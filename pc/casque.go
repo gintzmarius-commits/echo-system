@@ -53,7 +53,9 @@ type vueCasque struct {
 	Nom     string `json:"nom"`
 	Ajoute  bool   `json:"ajoute"`
 	Fixe    string `json:"fixe"`
-	Ou      string `json:"ou"`     // pc, tel, deux s'il est connecté aux deux et que rien n'a encore joué, entre pendant qu'il change d'appareil, vide s'il n'est pas connecté
+	Ou      string `json:"ou"`     // pc, tel, deux s'il est connecté aux deux et que rien n'a encore joué, vide s'il n'est pas connecté
+	Passe   bool   `json:"passe"`  // il est en route vers là
+	Muet    bool   `json:"muet"`   // sur le PC avec un autre casque, mais Windows n'y joue pas : son pilote n'en sert qu'un à la fois
 	Manque  string `json:"manque"` // pc ou tel : l'appareil avec lequel il faut encore l'appairer
 }
 
@@ -104,13 +106,14 @@ func (n *noyau) voirCasques() []vueCasque {
 			v.Manque = "pc"
 		}
 		ici, la := slices.Contains(pc.Ici, a), slices.Contains(tel.Ici, a)
+		vers, route := n.casqueRoute[a]
 		switch {
-		case n.casqueEntre == a:
-			v.Ou = "entre"
+		case route: // montré tout de suite là où il va
+			v.Ou, v.Passe = cotes[vers], true
 		case ici && la: // gardé quelque part, il y est
 			v.Ou = cmp.Or(e.Fixe, n.casqueSon, "deux")
 		case ici:
-			v.Ou = "pc"
+			v.Ou, v.Muet = "pc", slices.Contains(n.casquesMuets, a)
 		case la:
 			v.Ou = "tel"
 		}
@@ -159,6 +162,7 @@ func (n *noyau) direCasques() {
 			l[i].Ou = avant[k].Ou
 		}
 	}
+	n.partagerSon(l)
 	if slices.Equal(l, avant) {
 		return
 	}
@@ -172,6 +176,33 @@ func (n *noyau) direCasques() {
 	}
 	n.diffuser("casques", l)
 	n.montrerCasques(l, "")
+}
+
+// partagerSon : quand plusieurs casques de l'écosystème sont sur le PC, il joue dans tous à la fois (mainslibres/src/partage.rs). Sous casqueDire.
+func (n *noyau) partagerSon(l []vueCasque) {
+	n.mu.Lock()
+	ici := n.casques[surPC].Ici
+	n.mu.Unlock()
+	var a []string
+	for _, v := range l {
+		if v.Ajoute && slices.Contains(ici, v.Adresse) {
+			a = append(a, v.Adresse)
+		}
+	}
+	o := "-"
+	if len(a) > 1 {
+		o = strings.Join(a, ",")
+	}
+	if o == cmp.Or(n.casquePartage, "-") {
+		return
+	}
+	select {
+	case n.casqueOrdres <- "partager " + o:
+		n.casquePartage = o
+		log.Print("écouteurs : le PC joue ensemble dans ", o)
+	case <-time.After(time.Second):
+		n.casquePartage = "" // le programme n'est plus là
+	}
 }
 
 // montrerCasques les montre sur le téléphone. refus : pourquoi sa dernière demande n'a pas marché.
@@ -219,7 +250,7 @@ func (n *noyau) suivreCasque(qui int, c casque) {
 			time.AfterFunc(tenue, func() {
 				n.mu.Lock()
 				defer n.mu.Unlock()
-				if n.casqueEntre == "" && slices.Contains(n.casques[surPC].Ici, a) && slices.Contains(n.casques[surTel].Ici, a) {
+				if _, route := n.casqueRoute[a]; !route && slices.Contains(n.casques[surPC].Ici, a) && slices.Contains(n.casques[surTel].Ici, a) {
 					n.casqueDouble[a] = true
 				}
 			})
@@ -240,13 +271,13 @@ func (n *noyau) suivreCasque(qui int, c casque) {
 	}
 	go n.direCasques()
 	for _, a := range egares {
-		go n.garderCasque(a, true)
+		go n.garderCasque(a, false)
 	}
 	if demarre {
 		log.Print("écouteurs : une lecture démarre sur le ", noms[qui])
 	}
 	if demarre && adresse != "" {
-		go n.passerCasque(qui, adresse)
+		go n.passerCasque(qui, adresse, false)
 	} else if demarre && deux != "" && (autre.Joue || qui == surPC && son == "tel") {
 		go n.donnerSon(qui, deux)
 	}
@@ -255,7 +286,7 @@ func (n *noyau) suivreCasque(qui int, c casque) {
 // donnerSon : le casque est connecté aux deux et joue le premier qui a commencé. On met l'autre en pause pour entendre celui-ci.
 func (n *noyau) donnerSon(vers int, adresse string) {
 	if vers == surPC { // un ACCENTUM reste accroché au téléphone même quand plus rien n'y joue : il faut que le téléphone lâche la musique
-		n.passerCasque(surPC, adresse)
+		n.passerCasque(surPC, adresse, false)
 		return
 	}
 	if !n.casquePasse.TryLock() {
@@ -270,11 +301,40 @@ func (n *noyau) donnerSon(vers int, adresse string) {
 	go n.direCasques()
 }
 
-// garderCasque ramène un casque dans la bulle où on l'a glissé. doux : il vient de se connecter à l'autre appareil, dont la musique n'a pas à s'arrêter.
-func (n *noyau) garderCasque(adresse string, doux bool) error {
+// tourCasque : un seul casque change d'appareil à la fois. Ce que l'utilisateur a voulu attend son tour, le reste laisse tomber.
+func (n *noyau) tourCasque(voulu bool) bool {
+	if voulu {
+		n.casquePasse.Lock()
+		return true
+	}
+	return n.casquePasse.TryLock()
+}
+
+// enRoute montre tout de suite ce casque sur l'appareil où il va. La fonction renvoyée le remet là où il est vraiment.
+func (n *noyau) enRoute(adresse string, vers int) func() {
+	n.mu.Lock()
+	n.casqueRoute[adresse] = vers
+	n.mu.Unlock()
+	go n.direCasques()
+	return func() {
+		n.mu.Lock()
+		delete(n.casqueRoute, adresse)
+		n.mu.Unlock()
+		go n.direCasques()
+	}
+}
+
+// garderCasque ramène un casque dans la bulle où on l'a glissé. voulu : on vient de l'y glisser. Sinon il s'est connecté à l'autre appareil,
+// dont la musique n'a pas à s'arrêter.
+func (n *noyau) garderCasque(adresse string, voulu bool) error {
+	if !n.tourCasque(voulu) {
+		time.AfterFunc(5*time.Second, func() { n.garderCasque(adresse, false) })
+		return nil
+	}
+	defer n.casquePasse.Unlock()
 	n.mu.Lock()
 	e := n.chercherCasque(adresse)
-	if e == nil || e.Fixe == "" || doux && time.Now().Before(n.casqueRepos) {
+	if e == nil || e.Fixe == "" || !voulu && time.Now().Before(n.casqueRepos) {
 		n.mu.Unlock()
 		return nil
 	}
@@ -286,14 +346,9 @@ func (n *noyau) garderCasque(adresse string, doux bool) error {
 	if !la || !connu {
 		return nil
 	}
-	if !n.casquePasse.TryLock() {
-		time.AfterFunc(5*time.Second, func() { n.garderCasque(adresse, doux) })
-		return nil
-	}
-	defer n.casquePasse.Unlock()
-	liberer := "lacher"
-	if doux {
-		liberer = "ecarter"
+	liberer := "ecarter"
+	if voulu {
+		liberer = "lacher"
 	}
 	if vers == surPC && (ici || double) { // il tient deux connexions : le téléphone garde celle des appels
 		liberer += "-musique"
@@ -313,8 +368,8 @@ func (n *noyau) garderCasque(adresse string, doux bool) error {
 }
 
 // passerCasque fait venir un casque sur un appareil. La musique y attend en pause : elle ne sort jamais par ses haut-parleurs.
-func (n *noyau) passerCasque(vers int, adresse string) error {
-	if !n.casquePasse.TryLock() {
+func (n *noyau) passerCasque(vers int, adresse string, voulu bool) error {
+	if !n.tourCasque(voulu) {
 		return nil
 	}
 	defer n.casquePasse.Unlock()
@@ -330,18 +385,17 @@ func (n *noyau) passerCasque(vers int, adresse string) error {
 // passer : liberer est l'ordre donné à l'autre appareil. À appeler avec casquePasse.
 func (n *noyau) passer(vers int, adresse, liberer string) error {
 	de, repos := 1-vers, 3*time.Second // le temps que les pauses et les reprises se calment
+	arrive := n.enRoute(adresse, vers)
 	n.mu.Lock()
-	n.casqueEntre = adresse
 	tenait := slices.Contains(n.casques[de].Ici, adresse)
 	e := n.chercherCasque(adresse)
 	attendre := len(n.casques[vers].Ici) == 0 || e == nil || e.Fixe == "" // glissé dans une bulle où un autre casque joue : la musique continue dans l'autre
 	n.mu.Unlock()
-	go n.direCasques()
 	defer func() {
 		n.mu.Lock()
-		n.casqueEntre, n.casqueRepos = "", time.Now().Add(repos)
+		n.casqueRepos = time.Now().Add(repos)
 		n.mu.Unlock()
-		go n.direCasques()
+		arrive()
 	}()
 	if attendre {
 		n.ordreCasque(vers, "pause", adresse)
@@ -415,6 +469,12 @@ func (n *noyau) ordreCasque(qui int, faire, adresse string) (bool, error) {
 func (n *noyau) lireCasque(l string) {
 	m := strings.Fields(l)
 	switch {
+	case m[0] == "casque-muets" && len(m) == 2:
+		n.mu.Lock()
+		n.casquesMuets = strings.Split(m[1], ",")
+		n.mu.Unlock()
+		log.Print("écouteurs, PC : ", l)
+		go n.direCasques()
 	case m[0] == "casque-fait" && len(m) == 2:
 		select {
 		case n.casqueFait <- m[1] == "1":
@@ -463,6 +523,13 @@ func (n *noyau) demanderCasque(adresse, faire string) error {
 	if vers >= 0 && vue.Manque == cotes[vers] {
 		return fmt.Errorf("%s n'est pas encore appairé avec %s.", vue.Nom, [2]string{"ce PC", "le téléphone"}[vers])
 	}
+	n.mu.Lock()
+	_, route := n.casqueRoute[adresse]
+	deja, ailleurs := slices.Contains(n.casques[max(vers, 0)].Ici, adresse), slices.Contains(n.casques[1-max(vers, 0)].Ici, adresse)
+	n.mu.Unlock()
+	if vers >= 0 && ailleurs && !deja { // sa bulle y va sans attendre son tour
+		defer n.enRoute(adresse, vers)()
+	}
 	if vers < 0 || fixer {
 		n.mu.Lock()
 		e := n.chercherCasque(adresse)
@@ -491,20 +558,17 @@ func (n *noyau) demanderCasque(adresse, faire string) error {
 			suit := vers >= 0 && !n.casques[1-vers].Joue && n.aCeder(vers) == adresse
 			n.mu.Unlock()
 			if suit {
-				return n.passerCasque(vers, adresse)
+				return n.passerCasque(vers, adresse, true)
 			}
 		}
-		return n.garderCasque(adresse, false)
+		return n.garderCasque(adresse, true)
 	}
-	n.mu.Lock()
-	deja, ailleurs := slices.Contains(n.casques[vers].Ici, adresse), slices.Contains(n.casques[1-vers].Ici, adresse)
-	n.mu.Unlock()
-	if deja && ailleurs {
+	if deja && ailleurs && !route {
 		n.donnerSon(vers, adresse)
 		n.ordreCasque(vers, "reprendre", adresse)
 	}
-	if deja {
+	if deja && !route {
 		return nil
 	}
-	return n.passerCasque(vers, adresse)
+	return n.passerCasque(vers, adresse, true)
 }

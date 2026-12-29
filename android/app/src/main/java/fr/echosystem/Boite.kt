@@ -283,8 +283,14 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
                 actualiser()
             }
             Ecoute.retirer { filDe(it) == fil }
+            Notifs.retirer(ctx, fil)
         }
     }
+
+    fun numeros(fil: Long) = fils.value?.firstOrNull { it.id == fil }?.nums ?: lireFils().firstOrNull { it.id == fil }?.nums ?: error("Cette discussion n'existe plus.")
+
+    /** Ce message a-t-il déjà été lu ici ? */
+    fun dejaLu(fil: Long, date: Long) = date <= maxOf(lus.getLong("$fil", 0), effaceJusque(fil))
 
     // ---- Messages
 
@@ -534,7 +540,7 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
                 val c = Casque.ici ?: error("Le Bluetooth n'est pas prêt sur le téléphone.")
                 if (p.getString("faire") == "voir") { // le PC a vu un changement : on vérifie aussi ici
                     val l = p.getJSONArray("casques")
-                    Casque.vus.value = Casque.Vus(List(l.length()) { l.getJSONObject(it).run { Casque.Vue(getString("adresse"), getString("nom"), getBoolean("ajoute"), getString("fixe"), getString("ou"), getString("manque")) } }, p.optString("refus"))
+                    Casque.vus.value = Casque.Vus(List(l.length()) { l.getJSONObject(it).run { Casque.Vue(getString("adresse"), getString("nom"), getBoolean("ajoute"), getString("fixe"), getString("ou"), getBoolean("passe"), getBoolean("muet"), getString("manque")) } }, p.optString("refus"))
                     c.parler(false)
                     true
                 }
