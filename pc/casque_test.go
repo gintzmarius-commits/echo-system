@@ -143,9 +143,30 @@ func TestCasque(t *testing.T) {
 	dire(buds, false)
 	time.Sleep(100 * time.Millisecond)
 	n.lireCasque("casque " + buds + " 0 " + buds)
-	if v := n.voirCasque(); v.Ou != "deux" {
-		t.Fatalf("vue %+v", v)
+	sur := func(ou string) {
+		t.Helper()
+		if v := n.voirCasque(); v.Ou != ou {
+			t.Fatalf("vue %+v au lieu de %s", v, ou)
+		}
 	}
+	sur("pc") // le dernier qui a joué
+	dire(buds, true)
+	attendus()
+	sur("tel")
+	n.lireCasque("casque " + buds + " 1 " + buds)
+	attendus("tel pause")
+	sur("pc")
+	calmer()
+	n.demanderCasque("tel")
+	attendus("pc pause", "tel reprendre")
+	sur("tel")
+	calmer()
+	// Ce casque tient deux connexions : pour l'avoir sur le téléphone, le PC n'a pas à le lâcher.
+	dire("", false)
+	time.Sleep(100 * time.Millisecond)
+	dire("", true)
+	attendus("tel pause", "pc pause", "tel prendre")
+	calmer()
 
 	// Des écouteurs que le PC ne connaît pas ne bougent pas.
 	dire("111111111111", false)

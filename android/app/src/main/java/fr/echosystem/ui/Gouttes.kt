@@ -128,7 +128,7 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, casque: Casque.Vue?, 
         val (a, b) = goutte(0, t, dp) to goutte(1, t, dp)
         val v = cote.value
         val (de, vers) = 60 * dp * la.value to (if (connu) 69 else 60) * dp * la.value
-        return Triple((a.first - de) * (1 - v) + (b.first + vers) * v + tire[2].value.x, (a.second - de) * (1 - v) + (b.second - vers) * v - sin(v.coerceIn(0f, 1f) * PI.toFloat()) * 50 * dp * haut.value + tire[2].value.y, 36 * dp * la.value.coerceAtLeast(0f))
+        return Triple((a.first - de) * (1 - v) + (b.first + vers) * v + tire[2].value.x, (a.second - de) * (1 - v) + (b.second - vers) * v - sin(v.coerceIn(0f, 1f) * PI.toFloat()) * 62 * dp * haut.value + tire[2].value.y, 36 * dp * la.value.coerceAtLeast(0f))
     }
 
     val ou by rememberUpdatedState(casque?.ou)
@@ -138,7 +138,7 @@ fun Gouttes(connu: Boolean, relie: Boolean, messages: Int, casque: Casque.Vue?, 
     val shader = remember<Any?> { if (LENTILLE) lentille(FUSION, 2) else null } // sans type : avant Android 13, le nommer ici ferait planter
     var ici: LayoutCoordinates? by remember { mutableStateOf(null, neverEqualPolicy()) }
     Box(
-        modifier.fillMaxWidth().height(256.dp).onGloballyPositioned { ici = it }
+        modifier.fillMaxWidth().height(266.dp).onGloballyPositioned { ici = it }
             .drawBehind {
                 val p = ici
                 val (a, b) = goutte(0, size, density) to goutte(1, size, density)

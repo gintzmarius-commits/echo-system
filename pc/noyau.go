@@ -67,9 +67,11 @@ type noyau struct {
 	ordres    chan struct{} // réveille conduireMainsLibres
 
 	casques      [2]casque
-	casquePasse  sync.Mutex // un passage à la fois
-	casqueRepos  time.Time  // avant cette heure, une musique qui démarre ne fait rien
-	casqueEntre  string     // les écouteurs qui changent d'appareil en ce moment
+	casquePasse  sync.Mutex      // un passage à la fois
+	casqueRepos  time.Time       // avant cette heure, une musique qui démarre ne fait rien
+	casqueEntre  string          // les écouteurs qui changent d'appareil en ce moment
+	casqueSon    string          // le dernier appareil qui a joué : pc, tel, ou rien
+	casqueDouble map[string]bool // les écouteurs déjà vus connectés aux deux à la fois
 	casqueDire   sync.Mutex
 	casqueVue    vueCasque // ce qu'on a dit en dernier
 	casqueOrdres chan string
@@ -124,7 +126,7 @@ func alea(n int) []byte {
 }
 
 func nouveauNoyau() (*noyau, error) {
-	n := &noyau{abonnes: map[chan []byte]bool{}, ordres: make(chan struct{}, 1), casqueOrdres: make(chan string), casqueFait: make(chan bool, 1), notifier: func(avis) {}}
+	n := &noyau{abonnes: map[chan []byte]bool{}, ordres: make(chan struct{}, 1), casqueDouble: map[string]bool{}, casqueOrdres: make(chan string), casqueFait: make(chan bool, 1), notifier: func(avis) {}}
 	c, err := lireConfig()
 	if err != nil && !os.IsNotExist(err) {
 		log.Printf("config illisible, on repart de zéro : %v", err)
