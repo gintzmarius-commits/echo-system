@@ -138,6 +138,6 @@ try:
     print("TOUT EST BON")
 finally:
     capture(SORTIE, "99-fin")
-    (SORTIE / "maps-android.txt").write_bytes(adb("logcat", "-d", "-s", "Echo:*", "AndroidRuntime:E", "Mbgl:*", "MapLibre:*", "Mbgl-HttpRequest:*", "libc:F", "DEBUG:*")[-40000:])
+    (SORTIE / "maps-android.txt").write_bytes(adb("logcat", "-d")[-3000000:])
     services.kill()
     noyau.kill()

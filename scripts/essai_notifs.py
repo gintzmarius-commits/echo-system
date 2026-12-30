@@ -182,4 +182,4 @@ try:
 finally:
     print(notifs())
     capture(SORTIE, "9-fin")
-    (SORTIE / "notifs-android.txt").write_bytes(adb("logcat", "-d")[-900000:])
+    (SORTIE / "notifs-android.txt").write_bytes(adb("logcat", "-d")[-3000000:])

@@ -31,6 +31,11 @@ jobs:
           - { api: 34, vers: vues, essai: notifs }
           - { api: 34, vers: vues-36, essai: notifs }
           - { api: 34, vers: vues-34, essai: notifs }
+          - { api: 36, vers: vues-a, essai: casque }
+          - { api: 36, vers: vues-b, essai: casque }
+          - { api: 36, vers: vues-c, essai: casque }
+          - { api: 35, vers: vues-d, essai: maps }
+          - { api: 35, vers: vues-e, essai: maps }
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
