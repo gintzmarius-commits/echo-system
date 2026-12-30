@@ -4,6 +4,8 @@
 //	messages.exe             Messages for Windows (même code, compilé avec -X main.app=messages)
 //	contacts.exe             Contacts for Windows
 //	telephone.exe            Téléphone for Windows
+//	fichiers.exe             Fichiers for Windows
+//	galerie.exe              Galerie for Windows
 //	echo-system.exe --noyau  programme de fond, lancé avec Windows
 package main
 
@@ -25,7 +27,7 @@ import (
 
 var app = "echo-system"
 
-var titres = map[string]string{"echo-system": "Echo-system", "messages": "Messages for Windows", "contacts": "Contacts for Windows", "telephone": "Téléphone for Windows"}
+var titres = map[string]string{"echo-system": "Echo-system", "messages": "Messages for Windows", "contacts": "Contacts for Windows", "telephone": "Téléphone for Windows", "fichiers": "Fichiers for Windows", "galerie": "Galerie for Windows"}
 
 // lancer démarre un autre programme de la suite, installé dans le même dossier.
 func lancer(nom string, args ...string) error {
@@ -89,6 +91,7 @@ func main() {
 	fond := flag.Bool("noyau", false, "programme de fond")
 	fil := flag.Int64("fil", 0, "conversation à ouvrir")
 	num := flag.String("num", "", "numéro à qui écrire")
+	chemin := flag.String("chemin", "", "dossier à montrer dans Fichiers")
 	rendre := flag.Bool("rendre-bannieres", false, "remet les bannières de Windows, avant la désinstallation")
 	flag.Parse()
 
@@ -122,7 +125,7 @@ func main() {
 		commun.Alerte(titres[app], err.Error())
 		return
 	}
-	q := url.Values{"jeton": {jeton}, "app": {app}, "num": {*num}}
+	q := url.Values{"jeton": {jeton}, "app": {app}, "num": {*num}, "chemin": {*chemin}}
 	if *fil != 0 {
 		q.Set("fil", strconv.FormatInt(*fil, 10))
 	}

@@ -75,6 +75,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import fr.echosystem.Medias
 import fr.echosystem.Piece
+import fr.echosystem.SurPC
 import kotlin.math.exp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -111,7 +112,7 @@ class Lecture(ctx: Context) {
         m.setOnPreparedListener { if (lecteur === m) { duree = maxOf(1, m.duration); lancer() } }
         m.setOnCompletionListener { joue = false; aller(0f); son.abandonAudioFocusRequest(parole) }
         m.setOnErrorListener { _, _, _ -> if (lecteur === m) rate(); true }
-        runCatching { m.setDataSource(ctx, Medias.adresse(ctx, piece)); if (surface != null) m.setSurface(surface); m.prepareAsync() }.onFailure { rate() }
+        runCatching { if (piece.startsWith(Medias.PC)) m.setDataSource(SurPC.Flux(ctx, SurPC.chemin(piece))) else m.setDataSource(ctx, Medias.adresse(ctx, piece)); if (surface != null) m.setSurface(surface); m.prepareAsync() }.onFailure { rate() }
     }
 
     private fun rate() { arreter(); ctx.dire("Ce fichier ne se lit pas ici. Appuie longtemps dessus pour l'ouvrir ailleurs.") }
@@ -289,7 +290,7 @@ fun PageDocument(p: Piece) {
             BoutonVerre(d, Icones.Partager, "Partager") { agir { a.lancer(withContext(Dispatchers.IO) { Medias.partager(a, p) }) } }
         }
         Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(14.dp), Arrangement.spacedBy(12.dp)) {
-            if (Build.VERSION.SDK_INT >= 29) BoutonVerre(d, Icones.Enregistrer, "Enregistrer dans les téléchargements", taille = 54.dp) { agir { withContext(Dispatchers.IO) { Medias.enregistrer(a, p) }; a.dire("Enregistré dans les téléchargements") } }
+            if (Build.VERSION.SDK_INT >= 29 && !p.id.startsWith("file:")) BoutonVerre(d, Icones.Enregistrer, "Enregistrer dans les téléchargements", taille = 54.dp) { agir { withContext(Dispatchers.IO) { Medias.enregistrer(a, p) }; a.dire("Enregistré dans les téléchargements") } }
             BoutonVerre(d, Icones.Ailleurs, "Ouvrir avec une autre appli", taille = 54.dp) { agir { a.lancer(withContext(Dispatchers.IO) { Medias.ouvrir(a, p) }, "Aucune appli n'ouvre ce type de fichier.") } }
         }
         ouverte?.let { (f, r) -> Visionneuse(f, r, outils = false) { ouverte = null } }

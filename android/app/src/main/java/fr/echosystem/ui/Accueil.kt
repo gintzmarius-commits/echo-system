@@ -56,6 +56,8 @@ import fr.echosystem.Cartes
 import fr.echosystem.Casque
 import fr.echosystem.ContactsActivity
 import fr.echosystem.EchoActivity
+import fr.echosystem.FichiersActivity
+import fr.echosystem.GalerieActivity
 import fr.echosystem.MessagesActivity
 import fr.echosystem.PayActivity
 import fr.echosystem.Position
@@ -93,10 +95,10 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
         var garde by remember { mutableStateOf<Association?>(null) }
         propose?.let { garde = it }
         Feuille(d, propose != null, { propose = null }) {
-            garde?.let { g -> Question("Relier « ${g.nom} » ?", "Ce PC pourra lire et envoyer tous tes messages, modifier tes contacts, voir ton journal d'appels, passer et prendre des appels. Accepte seulement si c'est le tien.", "Relier", { propose = null }) { a.app.relier(g); a.relierBluetooth() } }
+            garde?.let { g -> Question("Relier « ${g.nom} » ?", "Ce PC pourra lire et envoyer tous tes messages, modifier tes contacts, voir ton journal d'appels, passer et prendre des appels, et parcourir tes fichiers et tes photos si tu y donnes accès. Accepte seulement si c'est le tien.", "Relier", { propose = null }) { a.app.relier(g); a.relierBluetooth() } }
         }
         Feuille(d, mauvais, { mauvais = false }) { Question("Ce n'est pas le bon code", "Scanne celui qu'affiche Echo-system sur ton PC.", "Réessayer", { mauvais = false }) { scanner.launch(options()) } }
-        Feuille(d, retirer, { retirer = false }) { Question("Retirer $pc ?", "Ce PC n'aura plus accès à tes messages, à tes contacts ni à tes appels.", "Retirer", { retirer = false }, true) { a.app.relier(null) } }
+        Feuille(d, retirer, { retirer = false }) { Question("Retirer $pc ?", "Ce PC n'aura plus accès à tes messages, à tes contacts, à tes appels ni à tes fichiers.", "Retirer", { retirer = false }, true) { a.app.relier(null) } }
         Feuille(d, rendre, { rendre = false }) { Question("Remettre les bulles d'Android ?", "Les autres applis feront à nouveau surgir les leurs. À faire aussi avant de désinstaller Echo-system, sinon elles resteraient coupées.", "Remettre", { rendre = false }) { a.bulles(false) } }
         Feuille(d, ajouter, { ajouter = false }) {
             Texte("Ajouter un périphérique", Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 6.dp), Style.page)
@@ -160,12 +162,19 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
             }
             if (pc == null) BoutonPlein("Scanner le code", Modifier.padding(top = 18.dp), actif = sms) { scanner.launch(options()) }
             else Texte("Retirer ce PC", Modifier.touche { retirer = true }.padding(top = 8.dp).padding(10.dp), Style.petit, couleurs.rouge)
-            Row(Modifier.padding(16.dp).padding(top = 6.dp).fillMaxWidth().carte(36.dp).padding(horizontal = 6.dp, vertical = 12.dp)) {
-                Raccourci(Modifier.weight(1f), MessagesActivity::class.java, "Messages")
-                Raccourci(Modifier.weight(1f), TelephoneActivity::class.java, "Téléphone")
-                Raccourci(Modifier.weight(1f), ContactsActivity::class.java, "Contacts")
-                Raccourci(Modifier.weight(1f), PayActivity::class.java, "Echo-pay")
-                Tuile(Modifier.weight(1f), "Echo-maps", remember(a.autorisations) { runCatching { a.packageManager.getApplicationIcon(Cartes.MAPS) }.getOrElse { a.getDrawable(R.mipmap.ic_maps)!! } }) { a.lancer(Cartes.ouvrir(a)) }
+            Column(Modifier.padding(16.dp).padding(top = 6.dp).fillMaxWidth().carte(36.dp).padding(horizontal = 6.dp, vertical = 12.dp)) {
+                Row {
+                    Raccourci(Modifier.weight(1f), MessagesActivity::class.java, "Messages")
+                    Raccourci(Modifier.weight(1f), TelephoneActivity::class.java, "Téléphone")
+                    Raccourci(Modifier.weight(1f), ContactsActivity::class.java, "Contacts")
+                    Raccourci(Modifier.weight(1f), PayActivity::class.java, "Echo-pay")
+                }
+                Row {
+                    Raccourci(Modifier.weight(1f), FichiersActivity::class.java, "Fichiers")
+                    Raccourci(Modifier.weight(1f), GalerieActivity::class.java, "Galerie")
+                    Tuile(Modifier.weight(1f), "Echo-maps", remember(a.autorisations) { runCatching { a.packageManager.getApplicationIcon(Cartes.MAPS) }.getOrElse { a.getDrawable(R.mipmap.ic_maps)!! } }) { a.lancer(Cartes.ouvrir(a)) }
+                    Box(Modifier.weight(1f))
+                }
             }
             if (etapes.isNotEmpty()) {
                 Texte("À activer", Modifier.padding(start = 28.dp, top = 8.dp, bottom = 8.dp).fillMaxWidth(), Style.petit, couleurs.doux, graisse = FontWeight.SemiBold)

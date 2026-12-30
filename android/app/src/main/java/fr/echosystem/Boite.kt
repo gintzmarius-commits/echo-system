@@ -498,6 +498,9 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
 
     /** [lent] : la question vient par le Bluetooth, une photo y passe en taille d'écran. */
     fun repondre(m: String, p: JSONObject, lent: Boolean = false): Any {
+        if (m.startsWith("fichiers.")) return Fichiers.faire(ctx, m.substringAfter('.'), p)
+        if (m == "reponse") return true.also { SurPC.recevoir(p) }
+        if (m == "transfert") return true.also { SurPC.avancer(ctx, p) }
         if (!smsPermis) error("Ouvre Echo-system sur le téléphone et autorise les SMS.")
         repertoire.assurer()
         return when (m) {

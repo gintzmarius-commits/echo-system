@@ -189,7 +189,7 @@ fun AccueilContacts() {
 
 /** Recherche et bouton principal, en verre, au bas de l'écran. */
 @Composable
-fun BoxScope.BarreRecherche(d: Decor, q: String, changer: (String) -> Unit, indice: String, icone: ImageVector, nom: String, bouton: Modifier = Modifier, clic: () -> Unit) {
+fun BoxScope.BarreRecherche(d: Decor, q: String, changer: (String) -> Unit, indice: String, icone: ImageVector?, nom: String, bouton: Modifier = Modifier, clic: () -> Unit) {
     val g = rememberGoutte()
     Row(Modifier.align(Alignment.BottomCenter).arrivee(y = 90.dp).imePadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(10.dp)) {
         Row(Modifier.weight(1f).elastique(g).height(54.dp).verre(d, teinte = couleurs.verreChamp, flou = 4.5.dp, goutte = g).padding(start = 17.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -197,7 +197,7 @@ fun BoxScope.BarreRecherche(d: Decor, q: String, changer: (String) -> Unit, indi
             Champ(q, changer, indice, Modifier.weight(1f).padding(horizontal = 11.dp))
             if (q.isNotEmpty()) Icone(Icones.Croix, "Effacer la recherche", Modifier.touche { changer("") }.padding(15.dp), couleurs.doux, 21.dp)
         }
-        BoutonVerre(d, icone, nom, bouton, 54.dp, Color.White, couleurs.accent.copy(alpha = .78f), clic = clic)
+        if (icone != null) BoutonVerre(d, icone, nom, bouton, 54.dp, Color.White, couleurs.accent.copy(alpha = .78f), clic = clic)
     }
 }
 
