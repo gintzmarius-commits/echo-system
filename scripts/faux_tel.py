@@ -207,6 +207,11 @@ async def main():
                     CASQUE["ici"] = [a["adresse"]] * (a["faire"] == "prendre") + [c for c in CASQUE["ici"] if c != a["adresse"]]
                     asyncio.create_task(envoyer({"ev": "casque", "p": CASQUE}))
                 return True
+            if q == "position":
+                return {"lon": 13.3779, "lat": 52.5163, "precision": 12}
+            if q == "carte":
+                print("CARTE", a, flush=True)
+                return True
             if q == "effacer":
                 print("EFFACE", a["fil"], a["partout"], flush=True)
                 del FILS[a["fil"]]

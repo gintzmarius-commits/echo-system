@@ -153,10 +153,13 @@ attendre("la bannière de Windows est remise", lambda: banniere() is None)
 api("notifs", True)
 attendre("puis coupée de nouveau", lambda: banniere() == 0)
 
-for i, app in enumerate(("messages", "contacts", "telephone")):
+# Un essai ne demande rien au vrai serveur de cartes : la fenêtre s'ouvre, sa carte reste vide. Le reste d'Echo-maps est essayé avec faux_carte.py.
+with open(r"C:\Windows\System32\drivers\etc\hosts", "a") as h:
+    h.write("\n127.0.0.1 tiles.versatiles.org\n")
+for i, app in enumerate(("messages", "contacts", "telephone", "maps")):
     assert api("ouvrir", {"app": app}) is True
     time.sleep(10)
-    capture(f"win-{4 + i}-{app}")
+    capture(f"win-{4 + i if i < 3 else 11}-{app}")
 
 
 api("bluetooth", {})
@@ -167,12 +170,12 @@ subprocess.run(["taskkill", "/F", "/IM", "SystemSettings.exe"], capture_output=T
 
 
 def fenetres():
-    t = subprocess.run(["powershell", "-c", "Get-Process echo-system,messages,contacts,telephone | Where MainWindowTitle | Select -Expand MainWindowTitle"], capture_output=True, text=True).stdout
+    t = subprocess.run(["powershell", "-c", "Get-Process echo-system,messages,contacts,telephone,maps | Where MainWindowTitle | Select -Expand MainWindowTitle"], capture_output=True, text=True).stdout
     return sorted(t.split("\n"))
 
 
 avant = fenetres()
-assert all(any(t in f for f in avant) for t in ("Messages for Windows", "Contacts for Windows", "Téléphone for Windows")), avant
+assert all(any(t in f for f in avant) for t in ("Messages for Windows", "Contacts for Windows", "Téléphone for Windows", "Echo-maps")), avant
 subprocess.run([APPLI / "messages.exe"], timeout=20)
 assert fenetres() == avant, "une deuxième fenêtre s'est ouverte"
 print("ok : relancer Messages remet la fenêtre devant")

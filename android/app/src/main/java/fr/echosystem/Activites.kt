@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
 import fr.echosystem.ui.AccueilContacts
 import fr.echosystem.ui.AccueilEcho
+import fr.echosystem.ui.AccueilMaps
 import fr.echosystem.ui.AccueilMessages
 import fr.echosystem.ui.AccueilPay
 import fr.echosystem.ui.AccueilTelephone
@@ -75,6 +76,29 @@ class ContactsActivity : Activite() {
 
 class PayActivity : Activite() {
     @Composable override fun Accueil() = AccueilPay()
+}
+
+class MapsActivity : Activite() {
+    /** Le lieu que le PC, un contact ou une autre appli veut montrer. */
+    var demande by mutableStateOf<Plan.Demande?>(null)
+
+    @Composable override fun Accueil() = AccueilMaps()
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        if (b == null) recevoir(intent)
+    }
+
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i)
+        recevoir(i)
+    }
+
+    private fun recevoir(i: Intent) { i.data?.takeIf { it.scheme == "geo" }?.let { demande = Plan.geo("$it") } }
+
+    companion object {
+        fun ouvrir(c: Context, geo: String): Intent = Intent(Intent.ACTION_VIEW, Uri.parse(geo), c, MapsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
 }
 
 class TelephoneActivity : Activite() {

@@ -160,6 +160,15 @@ def pay():
                  (BLANC, forme(cadre(346, 610, 150, 54, 27))))
 
 
+def maps():
+    """Un repère planté dans un bout de carte."""
+    sol = forme(trace("M512 566L846 716L512 866L178 716Z", trait=88))
+    pointe = forme(trace("M512 744C446 664 330 552 330 408C330 306 412 226 512 226C612 226 694 306 694 408C694 552 578 664 512 744Z", trait=36))
+    return poser((lueur(fondu(178, 0, 846, 0, (0, "#7d45fa"), (1, FONCE)), "#d9a6ff", flou(pointe, 44) * 1.9), sol),
+                 (fondu(512, 208, 512, 760, (0, LILAS), (.45, VIF), (.8, "#7d42fb"), (1, VIOLET)), pointe),
+                 (BLANC, forme(cadre(512, 402, 150, 150, 75))))
+
+
 # ---- La tuile et les exports
 
 def tuile(s, echelle=1.):
@@ -174,7 +183,7 @@ def tuile(s, echelle=1.):
 
 
 def main():
-    for dessin in (echo, messages, telephone, contacts, pay):
+    for dessin in (echo, messages, telephone, contacts, pay, maps):
         nom = dessin.__name__
         s = dessin()
         entier = tuile(s)

@@ -1,9 +1,9 @@
-Toutes les notifications en goutte de verre, sur le téléphone et sur le PC. À installer sur les deux.
+Une nouvelle appli : Echo-maps, sur le téléphone et sur le PC. À installer sur les deux.
 
-- Sur le téléphone, touche « Toutes les notifications en goutte de verre » dans Echo-system. Android demande d'associer l'appli à ton PC : accepte. Il faut que le PC soit relié en Bluetooth et que les gouttes de verre soient déjà autorisées.
-- Sur le PC, clique sur « Toutes les notifications en verre ». Si Windows demande ton accord, donne-le dans la page qui s'ouvre.
-- WhatsApp, Gmail et toutes les autres applis passent alors en verre. Leurs notifications restent dans le volet du téléphone et dans le centre de notifications de Windows, avec leurs boutons.
-- Une appli qui n'a encore rien envoyé garde l'ancien affichage pour sa première notification. La goutte prend la suite.
-- Les appels et les réveils gardent l'écran d'Android ou de Windows, avec leurs boutons pour répondre. Sur le PC, c'est aussi le cas de toutes les notifications de WhatsApp, Teams, Zoom, Skype, Mobile connecté et Horloge.
-- Toucher une goutte ouvre ce que la notification aurait ouvert. Sur le PC, elle ouvre l'appli.
-- « Remettre les bulles d'Android » et « Remettre les bannières de Windows » rendent tout comme avant. Sur le téléphone, fais-le avant de désinstaller Echo-system. Sur le PC, la désinstallation s'en charge.
+- La carte occupe tout l'écran. La recherche, les fiches et les boutons sont en verre, de jour comme de nuit.
+- Cherche un lieu ou une adresse, ou touche Restaurants, Cafés, Courses, Essence, Pharmacies ou Parkings. La fiche donne l'adresse et, quand ils sont connus, les horaires, le numéro et le site.
+- L'itinéraire se calcule en voiture, à vélo ou à pied.
+- Sur le téléphone, « Démarrer » te guide avec une voix en français, et trouve un autre chemin si tu te trompes. Garde Echo-maps à l'écran pendant le trajet.
+- Sur le PC, « Envoyer au téléphone » fait tomber le lieu en goutte de verre sur ton téléphone. Le PC se situe grâce à la position du téléphone, quand les deux sont reliés.
+- Sur le téléphone, touche l'adresse d'un contact pour l'ouvrir dans Echo-maps.
+- La carte vient d'OpenStreetMap, gratuite et sans compte. Il n'y a ni trafic en direct, ni avis, ni vue satellite, ni Street View.

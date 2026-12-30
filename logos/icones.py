@@ -6,7 +6,7 @@ import pathlib, sys, xml.etree.ElementTree as ET
 
 SRC = pathlib.Path(sys.argv[1])
 NOMS = dict(
-    Retour="chevron-left", Suivant="chevron-right", Bas="chevron-down", Chercher="search", Plus="plus", Croix="x", Crayon="pencil", Appeler="phone", Raccrocher="phone-off",
+    Retour="chevron-left", Suivant="chevron-right", Bas="chevron-down", Chercher="search", Plus="plus", Moins="minus", Croix="x", Crayon="pencil", Appeler="phone", Raccrocher="phone-off",
     Recu="phone-incoming", Emis="phone-outgoing", Manque="phone-missed", Bulle="message-circle", Mail="mail", Etoile="star", Poubelle="trash-2",
     Photo="camera", Image="image", Fichier="file", Envoyer="arrow-up", Effacer="delete", Horloge="clock", Gens="users", Clavier="grip", Micro="mic",
     MicroCoupe="mic-off", HautParleur="volume-2", Pause="pause", Reprendre="play", Fusion="merge", Bluetooth="bluetooth", Personne="user",
@@ -14,7 +14,11 @@ NOMS = dict(
     Valider="check", Ordinateur="laptop", QR="qr-code", Cloche="bell", Batterie="battery-charging", Info="info", Permuter="arrow-left-right",
     Copier="copy", Bouclier="shield-check", Messagerie="voicemail", Trombone="paperclip", Telephone="smartphone",
     Palette="palette", Papier="wallpaper", Muet="volume-x", Texte="file-text", Goutte="droplet", Ailleurs="external-link", Eclair="zap",
-    Carte="credit-card", Barres="barcode", Scanner="scan-barcode", SansContact="nfc", Ecouteurs="earbuds")
+    Carte="credit-card", Barres="barcode", Scanner="scan-barcode", SansContact="nfc", Ecouteurs="earbuds",
+    # Echo-maps
+    Itineraire="route", Position="locate-fixed", Fleche="navigation", Voiture="car", Velo="bike", Pied="footprints", Restaurant="utensils", Cafe="coffee", Courses="shopping-cart",
+    Essence="fuel", Pharmacie="cross", Parking="circle-parking", Hotel="bed", Site="globe", Drapeau="flag", RondPoint="rotate-cw", DemiTour="undo-2", ToutDroit="arrow-up",
+    Droite="corner-up-right", Gauche="corner-up-left", LegerDroite="arrow-up-right", LegerGauche="arrow-up-left")
 
 
 def n(x):
@@ -74,7 +78,8 @@ object Icones {{
 {chr(10).join(lignes)}
 }}''')
 
-PC = "Chercher Crayon Croix Retour Appeler Plus Envoyer Personne Gens Bulle Mail Lieu Gateau Travail Note Valider Etoile EtoilePleine Enregistrer Fichier Reprendre Micro Ordinateur Telephone Bas Palette Papier Muet Texte HautParleur Image LirePlein PausePleine Recu Emis Manque Messagerie Raccrocher MicroCoupe Clavier Effacer Poubelle AjouterPersonne Bluetooth Ecouteurs".split()
+PC = "Chercher Crayon Croix Retour Appeler Plus Envoyer Personne Gens Bulle Mail Lieu Gateau Travail Note Valider Etoile EtoilePleine Enregistrer Fichier Reprendre Micro Ordinateur Telephone Bas Palette Papier Muet Texte HautParleur Image LirePlein PausePleine Recu Emis Manque Messagerie Raccrocher MicroCoupe Clavier Effacer Poubelle AjouterPersonne Bluetooth Ecouteurs Goutte Moins Horloge "\
+     "Itineraire Position Voiture Velo Pied Restaurant Cafe Courses Essence Pharmacie Parking Hotel Site Drapeau RondPoint DemiTour ToutDroit Droite Gauche LegerDroite LegerGauche".split()
 l = []
 for nom in PC:
     racine = ET.parse(SRC / f"{ {**NOMS, **PLEINES}[nom] }.svg").getroot()

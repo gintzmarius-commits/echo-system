@@ -56,7 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{ essai: android, api: 35 }, { essai: casque, api: 36 }, { essai: notifs, api: 34 }]
+        include: [{ essai: android, api: 35 }, { essai: casque, api: 36 }, { essai: notifs, api: 34 }, { essai: maps, api: 35 }]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -76,7 +76,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none ${{ matrix.essai == 'casque' && '-packet-streamer-endpoint default' || '' }}
+          # « swiftshader_indirect » dessine mal les noms et les repères de la carte
+          emulator-options: -no-window -gpu ${{ matrix.essai == 'maps' && 'swangle_indirect' || 'swiftshader_indirect' }} -noaudio -no-boot-anim -camera-back none ${{ matrix.essai == 'casque' && '-packet-streamer-endpoint default' || '' }}
           script: python3 -u scripts/essai_${{ matrix.essai }}.py essai.apk 2>&1 | tee captures.txt; mkdir -p captures; mv captures.txt captures/${{ matrix.essai }}-essai.txt; grep -q 'TOUT EST BON' captures/${{ matrix.essai }}-essai.txt
       - if: always()
         uses: actions/upload-artifact@v4

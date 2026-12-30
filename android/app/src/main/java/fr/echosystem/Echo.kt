@@ -145,8 +145,15 @@ class EchoService : Service() {
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(reseau)
     }
 
+    /** Android ne dit où est le téléphone à une appli en arrière-plan que si son service l'a annoncé pendant qu'elle était à l'écran. Le PC peut alors le demander. */
+    private var situe = false
+
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
-        ServiceCompat.startForeground(this, 1, notification(), if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING else 0)
+        fun annoncer(position: Int) = ServiceCompat.startForeground(this, 1, notification(), position or if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING else 0)
+        val peut = Build.VERSION.SDK_INT >= 29 && app.devant != null && Position.permise(this)
+        // refaire l'annonce depuis l'arrière-plan nous retirerait la position
+        if (peut && !situe) situe = runCatching { annoncer(ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION) }.onFailure { Log.w("Echo", "position refusée au service", it) }.isSuccess
+        if (!situe) annoncer(0)
         bt.demarrer()
         wifi.demarrer()
         return START_STICKY
