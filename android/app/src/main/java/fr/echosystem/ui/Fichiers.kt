@@ -473,7 +473,7 @@ fun PageDossier(ou: String, chemin: String, nom: String) {
         val seul = choisis.singleOrNull()
         Nommer(d, feuille == "renommer" && seul != null, "Renommer", seul?.nom ?: "", "Renommer", { feuille = "" }) { n -> if (seul != null) agir("renommer", JSONObject().put("chemin", seul.chemin).put("nom", n)) }
         Feuille(d, feuille == "jeter", { feuille = "" }) {
-            Question(if (choisis.size > 1) "Supprimer ces ${choisis.size} éléments ?" else "Supprimer « ${choisis.firstOrNull()?.nom ?: ""} » ?", if (ou == "tel") "Ils restent trente jours dans la corbeille de Fichiers." else "Tu les retrouveras dans la corbeille de ton PC.", "Supprimer", { feuille = "" }, true) { agir("supprimer", JSONObject().put("chemins", chemins())) }
+            Question(if (choisis.size > 1) "Supprimer ces ${choisis.size} éléments ?" else "Supprimer « ${choisis.firstOrNull()?.nom ?: ""} » ?", (choisis.size > 1).let { n -> if (ou == "tel") "${if (n) "Ils restent" else "Il reste"} trente jours dans la corbeille de Fichiers." else "Tu ${if (n) "les" else "le"} retrouveras dans la corbeille de ton PC." }, "Supprimer", { feuille = "" }, true) { agir("supprimer", JSONObject().put("chemins", chemins())) }
         }
         Regarder(d, voir)
     }) {

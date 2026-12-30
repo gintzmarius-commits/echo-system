@@ -1,5 +1,5 @@
 """De fausses photos pour les essais : un ciel, un astre et des collines, jamais deux fois les mêmes."""
-import colorsys, math, pathlib, random, subprocess, time
+import colorsys, math, os, pathlib, random, shutil, subprocess, time
 
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -31,7 +31,6 @@ def remplir(dossier, n=24, graine=0, depuis=None, pas=9 * 3600):
     """n photos datées, de plus en plus vieilles, et une vidéo si ffmpeg est là."""
     dossier = pathlib.Path(dossier)
     dossier.mkdir(parents=True, exist_ok=True)
-    import os
     depuis = depuis or time.time() - 1800
     for i in range(n):
         t = depuis - pas * i
@@ -43,6 +42,8 @@ def remplir(dossier, n=24, graine=0, depuis=None, pas=9 * 3600):
         im.save(f, quality=86, exif=ex)
         os.utime(f, (t, t))
     f = dossier / "VID_vagues.mp4"
+    if not shutil.which("ffmpeg"):
+        return
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "gradients=s=960x540:d=6:speed=0.03:c0=0x3b1d8f:c1=0xecb4ff:c2=0x2f7bff:n=3", "-f", "lavfi", "-i", "sine=f=330:d=6", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-c:a", "aac", "-shortest", str(f)])
     if f.exists():
         os.utime(f, (depuis - pas * 2.5, depuis - pas * 2.5))

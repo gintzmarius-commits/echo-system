@@ -4,7 +4,7 @@ import { bandeau, dateCourte, deplacerChoix, moment, sansAccent } from "./commun
 import { Eau } from "./eau.js";
 import { ouvrirDocument, son } from "./lecteur.js";
 import { menu } from "./menu.js";
-import { DOUX, NET, REBOND, SORTIE, cadre, cascade, glisser, partir, venir } from "./mouvement.js";
+import { DOUX, NET, REBOND, SORTIE, basculer, cadre, cascade, glisser, partir, venir } from "./mouvement.js";
 import { ouvrirPhoto } from "./photo.js";
 import { vitrer } from "./verre.js";
 
@@ -19,10 +19,13 @@ const genre = (e) => (e.dossier ? "Dossier" : /^image\//.test(e.type) ? "Image" 
 const imagee = (e) => /^(image\/(?!svg|x-icon)|video\/)/.test(e.type);
 const texte = (e) => /^text\/(?!html)|json$|xml$/.test(e.type) || /\.(txt|md|csv|log|json|xml|ini)$/i.test(e.nom);
 
+/** Ce qui s'ouvre dans cette fenêtre. Le reste va à l'appli de Windows. */
+const ici = (e) => !e.dossier && (imagee(e) || texte(e) || /^audio\/|ogg$/.test(e.type));
+
 /* ---- Les deux appareils */
 
 const bulles = Object.fromEntries(APPAREILS.map((ou) => {
-  const toile = el("canvas"), e = el("button", { className: "reserve touche", role: "tab" }, toile, el("span", { className: "verre" }), icone(ou === "pc" ? "Ordinateur" : "Telephone"), el("b"), el("small"));
+  const toile = el("canvas"), e = el("button", { className: "reserve touche", role: "tab" }, toile, vitrer(el("span", { className: "verre" })), icone(ou === "pc" ? "Ordinateur" : "Telephone"), el("b"), el("small"));
   const eau = new Eau(toile);
   e.onclick = () => { eau.remuer(.6, 1.4); choisirAppareil(ou); };
   $("#reserves").append(e);
@@ -71,23 +74,22 @@ const depart = (ou) => (etat[ou].lieux.find((l) => l.genre === "telechargements"
 
 let tenus = null; // ce qu'on traîne : { ou, l }. Au-dessus des autres fenêtres, le navigateur ne dit pas ce que c'est.
 const NOTRE = "application/x-echo";
+// lâché ou abandonné : plus rien n'est visé
+for (const fin of ["drop", "dragend"]) addEventListener(fin, () => document.querySelectorAll(".vise").forEach((x) => { x.dedans = 0; x.classList.remove("vise"); }), true);
 /** Fait d'un élément un endroit où lâcher des fichiers. cible() : { ou, dossier, nom }. */
 function accueillir(e, cible, passe) {
-  let dedans = 0;
+  e.dedans = 0;
   const bon = (ev) => {
     const t = [...ev.dataTransfer.types];
     if (!t.includes(NOTRE) && !t.includes("Files")) return false;
     const c = cible();
     return c && !(tenus && c.ou === tenus.ou && (!c.dossier || tenus.l.some((x) => x.chemin === c.dossier || parent(x.chemin) === c.dossier && !ev.ctrlKey)));
   };
-  e.addEventListener("dragenter", (ev) => { if (bon(ev)) { dedans++; e.classList.add("vise"); passe?.(); } });
-  e.addEventListener("dragleave", (ev) => { if (dedans && --dedans <= 0) e.classList.remove("vise"); });
+  e.addEventListener("dragenter", (ev) => { if (bon(ev)) { e.dedans++; e.classList.add("vise"); passe?.(); } });
+  e.addEventListener("dragleave", (ev) => { if (e.dedans && --e.dedans <= 0) e.classList.remove("vise"); });
   e.addEventListener("dragover", (ev) => { if (!bon(ev)) return; ev.preventDefault(); ev.stopPropagation(); ev.dataTransfer.dropEffect = tenus && tenus.ou === cible().ou && !ev.ctrlKey ? "move" : "copy"; });
   e.addEventListener("drop", async (ev) => {
-    const ok = bon(ev);
-    dedans = 0;
-    e.classList.remove("vise");
-    if (!ok) return;
+    if (!bon(ev)) return;
     ev.preventDefault();
     ev.stopPropagation();
     const c = cible(), t = tenus;
@@ -126,7 +128,7 @@ function apercu(ou, e) {
   else {
     const ext = e.nom.match(/\.([a-z0-9]{1,5})$/i)?.[1];
     if (ext) b.append(el("em", { textContent: ext.toLowerCase() }));
-    if (imagee(e) || /pdf/.test(e.type)) b.append(el("img", { loading: "lazy", draggable: false, src: vignette(ou, e), alt: "", onerror() { this.remove(); } }));
+    if (imagee(e) || /pdf/.test(e.type)) b.append(el("img", { loading: "lazy", draggable: false, src: vignette(ou, e), alt: "", onload: () => b.classList.add("vue"), onerror() { this.remove(); } }));
     if (/^video\//.test(e.type)) b.append(icone("LirePlein", true));
   }
   return b;
@@ -150,16 +152,16 @@ class Panneau {
     this.choisis = new Set();
     this.vue = localStorage.getItem("fichiers-vue") ?? "grille";
     this.tri = localStorage.getItem("fichiers-tri") ?? "nom";
-    const b = (ic, titre, f, plus = "") => el("button", { className: "rond verre touche " + plus, title: titre, ariaLabel: titre, onclick: f }, icone(ic));
+    const b = (ic, titre, f, classe = "touche") => el("button", { className: classe, title: titre, ariaLabel: titre, onclick: f }, icone(ic));
     this.e = el("section", { className: "panneau", ariaLabel: "Dossier" },
       (this.zone = el("div", { className: "zone", tabIndex: -1 }, (this.grille = el("div", { className: "fichiers", role: "listbox", ariaMultiSelectable: "true" })), (this.rien = el("div", { className: "rien", hidden: true })))),
-      el("header", {}, (this.arriere = b("Retour", "Dossier précédent (Alt+←)", () => this.reculer())), (this.fil = el("div", { className: "fil verre", role: "navigation", ariaLabel: "Emplacement" }))),
-      (this.outils = el("footer", {},
-        el("label", { className: "recherche verre" }, icone("Chercher"), (this.champ = el("input", { type: "search", placeholder: "Chercher ici", ariaLabel: "Chercher dans ce dossier" }))),
-        (this.bVue = b("Lignes", "Voir en liste", () => this.changerVue())),
-        b("Permuter", "Trier", (ev) => menu(ev, "Trier", [["nom", "Par nom"], ["date", "Par date"], ["taille", "Par taille"]].map(([t, n]) => [t === this.tri ? "Valider" : "Lignes", n, () => { this.tri = t; localStorage.setItem("fichiers-tri", t); this.montrer(); }]))),
-        b("NouveauDossier", "Nouveau dossier (Ctrl+Maj+N)", () => this.creer()),
-        b("Deux", "Deux dossiers côte à côte", () => deux(), "deux"))),
+      el("header", {}, (this.arriere = b("Retour", "Dossier précédent (Alt+←)", () => this.reculer(), "rond verre touche")), (this.fil = el("div", { className: "fil verre", role: "navigation", ariaLabel: "Emplacement" })),
+        el("div", { className: "outils verre" },
+          b("NouveauDossier", "Nouveau dossier (Ctrl+Maj+N)", () => this.creer(), "touche large"),
+          b("Permuter", "Trier", (ev) => menu(ev, "Trier", this.tris()), "touche large"),
+          (this.bVue = b("Lignes", "Voir en liste", () => this.changerVue())),
+          b("Deux", "Deux dossiers côte à côte", () => deux(), "touche deux"))),
+      (this.outils = el("footer", {}, el("label", { className: "recherche verre" }, icone("Chercher"), (this.champ = el("input", { type: "search", placeholder: "Chercher ici", ariaLabel: "Chercher dans ce dossier" }))))),
       (this.gestes = el("footer", { className: "gestes verre", hidden: true })));
     this.e.querySelectorAll(".verre").forEach(vitrer);
     this.e.addEventListener("pointerdown", () => { if (devant !== this) { devant = this; panneaux.forEach((p) => p.e.classList.toggle("devant", p === this)); etat.ici = this.ou; montrerLieux(); } }, true);
@@ -167,10 +169,11 @@ class Panneau {
     this.champ.onkeydown = (ev) => { if (ev.key === "Escape") { ev.stopPropagation(); this.champ.value = ""; this.champ.blur(); this.chercher(); } };
     accueillir(this.zone, () => (this.chemin ? { ou: this.ou, dossier: this.chemin, nom: "" } : null));
     this.zone.onpointerdown = (ev) => this.lasso(ev);
-    this.zone.oncontextmenu = (ev) => { if (ev.target.closest(".fichier")) return; menu(ev, "Dossier", [presse && ["Ranger", `Coller ${presse.l.length > 1 ? presse.l.length + " éléments" : "« " + presse.l[0].nom + " »"}`, () => this.coller()], ["NouveauDossier", "Nouveau dossier", () => this.creer()], ["Choisi", "Tout choisir", () => this.choisir(this.vus)]]); };
+    this.zone.oncontextmenu = (ev) => { if (ev.target.closest(".fichier")) return; menu(ev, "Dossier", [presse && ["Ranger", `Coller ${presse.l.length > 1 ? presse.l.length + " éléments" : "« " + presse.l[0].nom + " »"}`, () => this.coller()], ["NouveauDossier", "Nouveau dossier", () => this.creer()], ["Choisi", "Tout choisir", () => this.choisir(this.vus)], ["Permuter", "Trier", () => ({ titre: "Trier", texte: "", lignes: this.tris() })]]); };
     this.changerVue(false);
   }
 
+  tris() { return [["nom", "Par nom"], ["date", "Par date"], ["taille", "Par taille"]].map(([t, n]) => [t === this.tri ? "Valider" : "Lignes", n, () => { this.tri = t; localStorage.setItem("fichiers-tri", t); this.montrer(); }]); }
   lieu() {
     const l = etat[this.ou]?.lieux ?? [];
     return l.filter((x) => this.chemin === x.chemin || this.chemin?.startsWith(x.chemin.endsWith(sep(x.chemin)) ? x.chemin : x.chemin + sep(x.chemin))).sort((a, b) => b.chemin.length - a.chemin.length)[0];
@@ -277,25 +280,20 @@ class Panneau {
     for (const x of this.grille.children) x.ariaSelected = String(this.choisis.has(x.e));
     const l = [...this.choisis], n = l.length, vers = AUTRE[this.ou], seul = n === 1 ? l[0] : null;
     const bouton = (ic, titre, f, plus = "") => el("button", { className: "touche " + plus, title: titre, onclick: f }, icone(ic), titre);
-    this.gestes.replaceChildren(
+    if (n) this.gestes.replaceChildren( // vide, elle garde ce qu'elle disait le temps de descendre
       el("p", {}, el("b", { textContent: seul ? seul.nom : `${n} éléments` }), el("span", { textContent: seul?.dossier ? "Dossier" : poids(l.reduce((s, e) => s + (e.taille || 0), 0)) })),
       etat[vers] && bouton(vers === "tel" ? "Telephone" : "Ordinateur", vers === "tel" ? "Envoyer au téléphone" : "Copier sur ce PC", () => this.envoyer()) || "",
       bouton("Poubelle", "Supprimer", () => this.supprimer(), "danger"));
-    const montrer = n > 0;
-    if (this.gestes.hidden !== montrer) return;
     // la barre du bas change de rôle : l'une descend, l'autre monte
-    const [entre, sort] = montrer ? [this.gestes, this.outils] : [this.outils, this.gestes];
-    entre.hidden = false;
-    venir(entre, { translate: "0 120px" }, DOUX);
-    partir(sort, { translate: "0 120px" }, SORTIE).then(() => (sort.hidden = this.gestes.hidden ? false : sort === this.outils) || (sort.hidden = sort === this.gestes ? !this.choisis.size : !!this.choisis.size));
-    if (!montrer) this.gestes.hidden = false;
+    basculer(this.gestes, n > 0, { translate: "0 120px" });
+    basculer(this.outils, !n, { translate: "0 120px" });
   }
 
   menu(ev, x) {
     const l = [...this.choisis], seul = l.length === 1 ? l[0] : null, vers = AUTRE[this.ou];
     menu(ev, seul?.nom ?? `${l.length} éléments`, [
-      seul && [seul.dossier ? "Ouvert" : "Ailleurs", "Ouvrir", () => this.ouvrir(seul, x)],
-      seul && !seul.dossier && ["Ailleurs", "Ouvrir avec Windows", () => this.dehors(seul)],
+      seul && [seul.dossier ? "Ouvert" : genre(seul), "Ouvrir", () => this.ouvrir(seul, x)],
+      seul && ici(seul) && ["Ailleurs", "Ouvrir avec Windows", () => this.dehors(seul)],
       etat[vers] && [vers === "tel" ? "Telephone" : "Ordinateur", vers === "tel" ? "Envoyer au téléphone" : "Copier sur ce PC", () => this.envoyer()],
       ["Copier", "Copier", () => { presse = { ou: this.ou, l, couper: false }; }],
       ["Couper", "Couper", () => { presse = { ou: this.ou, l, couper: true }; }],
@@ -311,7 +309,7 @@ class Panneau {
     return this.agir(async () => { await transferer(this.ou, l.map((e) => e.chemin), autre?.chemin ?? ""); bandeau(autre ? "C'est copié." : vers === "tel" ? "C'est dans les téléchargements du téléphone." : "C'est dans tes téléchargements.", 4000); });
   }
   questionJeter(l) {
-    return { titre: l.length > 1 ? `Supprimer ces ${l.length} éléments ?` : `Supprimer « ${l[0].nom} » ?`, texte: this.ou === "pc" ? "Tu les retrouveras dans la corbeille de Windows." : "Ils restent trente jours dans la corbeille de Fichiers, sur ton téléphone.", lignes: [["Retour", "Annuler", () => {}], ["Poubelle", "Supprimer", () => void this.jeter(l), true]] };
+    return { titre: l.length > 1 ? `Supprimer ces ${l.length} éléments ?` : `Supprimer « ${l[0].nom} » ?`, texte: this.ou === "pc" ? `Tu ${l.length > 1 ? "les" : "le"} retrouveras dans la corbeille de Windows.` : `${l.length > 1 ? "Ils restent" : "Il reste"} trente jours dans la corbeille de Fichiers, sur ton téléphone.`, lignes: [["Retour", "Annuler", () => {}], ["Poubelle", "Supprimer", () => void this.jeter(l), true]] };
   }
   jeter(l) {
     const partis = [...this.grille.children].filter((x) => l.includes(x.e));
@@ -378,7 +376,7 @@ class Panneau {
     const i = x?.querySelector("img");
     if (imagee(e) && i) return ouvrirPhoto(i, e.nom, this.voisines(e));
     const p = { id: e.chemin, nom: e.nom, type: e.type, url: adresse(this.ou, e) };
-    if (texte(e) || /^audio\/|ogg$/.test(e.type)) return ouvrirDocument(p, x, { href: p.url + "&enregistrer", download: e.nom });
+    if (ici(e)) return ouvrirDocument(p, x, { href: p.url + "&enregistrer", download: e.nom });
     return this.dehors(e);
   }
   async dehors(e) {
@@ -471,10 +469,14 @@ addEventListener("keydown", (ev) => {
 
 /* ---- Ce que dit le noyau */
 
+/** Un dossier demandé par une notification ou par Galerie. « tel: » devant s'il est sur le téléphone. */
+const montrerLa = (d) => (d.startsWith("tel:") ? actif().aller("tel", d.slice(4)) : actif().aller("pc", d));
+
 let connecte = null;
 ecouter("fichiers", {
   etat(e) {
     etat.nom.tel = e.nom || "Téléphone";
+    bulles.tel.e.querySelector("b").textContent = etat.nom.tel;
     const o = $("#ouvert");
     o.hidden = !e.relie;
     o.ariaChecked = String(e.ouvert);
@@ -487,7 +489,7 @@ ecouter("fichiers", {
     if (a.fini && a.erreur && a.erreur !== "Annulé") dire(a.erreur);
     if (a.fini) relire();
   },
-  montrer: (d) => actif().aller("pc", d),
+  montrer: (d) => montrerLa(d),
 });
 $("#ouvert").onclick = () => api("ouvert", $("#ouvert").ariaChecked !== "true").catch(dire);
 addEventListener("focus", () => panneaux.forEach((p) => p.lire())); // on revient : un dossier a pu changer
@@ -500,5 +502,6 @@ panneaux.push(new Panneau());
 $("main").insertBefore(panneaux[0].e, $("#bandeau"));
 panneaux[0].e.classList.add("devant");
 const voulu = new URLSearchParams(location.search).get("chemin");
-if (etat.pc) await panneaux[0].aller("pc", voulu || depart("pc"));
+if (voulu) await montrerLa(voulu);
+else if (etat.pc) await panneaux[0].aller("pc", depart("pc"));
 if (localStorage.getItem("fichiers-deux") === "2" && innerWidth > 900) deux(false);

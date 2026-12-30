@@ -1,11 +1,10 @@
 // Lire sans quitter la conversation : les sons dans leur bulle, les vidéos en grand, les PDF et les textes dans une page qui sort de leur bulle.
 import { $, el, icone, image, signe } from "./base.js";
 import { DOUX, REBOND, SORTIE, venir, partir, cascade, cadre } from "./mouvement.js";
-import { ouvrirPhoto } from "./photo.js";
+import { minutes, ouvrirPhoto } from "./photo.js";
 import { tel } from "./commun.js";
 
 export const media = (p) => p.url ?? "/api/media/" + encodeURIComponent(p.id);
-export const minutes = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const BARRES = 34;
 let enCours = null; // un seul à la fois
 
@@ -104,8 +103,12 @@ export async function ouvrirDocument(p, bulle, lien) {
         return img;
       }));
       if (!l.length) throw new Error("Ce PDF ne contient aucune page.");
+    } else if (p.url && /^audio|ogg$/.test(p.type)) {
+      const s = son(p, () => el("p", { className: "discret", textContent: "Ce son ne se lit pas ici." }));
+      page.replaceChildren(s);
+      s.querySelector("button")?.click();
     } else {
-      const t = await tel("texte", { id: p.id });
+      const t = p.url ? await (await fetch(p.url, { headers: { Range: "bytes=0-400000" } })).text() : await tel("texte", { id: p.id });
       if (ouvert !== p.id) return;
       page.replaceChildren(el("pre", { textContent: t }));
     }
@@ -117,6 +120,7 @@ export async function ouvrirDocument(p, bulle, lien) {
 async function fermer() {
   if (!ouvert) return;
   ouvert = null;
+  silence();
   if (origine.isConnected) await partir(boite, depuisLaBulle(), { ...DOUX, duration: 380 });
   else await partir(boite, { translate: "0 100%" }, SORTIE);
   if (!ouvert) boite.hidden = true;

@@ -114,7 +114,7 @@ func (n *noyau) web() http.Handler {
 
 	// Ouvre une autre fenêtre de la suite, ou la remet devant. num : à qui écrire.
 	mux.HandleFunc("POST /api/ouvrir", func(w http.ResponseWriter, r *http.Request) {
-		var p struct{ App, Num string }
+		var p struct{ App, Num, Chemin string }
 		err := json.NewDecoder(r.Body).Decode(&p)
 		if err == nil && p.App == "maps" {
 			repondreJSON(w, true, ouvrirMaps())
@@ -127,7 +127,12 @@ func (n *noyau) web() http.Handler {
 		if p.Num != "" {
 			n.diffuser("ecrire", p.Num) // si Messages est déjà ouvert
 		}
-		err = lancer(p.App, "--num", p.Num)
+		if p.Chemin != "" && p.App == "fichiers" {
+			n.diffuser("montrer", p.Chemin)
+			err = lancer(p.App, "--chemin", p.Chemin)
+		} else {
+			err = lancer(p.App, "--num", p.Num)
+		}
 		if err != nil {
 			log.Print("ouverture : ", err)
 			err = fmt.Errorf("%s ne s'ouvre pas. Réinstalle Echo-system.", titres[p.App])

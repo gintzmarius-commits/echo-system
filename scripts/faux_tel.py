@@ -10,6 +10,8 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from PIL import Image, ImageDraw, ImageFont
 
+import faux_fichiers
+
 CODE = json.loads(base64.urlsafe_b64decode(sys.argv[1][6:] + "=="))
 POUSSE = sys.argv[2]
 H, J = 3600e3, 24 * 3600e3
@@ -143,6 +145,10 @@ async def main():
                 await envoyer({"ev": "appels", "p": appels()})
 
         def repondre(q, a):
+            if q in ("transfert", "reponse"):
+                return True
+            if q.startswith("fichiers."):
+                return faux_fichiers.repondre(q[9:], a)
             if q == "fils":
                 return sorted((resume(i) for i in FILS), key=lambda f: -f["date"])
             if q == "messages":

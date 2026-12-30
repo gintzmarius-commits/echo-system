@@ -49,9 +49,9 @@ try:
     remplir(tel, 40, 0)
     (tel / "notes.txt").write_text("Pain, lait, oranges.\n")
     (tel / "film.bin").write_bytes(os.urandom(3 << 20))
+    adb("shell", f"mkdir -p {MEMOIRE}/DCIM/Camera {MEMOIRE}/Download {MEMOIRE}/Pictures/Screenshots {MEMOIRE}/Documents")
     for f in tel.iterdir():
         adb("push", "-a", str(f), f"{MEMOIRE}/DCIM/Camera/" if f.suffix in (".jpg", ".mp4") else f"{MEMOIRE}/Download/")
-    adb("shell", f"mkdir -p {MEMOIRE}/Pictures/Screenshots")
     remplir("/tmp/tel-captures", 5, 900, pas=50 * 3600)
     for f in pathlib.Path("/tmp/tel-captures").glob("*.jpg"):
         adb("push", "-a", str(f), f"{MEMOIRE}/Pictures/Screenshots/")

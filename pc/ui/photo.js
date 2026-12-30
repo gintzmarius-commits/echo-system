@@ -161,7 +161,7 @@ addEventListener("resize", () => boite.hidden || !origine || mesurer(grande.natu
 /* ---- La barre de lecture. Elle se retire pendant la vidéo quand la souris ne bouge plus. */
 
 const [jouer, muet] = barre.querySelectorAll("button"), compte = barre.querySelector("span");
-const minutes = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+export const minutes = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 function avancer() {
   const d = film.duration || 0;
   if (!temps.matches(":active")) temps.value = d ? film.currentTime / d : 0;

@@ -9,7 +9,7 @@ SetCompressor /SOLID lzma
 !define MUI_ICON "winres\echo-system.ico"
 !define CLE "Software\Microsoft\Windows\CurrentVersion\Uninstall\Echo-system"
 !define MUI_WELCOMEPAGE_TITLE "Echo-system"
-!define MUI_WELCOMEPAGE_TEXT "Cette suite installe Echo-system, Messages, Contacts et Téléphone for Windows.$\r$\n$\r$\nClique sur Installer pour commencer."
+!define MUI_WELCOMEPAGE_TEXT "Cette suite installe Echo-system, Messages, Contacts, Téléphone, Fichiers et Galerie for Windows.$\r$\n$\r$\nClique sur Installer pour commencer."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN
@@ -30,6 +30,8 @@ FunctionEnd
   nsExec::Exec 'taskkill /F /IM messages.exe'
   nsExec::Exec 'taskkill /F /IM contacts.exe'
   nsExec::Exec 'taskkill /F /IM telephone.exe'
+  nsExec::Exec 'taskkill /F /IM fichiers.exe'
+  nsExec::Exec 'taskkill /F /IM galerie.exe'
   nsExec::Exec 'taskkill /F /IM maps.exe'
   nsExec::Exec 'taskkill /F /IM echo-mains-libres.exe'
   Sleep 1500 ; Windows libère les fichiers un peu après
@@ -56,15 +58,21 @@ Section
   File "..\out\messages.exe"
   File "..\out\contacts.exe"
   File "..\out\telephone.exe"
+  File "..\out\fichiers.exe"
+  File "..\out\galerie.exe"
   WriteUninstaller "$INSTDIR\desinstaller.exe"
   CreateShortcut "$SMPROGRAMS\Echo-system.lnk" "$INSTDIR\echo-system.exe"
   CreateShortcut "$SMPROGRAMS\Messages for Windows.lnk" "$INSTDIR\messages.exe"
   CreateShortcut "$SMPROGRAMS\Contacts for Windows.lnk" "$INSTDIR\contacts.exe"
   CreateShortcut "$SMPROGRAMS\Téléphone for Windows.lnk" "$INSTDIR\telephone.exe"
+  CreateShortcut "$SMPROGRAMS\Fichiers for Windows.lnk" "$INSTDIR\fichiers.exe"
+  CreateShortcut "$SMPROGRAMS\Galerie for Windows.lnk" "$INSTDIR\galerie.exe"
   CreateShortcut "$DESKTOP\Echo-system.lnk" "$INSTDIR\echo-system.exe"
   CreateShortcut "$DESKTOP\Messages for Windows.lnk" "$INSTDIR\messages.exe"
   CreateShortcut "$DESKTOP\Contacts for Windows.lnk" "$INSTDIR\contacts.exe"
   CreateShortcut "$DESKTOP\Téléphone for Windows.lnk" "$INSTDIR\telephone.exe"
+  CreateShortcut "$DESKTOP\Fichiers for Windows.lnk" "$INSTDIR\fichiers.exe"
+  CreateShortcut "$DESKTOP\Galerie for Windows.lnk" "$INSTDIR\galerie.exe"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "Echo-system" '"$INSTDIR\echo-system.exe" --noyau'
   WriteRegStr HKLM "${CLE}" "DisplayName" "Echo-system"
   WriteRegStr HKLM "${CLE}" "DisplayVersion" "${VERSION}"
@@ -98,6 +106,8 @@ Section Uninstall
   Delete "$INSTDIR\messages.exe"
   Delete "$INSTDIR\contacts.exe"
   Delete "$INSTDIR\telephone.exe"
+  Delete "$INSTDIR\fichiers.exe"
+  Delete "$INSTDIR\galerie.exe"
   Delete "$INSTDIR\echo-mains-libres.exe"
   Delete "$INSTDIR\pose.txt"
   Delete "$INSTDIR\desinstaller.exe"
@@ -106,10 +116,14 @@ Section Uninstall
   Delete "$SMPROGRAMS\Messages for Windows.lnk"
   Delete "$SMPROGRAMS\Contacts for Windows.lnk"
   Delete "$SMPROGRAMS\Téléphone for Windows.lnk"
+  Delete "$SMPROGRAMS\Fichiers for Windows.lnk"
+  Delete "$SMPROGRAMS\Galerie for Windows.lnk"
   Delete "$DESKTOP\Echo-system.lnk"
   Delete "$DESKTOP\Messages for Windows.lnk"
   Delete "$DESKTOP\Contacts for Windows.lnk"
   Delete "$DESKTOP\Téléphone for Windows.lnk"
+  Delete "$DESKTOP\Fichiers for Windows.lnk"
+  Delete "$DESKTOP\Galerie for Windows.lnk"
   DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "Echo-system"
   DeleteRegKey HKLM "${CLE}"
 SectionEnd
