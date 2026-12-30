@@ -74,6 +74,7 @@ class EssaiActivity : Activity() {
 
     /** De la musique comme en joue Spotify : une session qu'on peut mettre en pause. */
     private fun musique() {
+        session?.let { return it.controller.transportControls.play() } // une seule musique : sinon, en couper une laisserait jouer les autres
         val son = ShortArray(44100) { (3000 * sin(it * .05)).toInt().toShort() }
         val piste = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()).setTransferMode(AudioTrack.MODE_STATIC)
             .setAudioFormat(AudioFormat.Builder().setSampleRate(44100).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()).setBufferSizeInBytes(son.size * 2).build()
