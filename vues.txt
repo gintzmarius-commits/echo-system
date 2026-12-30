@@ -1,0 +1,53 @@
+ouverture : 3929 ms
+ouverture : 0 ms
+carte : /reverse?lang=fr&lat=52.517050&lon=13.386900&limit=1 Echo-maps/0.11.0 (+https://github.com/gintzmarius-commits/echo-system)
+carte : /api/interpreter data=%5Bout%3Ajson%5D%5Btimeout%3A15%5D%3Bnode%281001%29%3Bout%20tags%3B Echo-maps/0.11.0 (+https://github.com/gintzmarius-commits/echo-system)
+capture 1-lieu
+ok : horaires et site
+ok : touché Effacer
+carte : /api?lang=fr&lat=52.517050&lon=13.386900&q=fe&limit=8&zoom=15 Echo-maps/0.11.0 (+https://github.com/gintzmarius-commits/echo-system)
+carte : /api?lang=fr&lat=52.517050&lon=13.386900&q=fer&limit=8&zoom=15 Echo-maps/0.11.0 (+https://github.com/gintzmarius-commits/echo-system)
+carte : /api?lang=fr&lat=52.517050&lon=13.386900&q=fern&limit=8&zoom=15 Echo-maps/0.11.0 (+https://github.com/gintzmarius-commits/echo-system)
+carte : /api?lang=fr&lat=52.517050&lon=13.386900&q=fernse&limit=8&zoom=15 Echo-maps/0.11.0 (+https://github.com/gintzmarius-commits/echo-system)
+carte : /api?lang=fr&lat=52.517050&lon=13.386900&q=fernse&limit=8&zoom=15 Echo-maps/0.11.0 (+https://github.com/gintzmarius-commits/echo-system)
+carte : /api?lang=fr&lat=52.517050&lon=13.386900&q=fernseh&limit=8&zoom=15 Echo-maps/0.11.0 (+https://github.com/gintzmarius-commits/echo-system)
+capture 2-recherche
+ok : touché Fernsehturm
+carte : /api/interpreter data=%5Bout%3Ajson%5D%5Btimeout%3A15%5D%3Bnode%281006%29%3Bout%20tags%3B Echo-maps/0.11.0 (+https://github.com/gintzmarius-commits/echo-system)
+capture 3-fiche
+ok : touché Itinéraire
+carte : /route {"locations":[{"lat":52.5163,"lon":13.3779},{"lat":52.52082,"lon":13.40945}],"costing":"auto","language":"fr-FR","units":"kilometers"} Echo-maps/0.11.0 (+https://github.com/gintzmarius-commits/echo-system)
+capture 4-itineraire
+ok : touché À pied
+carte : /route {"locations":[{"lat":52.5163,"lon":13.3779},{"lat":52.52082,"lon":13.40945}],"costing":"pedestrian","language":"fr-FR","units":"kilometers"} Echo-maps/0.11.0 (+https://github.com/gintzmarius-commits/echo-system)
+capture 5-a-pied
+ok : touché En voiture
+carte : /route {"locations":[{"lat":52.5163,"lon":13.3779},{"lat":52.52082,"lon":13.40945}],"costing":"auto","language":"fr-FR","units":"kilometers"} Echo-maps/0.11.0 (+https://github.com/gintzmarius-commits/echo-system)
+ok : touché Démarrer
+capture 6-depart
+capture 7-en-route
+ok : la voix annonce les manœuvres
+carte : /route {"locations":[{"lat":52.5206852,"lon":13.4055862},{"lat":52.52082,"lon":13.40945}],"costing":"auto","language":"fr-FR","units":"kilometers"} Echo-maps/0.11.0 (+https://github.com/gintzmarius-commits/echo-system)
+ok : un nouveau chemin quand on se trompe
+capture 8-nouveau-chemin
+capture 9-arrive
+ok : touché Terminer
+carte : /reverse?lang=fr&lat=52.520820&lon=13.409448&osm_tag=amenity%3Apharmacy&limit=20&radius=15 Echo-maps/0.11.0 (+https://github.com/gintzmarius-commits/echo-system)
+ok : touché Pharmacies
+capture 10-pharmacies
+capture 11-nuit
+ok : touché Retour
+ok : touché Ma position
+capture 12-ma-position
+ok : le noyau répond
+2026/12/30 05:38:20 téléphone connecté : Wi-Fi
+2026/12/30 05:38:20 téléphone connecté : Bluetooth
+ok : téléphone relié
+ok : le PC sait où est le téléphone
+ok : même quand Echo-maps n'est plus à l'écran
+capture 14-goutte
+carte : /reverse?lang=fr&lat=52.516720&lon=13.394700&limit=1 Echo-maps/0.11.0 (+https://github.com/gintzmarius-commits/echo-system)
+carte : /api/interpreter data=%5Bout%3Ajson%5D%5Btimeout%3A15%5D%3Bnode%281004%29%3Bout%20tags%3B Echo-maps/0.11.0 (+https://github.com/gintzmarius-commits/echo-system)
+capture 15-envoye
+TOUT EST BON
+capture 99-fin
