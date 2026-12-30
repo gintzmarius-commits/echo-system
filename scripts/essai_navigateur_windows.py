@@ -108,6 +108,7 @@ try:
     print("TOUT EST BON")
 finally:
     capture("fin")
+    print(subprocess.run(["tasklist", "/FI", "IMAGENAME eq navigateur.exe"], capture_output=True, text=True).stdout)
     for f in ("navigateur.exe", "echo-system.exe"):
         subprocess.run(["taskkill", "/F", "/T", "/IM", f], capture_output=True)
     tel.kill()

@@ -642,7 +642,9 @@ func naviguer(jeton, adresse string) {
 	// la même classe que nos autres fenêtres : relancer l'appli la retrouve et la remet devant
 	c := classeFenetre{proc: proc, instance: inst, icone: icone, petite: icone, curseur: fleche, fond: brosse, nom: u16("webview")}
 	c.taille = uint32(unsafe.Sizeof(c))
-	pRegisterClass.Call(uintptr(unsafe.Pointer(&c)))
+	if r, _, err := pRegisterClass.Call(uintptr(unsafe.Pointer(&c))); r == 0 {
+		log.Print("classe : ", err)
+	}
 	cadre := classeFenetre{proc: windows.NewCallback(func(h, msg, wp, lp uintptr) uintptr { r, _, _ := pDefWindowProc.Call(h, msg, wp, lp); return r }), instance: inst, curseur: fleche, fond: brosse, nom: u16("EchoPage")}
 	cadre.taille = uint32(unsafe.Sizeof(cadre))
 	pRegisterClass.Call(uintptr(unsafe.Pointer(&cadre)))
@@ -651,7 +653,11 @@ func naviguer(jeton, adresse string) {
 	ecranL, _, _ := pMetrique.Call(0)
 	ecranH, _, _ := pMetrique.Call(1)
 	l, h := min(1240*dpi/96, ecranL*94/100), min(800*dpi/96, ecranH*90/100)
-	f.hwnd, _, _ = pCreateWindow.Call(0, uintptr(unsafe.Pointer(c.nom)), uintptr(unsafe.Pointer(u16(titres["navigateur"]))), styleFenetre, (ecranL-l)/2, (ecranH-h)/2, l, h, 0, 0, inst, 0)
+	var err error
+	f.hwnd, _, err = pCreateWindow.Call(0, uintptr(unsafe.Pointer(c.nom)), uintptr(unsafe.Pointer(u16(titres["navigateur"]))), styleFenetre, (ecranL-l)/2, (ecranH-h)/2, l, h, 0, 0, inst, 0)
+	if f.hwnd == 0 {
+		log.Print("fenêtre : ", err)
+	}
 	if modeSombre() {
 		oui := int32(1)
 		pDwmAttribut.Call(f.hwnd, 20, uintptr(unsafe.Pointer(&oui)), 4) // la barre de titre aussi
@@ -670,6 +676,7 @@ func naviguer(jeton, adresse string) {
 				rater(dossierDonnees, erreur)
 				return
 			}
+			log.Print("moteur prêt : ", dossierDonnees)
 			enCom(e).appeler(1)
 			suite(enCom(e))
 		}))
@@ -719,6 +726,7 @@ func naviguer(jeton, adresse string) {
 	for {
 		r, _, _ := pGetMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
 		if int32(r) <= 0 {
+			log.Print("fin : ", int32(r), " ", m.wp)
 			return
 		}
 		pTranslate.Call(uintptr(unsafe.Pointer(&m)))
