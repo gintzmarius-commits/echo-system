@@ -419,6 +419,9 @@ func (f *fenetreWeb) ouvrir(adresse string, devant bool, pour func(*com)) *ongle
 			return
 		}
 		c.appeler(1)
+		if o.id == 1 {
+			etape("première page")
+		}
 		o.ctl = c
 		o.vue = c.objet(25)
 		f.preparer(o)
@@ -679,6 +682,7 @@ func (f *fenetreWeb) recevoir(b string) {
 	}
 	switch p.M {
 	case "pret":
+		etape("interface")
 		f.envoyer(map[string]any{"m": "bonjour", "deja": len(f.onglets) > 0})
 		f.direOnglets()
 		for _, o := range f.onglets {
@@ -745,6 +749,11 @@ func (f *fenetreWeb) echelle() float64 {
 	return float64(max(d, 96)) / 96
 }
 
+var lance = time.Now()
+
+// etape note dans le journal le temps qu'il a fallu pour en arriver là : c'est là qu'on regarde quand l'appli s'ouvre lentement.
+func etape(quoi string) { log.Printf("%s : %d ms", quoi, time.Since(lance).Milliseconds()) }
+
 // naviguer ouvre la fenêtre du navigateur, et attend qu'on la ferme.
 // Une adresse demandée part tout de suite, sans attendre l'interface.
 func naviguer(jeton, adresse string) {
@@ -754,6 +763,7 @@ func naviguer(jeton, adresse string) {
 		log.SetOutput(j)
 		debug.SetCrashOutput(j, debug.CrashOptions{})
 	}
+	etape("fenêtre")
 	windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED)
 	f := &fenetreWeb{travaux: make(chan func(), 256), aOuvrir: adresse, traqueurs: true}
 	inst, _, _ := pGetModule.Call(0)
@@ -895,6 +905,7 @@ func naviguer(jeton, adresse string) {
 		f.ui.direTexte(5, "http://127.0.0.1:"+portLocal+"/entrer?"+url.Values{"jeton": {jeton}, "app": {"navigateur"}}.Encode())
 	}
 	environnement("sites", func(e *com) {
+		etape("moteur")
 		f.web = e
 		if pageSure(f.aOuvrir) {
 			f.ouvrir(f.aOuvrir, true, nil)

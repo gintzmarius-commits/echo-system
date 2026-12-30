@@ -114,7 +114,7 @@ try:
     capture(SORTIE, "08-revenue")
     n = voir("10.0.2.2")
     with Ralenti(SORTIE, "glisse"):
-        adb("shell", "input", "swipe", "760", str(n[2]), "440", str(n[2]), "420")
+        adb("shell", "input", "swipe", "760", str(n[2]), "380", str(n[2]), "420")
         time.sleep(7)
     voir("Ce soir, Jupiter*")
     with Film(SORTIE, "tire"):
