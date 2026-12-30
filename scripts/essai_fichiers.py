@@ -161,7 +161,7 @@ try:
     print("fluidité, galerie :", fluidite(lambda: [adb("shell", "input", "swipe", "540", "1800", "540", "500", "180") for _ in range(3)]))
     capture(SORTIE, "10-galerie-bas")
     ouvrir("GalerieActivity")
-    p = next(e for e in elements() if e[0].startswith("Photo du"))
+    p = next(e for e in elements() if e[0].startswith("Photo du") and 900 < e[2] < 1600)
     with Film(SORTIE, "photo"):
         adb("shell", "input", "tap", str(p[1]), str(p[2]))
         time.sleep(2)
@@ -170,6 +170,7 @@ try:
         adb("shell", "input", "swipe", "900", "1100", "150", "1100", "160")
         time.sleep(1.5)
     capture(SORTIE, "11-photo")
+    voir("Envoyer sur le PC")
     retour()
     toucher("Albums")
     voir("Appareil photo")
