@@ -319,7 +319,7 @@ fun BoxScope.Feuille(d: Decor, ouverte: Boolean, fermer: () -> Unit, contenu: @C
     }
     if (!la) return
     BackHandler(ouverte, fermer)
-    if (ouverte) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { android.util.Log.i("Echo", "voile d'une feuille"); fermer() } })
+    if (ouverte) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { fermer() } })
     Column(
         Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = y.value * size.height }
             .imePadding().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth()
@@ -486,14 +486,3 @@ fun <T : Any> Pages(pile: Pile<T>, contenu: @Composable (T) -> Unit) {
 }
 
 fun Context.dire(texte: String) = Toast.makeText(this, texte, Toast.LENGTH_LONG).show()
-
-fun Modifier.espion(nom: String): Modifier = pointerInput(nom) {
-    awaitPointerEventScope {
-        while (true) {
-            val e = awaitPointerEvent(PointerEventPass.Initial)
-            if (e.type != androidx.compose.ui.input.pointer.PointerEventType.Move) android.util.Log.i("Echo", "espion $nom ${e.type} ${e.changes.map { "${it.position} ${it.pressed} ${it.isConsumed}" }}")
-            val f = awaitPointerEvent(PointerEventPass.Final)
-            if (f.type != androidx.compose.ui.input.pointer.PointerEventType.Move) android.util.Log.i("Echo", "espion $nom fin ${f.type} ${f.changes.map { "${it.pressed} ${it.isConsumed}" }}")
-        }
-    }
-}

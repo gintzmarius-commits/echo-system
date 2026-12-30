@@ -69,7 +69,7 @@ abstract class Activite : Socle() {
         CompositionLocalProvider(LocalActivite provides this) {
             val tout = rememberDecor()
             val transferts by SurPC.transferts.collectAsState()
-            Box(Modifier.fillMaxSize().espion("racine")) {
+            Box(Modifier.fillMaxSize()) {
                 // Ce que la goutte d'une annonce laisse voir : la page entière, verre compris. Enregistré seulement tant qu'elle est là.
                 Box(if (annonces.ici != null || transferts.isNotEmpty()) Modifier.fillMaxSize().decor(tout) else Modifier.fillMaxSize()) {
                     Pages(pile) { r ->

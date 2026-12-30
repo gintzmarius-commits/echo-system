@@ -211,7 +211,6 @@ fun AccueilNavigateur() {
     LaunchedEffect(o) { replie = false; trouver = false }
 
     fun versGrille() {
-        android.util.Log.i("Echo", "grille demandée")
         grille = true
         portee.launch { withFrameNanos { }; withFrameNanos { }; vitrine.animateTo(1f, REBOND); t.photographier() }
     }
@@ -243,17 +242,17 @@ fun AccueilNavigateur() {
         val cachee = animateFloatAsState(if (clavier || t.plein != null || trouver) 1f else 0f, spring(.85f, 420f), label = "barre")
         val dessus by remember { androidx.compose.runtime.derivedStateOf { vitrine.value > .5f } }
         Teinte(0, false, sombre) { Row(
-            Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = cachee.value * 160.dp.toPx() + repli.value * 6.dp.toPx() }.arrivee(y = 120.dp).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().height(54.dp).espion("barre"),
+            Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = cachee.value * 160.dp.toPx() + repli.value * 6.dp.toPx() }.arrivee(y = 120.dp).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().height(54.dp),
             Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
         ) {
-            fun Modifier.rentre(sens: Float) = graphicsLayer { translationX = sens * 62.dp.toPx() * repli.value; val k = (1f - repli.value).coerceIn(0f, 1.1f); scaleX = k; scaleY = k }
+            fun Modifier.rentre(sens: Float) = graphicsLayer { translationX = sens * 62.dp.toPx() * repli.value; val k = (1f - repli.value).coerceIn(0f, 1.1f); scaleX = k; scaleY = k } // réduits à rien, ils ne se touchent plus
             if (dessus) BoutonVerre(d, Icones.Poubelle, "Tout fermer", Modifier.rentre(1f), 54.dp) { a.toutFermer = true }
-            else BoutonVerre(d, Icones.Lignes, "Menu", Modifier.rentre(1f), 54.dp, actif = !replie) { android.util.Log.i("Echo", "clic menu"); menu = true }
+            else BoutonVerre(d, Icones.Lignes, "Menu", Modifier.rentre(1f), 54.dp) { android.util.Log.i("Echo", "clic menu replie=$replie repli=${repli.value}"); menu = true }
             Pilule(d, t, o, dessus, repli = { repli.value }, taille = taille, glisse = glisse, vitrine = vitrine, Modifier.weight(1f),
                 grille = { grille = true }, versGrille = ::versGrille, versPage = { versPage() }, deplier = { replie = false },
             ) { if (dessus) { t.nouveau(); versPage() } else if (replie) replie = false else palette = true }
             val g = rememberGoutte()
-            Box(Modifier.rentre(-1f).fluide(g, dessus || !replie) { if (dessus) versPage() else versGrille() }.size(54.dp).verre(d, flou = 2.dp, goutte = g).semantics { contentDescription = if (dessus) "Revenir à la page" else "Onglets" }, Alignment.Center) {
+            Box(Modifier.rentre(-1f).fluide(g) { if (dessus) versPage() else versGrille() }.size(54.dp).verre(d, flou = 2.dp, goutte = g).semantics { contentDescription = if (dessus) "Revenir à la page" else "Onglets" }, Alignment.Center) {
                 if (dessus) Icone(Icones.Valider, null, taille = 25.dp)
                 else Box(Modifier.size(24.dp).border(2.dp, couleurs.texte, RoundedCornerShape(8.dp)), Alignment.Center) { Texte("${t.onglets.size}", style = Style.mini, graisse = FontWeight.Bold, taille = if (t.onglets.size > 9) 10.sp else 12.5.sp, lignes = 1) }
             }
@@ -290,7 +289,7 @@ fun AccueilNavigateur() {
 
         val couleurPage = if (maison) Color.Transparent else teinte
         Box(
-            Modifier.fillMaxSize().espion("page").onSizeChanged { taille = it }.onGloballyPositioned { racine = it }.graphicsLayer {
+            Modifier.fillMaxSize().onSizeChanged { taille = it }.onGloballyPositioned { racine = it }.graphicsLayer {
                 val p = vitrine.value
                 translationX = glisse.value
                 // la page rentre dans sa carte, ou en sort

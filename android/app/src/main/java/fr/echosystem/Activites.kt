@@ -201,7 +201,6 @@ class NavigateurActivity : Activite() {
     }
 
     override fun onResume() { super.onResume(); toile.reprise(); voirDefaut() }
-    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean { val r = super.dispatchTouchEvent(e); if (e.action != 2) android.util.Log.i("Echo", "touche ${e.action} ${e.x} ${e.y} : $r"); return r }
     override fun onPause() { super.onPause(); toile.pause() }
     override fun onDestroy() { super.onDestroy(); if (isFinishing) toile.detruire() }
 
