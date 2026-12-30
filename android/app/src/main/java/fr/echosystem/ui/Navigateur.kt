@@ -243,12 +243,12 @@ fun AccueilNavigateur() {
         val cachee = animateFloatAsState(if (clavier || t.plein != null || trouver) 1f else 0f, spring(.85f, 420f), label = "barre")
         val dessus by remember { androidx.compose.runtime.derivedStateOf { vitrine.value > .5f } }
         Teinte(0, false, sombre) { Row(
-            Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = cachee.value * 160.dp.toPx() + repli.value * 6.dp.toPx() }.arrivee(y = 120.dp).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().height(54.dp),
+            Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = cachee.value * 160.dp.toPx() + repli.value * 6.dp.toPx() }.arrivee(y = 120.dp).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().height(54.dp).espion("barre"),
             Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
         ) {
             fun Modifier.rentre(sens: Float) = graphicsLayer { translationX = sens * 62.dp.toPx() * repli.value; val k = (1f - repli.value).coerceIn(0f, 1.1f); scaleX = k; scaleY = k }
             if (dessus) BoutonVerre(d, Icones.Poubelle, "Tout fermer", Modifier.rentre(1f), 54.dp) { a.toutFermer = true }
-            else BoutonVerre(d, Icones.Lignes, "Menu", Modifier.rentre(1f), 54.dp, actif = !replie) { menu = true }
+            else BoutonVerre(d, Icones.Lignes, "Menu", Modifier.rentre(1f), 54.dp, actif = !replie) { android.util.Log.i("Echo", "clic menu"); menu = true }
             Pilule(d, t, o, dessus, repli = { repli.value }, taille = taille, glisse = glisse, vitrine = vitrine, Modifier.weight(1f),
                 grille = { grille = true }, versGrille = ::versGrille, versPage = { versPage() }, deplier = { replie = false },
             ) { if (dessus) { t.nouveau(); versPage() } else if (replie) replie = false else palette = true }
@@ -290,7 +290,7 @@ fun AccueilNavigateur() {
 
         val couleurPage = if (maison) Color.Transparent else teinte
         Box(
-            Modifier.fillMaxSize().onSizeChanged { taille = it }.onGloballyPositioned { racine = it }.graphicsLayer {
+            Modifier.fillMaxSize().espion("page").onSizeChanged { taille = it }.onGloballyPositioned { racine = it }.graphicsLayer {
                 val p = vitrine.value
                 translationX = glisse.value
                 // la page rentre dans sa carte, ou en sort
@@ -455,7 +455,7 @@ private fun Pilule(
                 else if (o.url.isEmpty()) Icone(Icones.Chercher, null, couleur = couleurs.doux, taille = 19.dp)
                 else Site(t, o.url, 21.dp, b = o.icone)
                 Texte(nom, Modifier.weight(1f, false), if (repli() > .5f) Style.petit else Style.nom, if (o.url.isEmpty() && !dessus) couleurs.doux else couleurs.texte, 1)
-                if (clair && !dessus && repli() < .5f) Texte("non chiffré", style = Style.mini, couleur = couleurs.rouge, lignes = 1)
+                if (clair && !dessus && repli() < .5f) Texte("non sécurisé", style = Style.mini, couleur = couleurs.rouge, lignes = 1)
             }
         }
     }

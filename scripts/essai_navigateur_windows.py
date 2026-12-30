@@ -89,6 +89,22 @@ try:
     touches(CTRL, "B")
     capture("9-replie")
     touches(CTRL, "B")
+    # une page qui en ouvre une autre : un onglet de plus, à côté
+    nav("ouvrir", url=SITE + "/ailleurs")
+    attendre("ouverte par le noyau", lambda: "Ailleurs" in session(), 30)
+    time.sleep(2)
+    r = ctypes.wintypes.RECT()
+    u.GetWindowRect(fenetre(), ctypes.byref(r))
+    u.SetCursorPos((r.left + r.right) // 2 + 100, (r.top + r.bottom) // 2)
+    for e in (2, 4):
+        u.mouse_event(e, 0, 0, 0, 0)
+        time.sleep(.1)
+    attendre("un lien vers une autre fenêtre ouvre un onglet", lambda: session()[-2:] == ["Ailleurs", "Pignon"], 30)
+    capture("9b-ailleurs")
+    touches(CTRL, "W")
+    touches(CTRL, "W")
+    attendre("fermés", lambda: session() == ["La Criée", "Observatoire"], 30)
+    touches(CTRL, "1")
     # le téléphone et le PC
     nav("envoyer", url=SITE + "/mer", titre="La Criée")
     attendre("la page part sur le téléphone", lambda: "/mer" in (SORTIE / "nav-tel.txt").read_text())

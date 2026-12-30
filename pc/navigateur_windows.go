@@ -501,9 +501,6 @@ func (f *fenetreWeb) recevoir(b string) {
 	if o == nil {
 		o = f.ici
 	}
-	if p.M != "montrer" && p.M != "cadre" {
-		log.Print("ordre : ", p.M)
-	}
 	switch p.M {
 	case "pret":
 		f.envoyer(map[string]any{"m": "bonjour", "url": f.aOuvrir})
@@ -672,7 +669,6 @@ func naviguer(jeton, adresse string) {
 				rater(dossierDonnees, erreur)
 				return
 			}
-			log.Print("moteur prêt : ", dossierDonnees)
 			enCom(e).appeler(1)
 			suite(enCom(e))
 		}))
@@ -688,7 +684,6 @@ func naviguer(jeton, adresse string) {
 					rater("interface", erreur)
 					return
 				}
-				log.Print("interface prête")
 				f.uiCtl = enCom(ctl)
 				f.uiCtl.appeler(1)
 				f.ui = f.uiCtl.objet(25)
@@ -715,7 +710,6 @@ func naviguer(jeton, adresse string) {
 				f.uiCtl.appeler(4, 1)
 				f.ui.direTexte(5, "http://127.0.0.1:"+portLocal+"/entrer?"+url.Values{"jeton": {jeton}, "app": {"navigateur"}}.Encode())
 				f.uiCtl.appeler(12, 0)
-				log.Print("interface demandée")
 			}))
 		})
 	})
@@ -724,7 +718,6 @@ func naviguer(jeton, adresse string) {
 	for {
 		r, _, _ := pGetMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
 		if int32(r) <= 0 {
-			log.Print("fin : ", int32(r), " ", m.wp)
 			return
 		}
 		pTranslate.Call(uintptr(unsafe.Pointer(&m)))
