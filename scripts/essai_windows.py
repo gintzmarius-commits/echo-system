@@ -1,9 +1,9 @@
 """Essai de la version installée sur un vrai Windows, avec un faux téléphone."""
-import ctypes, ctypes.wintypes, pathlib, subprocess, sys, tempfile, time, winreg
+import ctypes, ctypes.wintypes, pathlib, subprocess, sys, tempfile, time, urllib.request, winreg
 
 from PIL import ImageGrab
 
-from pc import api, attendre, dossier
+from pc import URL, api, attendre, dossier, jeton
 
 SORTIE = pathlib.Path("captures")
 SORTIE.mkdir(exist_ok=True)
@@ -156,6 +156,10 @@ attendre("puis coupée de nouveau", lambda: banniere() == 0)
 # Un essai ne demande rien au vrai serveur de cartes : la fenêtre s'ouvre, sa carte reste vide. Le reste d'Echo-maps est essayé avec faux_carte.py.
 with open(r"C:\Windows\System32\drivers\etc\hosts", "a") as h:
     h.write("\n127.0.0.1 tiles.versatiles.org\n")
+# Go suit les types de fichiers déclarés dans Windows : une fenêtre dont un module part comme du texte reste vide.
+for m in ("maps.js", "carte/maplibre-gl.js", "carte/maplibre-gl-worker.js"):
+    t = urllib.request.urlopen(urllib.request.Request(f"{URL}/{m}", headers={"Cookie": "echo=" + jeton()})).headers["Content-Type"]
+    assert "javascript" in t, (m, t)
 for i, app in enumerate(("messages", "contacts", "telephone", "maps")):
     assert api("ouvrir", {"app": app}) is True
     time.sleep(10)

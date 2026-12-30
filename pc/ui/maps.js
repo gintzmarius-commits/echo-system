@@ -5,7 +5,7 @@ import { DOUX, NET, REBOND, basculer, cascade, venir } from "./mouvement.js";
 import { appeler, bandeau, heure, joliNumero, tel } from "./commun.js";
 import { menu } from "./menu.js";
 import { vitrer } from "./verre.js";
-import { LngLatBounds, Map as Carte, Marker, setWorkerUrl } from "./carte/maplibre-gl.mjs";
+import { LngLatBounds, Map as Carte, Marker, setWorkerUrl } from "./carte/maplibre-gl.js";
 
 const TYPES = await (await fetch("carte/types.json")).json();
 const RAPIDES = [["Restaurant", "Restaurants", "amenity:restaurant"], ["Cafe", "Cafés", "amenity:cafe"], ["Courses", "Courses", "shop:supermarket"], ["Essence", "Essence", "amenity:fuel"], ["Pharmacie", "Pharmacies", "amenity:pharmacy"], ["Parking", "Parkings", "amenity:parking"]];
@@ -14,7 +14,11 @@ const MODES = [["voiture", "Voiture", "En voiture"], ["velo", "Velo", "À vélo"
 const nuit = matchMedia("(prefers-color-scheme: dark)");
 
 /* ---- La carte */
-setWorkerUrl(new URL("carte/maplibre-gl-worker.mjs", import.meta.url).href);
+if (!document.createElement("canvas").getContext("webgl2")) {
+  bandeau("La carte a besoin de la carte graphique de ce PC. Mets à jour son pilote dans Windows Update, puis rouvre Echo-maps.");
+  throw new Error("pas de WebGL 2");
+}
+setWorkerUrl(new URL("carte/maplibre-gl-worker.js", import.meta.url).href);
 const garde = JSON.parse(localStorage.getItem("vue") ?? "null") ?? { center: [2.6, 46.6], zoom: 5 }; // la France, la première fois
 const habit = async () => ({ ...(await (await fetch(`carte/${nuit.matches ? "nuit" : "jour"}.json`)).json()), sprite: new URL("carte/icones", location).href });
 const carte = new Carte({ container: "carte", style: await habit(), ...garde, attributionControl: false, dragRotate: true, maxZoom: 19.5 });
