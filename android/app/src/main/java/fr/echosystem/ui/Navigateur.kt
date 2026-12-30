@@ -578,7 +578,7 @@ private fun Maison(t: Toile, favoris: List<PageWeb>, aller: (String) -> Unit) {
     val lointains by t.carnet.lointains.collectAsState()
     val la = if (EchoService.connecte) lointains else emptyList()
     val recentes = remember(t.onglets.size) { t.carnet.proposer("", 6) }
-    if (favoris.isEmpty() && la.isEmpty() && recentes.isEmpty()) Invitation(Icones.Site, "On va où ?", "Tape une adresse ou une recherche en bas. Les pages que tu marques d'une étoile se rangeront ici, et sur ton PC.")
+    if (favoris.isEmpty() && la.isEmpty() && recentes.isEmpty()) Box(Modifier.fillMaxSize()) { Invitation(Icones.Site, "On va où ?", "Tape une adresse ou une recherche en bas. Les pages que tu marques d'une étoile se rangeront ici, et sur ton PC.") }
     else LazyColumn(Modifier.fillMaxSize(), contentPadding = margesPage(92.dp)) {
         item { Texte("Navigateur", Modifier.padding(start = 24.dp, top = 22.dp, bottom = 12.dp), Style.titre) }
         items(favoris.chunked(4), { it[0].url }) { l ->
