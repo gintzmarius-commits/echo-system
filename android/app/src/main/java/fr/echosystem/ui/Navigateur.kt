@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
@@ -232,11 +233,11 @@ private class Carrousel(private val t: Toile, private val portee: CoroutineScope
             fin()
         }
     }
-    fun ouvrir(elanV: Float = 0f, elanP: Float = 0f, vers: Float = p) {
+    fun ouvrir(elanV: Float = 0f, elanP: Float = 0f, vers: Float? = null) {
         prendre()
         pose = true
         oublierVide(null)
-        aller(1f, vers.roundToInt().toFloat().coerceIn(0f, dernier), elanV, elanP) {}
+        aller(1f, (vers ?: p).roundToInt().toFloat().coerceIn(0f, dernier), elanV, elanP) {}
     }
     fun fermer(o: Onglet = t.ici, elanV: Float = 0f, elanP: Float = 0f) {
         prendre()
@@ -320,8 +321,10 @@ fun AccueilNavigateur() {
 
     /** La page est plus près de sa carte que de l'écran : la barre devient celle du carrousel. */
     val dessus by remember { derivedStateOf { k.v > .5f } }
+    /** Elle a quitté le haut de l'écran. */
+    val partie by remember { derivedStateOf { k.v > .05f } }
     // l'heure et la batterie se lisent sur la couleur de la page
-    val claire = (if (dessus || maison || o.faute.isNotEmpty()) c.fond else o.couleur ?: c.fond).luminance() > .4f
+    val claire = (if (partie || maison || o.faute.isNotEmpty()) c.fond else o.couleur ?: c.fond).luminance() > .4f
     LaunchedEffect(claire, c.nuit) { WindowCompat.getInsetsController(a.window, a.window.decorView).isAppearanceLightStatusBars = claire }
 
     Retour(t.peutReculer(o)) { t.reculer() }
@@ -410,7 +413,7 @@ fun AccueilNavigateur() {
                     Carte(t, x, k, i) {
                         when {
                             x.url.isEmpty() && x.vue == null -> Maison(t, favoris.filter { !it.ote }) { t.aller(it) }
-                            x === o -> Page(t, x, palette, haut) { auBout }
+                            x === o -> Page(t, x, palette, k.ouvert, haut) { auBout }
                             else -> Vue(t, x)
                         }
                     }
@@ -542,7 +545,7 @@ private fun Vue(t: Toile, o: Onglet) {
 /** La page du site, jusqu'en bas de l'écran. Si elle a elle-même posé quelque chose en bas, elle s'arrête au-dessus de la barre, sur un fond de la même couleur. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BoxScope.Page(t: Toile, o: Onglet, palette: Boolean, haut: Int, auBout: () -> Boolean) {
+private fun BoxScope.Page(t: Toile, o: Onglet, palette: Boolean, rangee: Boolean, haut: Int, auBout: () -> Boolean) {
     val dp = LocalDensity.current
     val bas = WindowInsets.navigationBars.getBottom(dp)
     val ime = WindowInsets.imeAnimationTarget.getBottom(dp)
@@ -556,6 +559,7 @@ private fun BoxScope.Page(t: Toile, o: Onglet, palette: Boolean, haut: Int, auBo
         // la page garde sa place d'un onglet à l'autre : on change seulement la vue qu'elle contient
         AndroidView({ FrameLayout(it) }, Modifier.fillMaxSize().padding(marges).clipToBounds().graphicsLayer { translationY = PRESQUE - monte.value; alpha = if (f != null) 0f else 1f }, update = { cadre ->
             val v = o.vue
+            cadre.importantForAccessibility = if (rangee) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO // une carte se lit par son nom
             if (cadre.getChildAt(0) !== v) {
                 cadre.removeAllViews()
                 if (v != null) { (v.parent as? ViewGroup)?.removeView(v); cadre.addView(v) }

@@ -106,7 +106,7 @@ function ranger(l) {
 function aligner() {
   const n = onglets.length, L = rail.clientWidth, ecart = 6;
   if (!n || !L) return;
-  const large = n === 1 ? Math.min(L, 560) : Math.max(210, Math.min(420, L * .4)), reste = (L - large - ecart * (n - 1)) / Math.max(1, n - 1), w = Math.max(44, Math.min(210, reste));
+  const large = n === 1 ? Math.min(L, 560) : Math.max(240, Math.min(460, L * .44)), reste = (L - large - ecart * (n - 1)) / Math.max(1, n - 1), w = Math.max(44, Math.min(210, reste));
   let x = 0;
   onglets.forEach((o, i) => {
     const li = liste.children[i], l = o.id === ici ? large : w;

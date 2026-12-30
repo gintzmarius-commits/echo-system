@@ -146,7 +146,7 @@ class Toile(private val a: NavigateurActivity) {
         carnet.onglets.forEach { onglets += Onglet(it.url, it.titre).apply { icone = icone(it.url) } }
         val suite = { if (!pret) { pret = true; if (!a.isDestroyed) reveiller(ici) } }
         atelier.execute { regies }
-        WebViewCompat.startUpWebView(a.applicationContext, WebViewStartUpConfig.Builder(atelier).build(), object : WebViewOutcomeReceiver<WebViewStartUpResult, WebViewStartupException> {
+        WebViewCompat.startUpWebView(a.applicationContext, WebViewStartUpConfig.Builder(atelier).setShouldRunUiThreadStartUpTasks(false).build(), object : WebViewOutcomeReceiver<WebViewStartUpResult, WebViewStartupException> {
             override fun onResult(r: WebViewStartUpResult) = suite()
             override fun onError(e: WebViewStartupException) = suite()
         })

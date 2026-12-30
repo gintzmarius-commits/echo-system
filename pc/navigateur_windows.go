@@ -276,6 +276,7 @@ func (f *fenetreWeb) placer() {
 
 // relever passe devant la page choisie, et cache les autres.
 func (f *fenetreWeb) relever() {
+	avant := f.devant
 	f.devant = nil
 	if f.ici.aVoir() && f.ici.montre {
 		f.devant = f.ici
@@ -285,6 +286,18 @@ func (f *fenetreWeb) relever() {
 		if o != f.devant && o.montre {
 			o.cacher()
 		}
+	}
+	if f.devant != avant && f.store == 0 {
+		f.clavier()
+	}
+}
+
+// clavier le donne à ce qu'on regarde : la page, ou notre interface.
+func (f *fenetreWeb) clavier() {
+	if f.store == 0 && f.devant != nil && f.devant.ctl != nil {
+		f.devant.ctl.appeler(12, 0)
+	} else if f.uiCtl != nil {
+		f.uiCtl.appeler(12, 0)
 	}
 }
 
@@ -774,12 +787,8 @@ func naviguer(jeton, adresse string) {
 			}
 			return 0
 		case 0x6: // WM_ACTIVATE
-			if wp&0xffff != 0 && f.uiCtl != nil {
-				if f.store == 0 && f.ici.aVoir() && f.ici.ctl != nil {
-					f.ici.ctl.appeler(12, 0)
-				} else {
-					f.uiCtl.appeler(12, 0)
-				}
+			if wp&0xffff != 0 {
+				f.clavier()
 			}
 			return 0
 		case 0x2e0: // WM_DPICHANGED : l'écran où on vient d'arriver n'a pas la même finesse
