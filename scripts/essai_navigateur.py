@@ -83,12 +83,15 @@ try:
     voir("Continuer sur ton PC")
     retour()
 
-    # Les onglets
-    with Film(SORTIE, "grille"):
+    # Les onglets : un carrousel. La page devient une carte ; on fait glisser vers la droite ; vers le haut, on ferme.
+    with Film(SORTIE, "cartes"):
         toucher("Onglets")
         voir("Onglet La Criée")
         time.sleep(1)
-        capture(SORTIE, "07-grille")
+        capture(SORTIE, "07-cartes")
+        adb("shell", "input", "swipe", "400", "1100", "760", "1100", "260")
+        time.sleep(1.5)
+        capture(SORTIE, "08-cartes-glissees")
         toucher("Onglet La Criée")
         time.sleep(2)
     voir("Les bateaux rentrent*")
@@ -109,6 +112,29 @@ try:
     voir("Le tour de l'étang*", 40)
     time.sleep(2)
     capture(SORTIE, "10-velo")
+    toucher("Onglets")
+    voir("Onglet Pignon")
+    time.sleep(1)
+    capture(SORTIE, "10b-trois")
+    with Film(SORTIE, "jette"):
+        adb("shell", "input", "swipe", "600", "1200", "600", "300", "180")
+        time.sleep(2)
+    attendre("la carte jetée vers le haut est fermée", lambda: not any(e[0] == "Onglet Pignon" for e in elements()))
+    capture(SORTIE, "10c-jetee")
+    toucher("Onglets du PC")
+    toucher("Pignon")
+    voir("Le tour de l'étang*", 40)
+
+    # Des résultats de recherche : la barre du site a disparu, la nôtre montre les mots et les modifie
+    toucher("10.0.2.2")
+    time.sleep(2)
+    taper("10.0.2.2:8099/search?q=marees")
+    adb("shell", "input", "keyevent", "ENTER")
+    voir("Résultat 1 pour marees", 40)
+    capture(SORTIE, "10d-recherche")
+    assert not any(e[0] == "Logo" for e in elements()), "la barre du site est encore là"
+    retour()
+    voir("Le tour de l'étang*", 40)
 
     # Ce que demandent les pages
     toucher("Menu")
@@ -149,7 +175,7 @@ try:
     ouvrir("EchoActivity")
     voir("Navigateur")
     capture(SORTIE, "15-echo")
-    for n in ("repli", "grille", "glisse", "tire"):
+    for n in ("repli", "cartes", "glisse", "tire", "jette"):
         subprocess.run(f"cd {SORTIE} && ffmpeg -loglevel error -i {n}.mp4 -vf 'fps=10,scale=216:-1,tile=9x4' -frames:v 1 film-{n}.png", shell=True)
     print("TOUT EST BON")
 finally:
