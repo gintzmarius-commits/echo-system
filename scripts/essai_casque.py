@@ -152,6 +152,7 @@ done""")
     toucher(NOM + ", gardé sur le PC")
     toucher("Garder sur ce téléphone")
     attendre("gardé sur le téléphone, il y revient", lambda: ou("tel") and vue()["fixe"] == "tel")
+    adb("shell", "input", "keyevent", "MEDIA_PAUSE")  # seul le PC joue
     time.sleep(4)
     with pousse.open("a") as f:
         f.write(f"casque - 0 {cle}\ncasque - 1 {cle}\n")

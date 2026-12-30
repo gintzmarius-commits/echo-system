@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Echo-maps</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="maps.css">
+<body>
+<div id="carte" aria-label="Carte"></div>
+<div id="cote">
+  <label id="barre" class="recherche verre" data-ic="Chercher"><input id="chercher" type="search" placeholder="Chercher un lieu ou une adresse" aria-label="Chercher un lieu ou une adresse" autocomplete="off" spellcheck="false"><button id="effacer" class="touche" data-ic="Croix" aria-label="Effacer" hidden></button></label>
+  <div id="rapides"></div>
+  <section id="feuille" class="verre" aria-live="polite" hidden><div></div></section>
+</div>
+<div id="outils">
+  <button id="ici" class="rond verre touche" data-ic="Position" title="Là où est ton téléphone" aria-label="Là où est ton téléphone"></button>
+  <button id="plus" class="rond verre touche" data-ic="Plus" title="Zoomer" aria-label="Zoomer"></button>
+  <button id="moins" class="rond verre touche" data-ic="Moins" title="Dézoomer" aria-label="Dézoomer"></button>
+</div>
+<p id="bandeau" class="verre" role="status" hidden></p>
+<p id="source">© les contributeurs d'OpenStreetMap, par VersaTiles</p>
+<script type="module" src="verre.js"></script>
+<script type="module" src="maps.js"></script>

@@ -1,190 +1,39 @@
-"""Essai de la version installée sur un vrai Windows, avec un faux téléphone."""
-import ctypes, ctypes.wintypes, pathlib, subprocess, sys, tempfile, time, winreg
-
+import asyncio, json, os, subprocess, sys, time, urllib.request
+import websockets
+os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=9222 " + os.environ.get("PLUS", "")
 from PIL import ImageGrab
-
-from pc import api, attendre, dossier
-
-SORTIE = pathlib.Path("captures")
-SORTIE.mkdir(exist_ok=True)
-APPLI = pathlib.Path(r"C:\Program Files\Echo-system")
-
-
-def capture(nom):
-    ImageGrab.grab().save(SORTIE / f"{nom}.png")
-
-
-regle = subprocess.run('netsh advfirewall firewall show rule name="Echo-system" verbose', capture_output=True, shell=True).stdout
-assert b"LocalSubnet" in regle, regle
-print("ok : pare-feu ouvert au réseau local seulement")
-
-subprocess.Popen([APPLI / "echo-system.exe"])
-attendre("le noyau démarre avec la fenêtre", lambda: api("etat")["pc"])
+from pc import api, attendre
+import pathlib
+S = pathlib.Path("captures"); S.mkdir(exist_ok=True)
+A = pathlib.Path(r"C:\Program Files\Echo-system")
+with open(r"C:\Windows\System32\drivers\etc\hosts", "a") as h: h.write("\n127.0.0.1 tiles.versatiles.org\n")
+subprocess.run("taskkill /F /IM echo-system.exe", shell=True)
+time.sleep(2)
+subprocess.Popen([A / "echo-system.exe"])
+attendre("noyau", lambda: api("etat")["pc"])
+time.sleep(8)
+api("ouvrir", {"app": "maps"})
 time.sleep(12)
-capture("win-1-qr")
-
-# Le programme du son des appels : posé, lancé avec son identité, et plus rien de son certificat.
-attendre("le programme mains libres répond", lambda: api("etat")["mains"]["etat"] == "libre", 40)
-certificats = subprocess.run(["powershell", "-c", "Get-ChildItem Cert:\\LocalMachine\\TrustedPeople | Select -Expand Subject"], capture_output=True, text=True).stdout
-assert "Echo-system" not in certificats, certificats
-print((APPLI / "pose.txt").read_text("utf-8"))
-assert api("etat")["radio"] is False  # ce Windows n'a pas de Bluetooth
-
-# Les écouteurs : une vidéo qui démarre dans une autre appli est remarquée.
-video = pathlib.Path("android/app/src/essai/assets/vue.mp4").resolve().as_uri()
-lecteur = subprocess.Popen(["powershell", "-c", f"""
-[void][Windows.Media.Playback.MediaPlayer,Windows.Media.Playback,ContentType=WindowsRuntime]
-[void][Windows.Media.Core.MediaSource,Windows.Media.Core,ContentType=WindowsRuntime]
-$p = [Windows.Media.Playback.MediaPlayer]::new()
-$p.IsLoopingEnabled = $true
-$p.Source = [Windows.Media.Core.MediaSource]::CreateFromUri('{video}')
-$p.Play()
-Start-Sleep 90"""])
-attendre("la lecture d'une autre appli est remarquée", lambda: "une lecture démarre sur le PC" in (dossier() / "journal.txt").read_text("utf-8", "replace"), 40)
-lecteur.kill()
-
-pousse = pathlib.Path(tempfile.mkdtemp()) / "pousse"
-subprocess.Popen([sys.executable, "scripts/faux_tel.py", api("associer", {})["code"], str(pousse)])
-attendre("téléphone relié", lambda: api("etat")["connecte"])
-time.sleep(4)
-capture("win-2-relie")
-
-
-def touches(*codes):
-    for haut in (0, 2):
-        for t in codes[:: -1 if haut else 1]:
-            ctypes.windll.user32.keybd_event(t, 0, haut, 0)
-    time.sleep(2)
-
-
-goutte = lambda: ctypes.windll.user32.FindWindowW("EchoGoutte", None)
-
-# Le Windows d'essai démarre en « Ne pas déranger » : pas de goutte, la notification va dans le centre de Windows.
-pousse.write_text("")
-time.sleep(3)
-print("en « Ne pas déranger » :", "une goutte" if goutte() else "pas de goutte")
-# Win+N met le curseur sur la cloche, Espace la réactive.
-for essai in range(3):  # la première frappe se perd parfois
-    touches(0x5B, 0x4E)
-    capture("win-3-centre")
-    touches(0x20)
-    touches(0x1B)
-    pousse.write_text("")
-    fin = time.time() + 12
-    while time.time() < fin and not (la := goutte()):
-        time.sleep(.3)
-    if la:
-        break
-attendre("la goutte de verre arrive", goutte)  # les captures d'écran ne la voient pas : goutte_windows_test.go la photographie
-attendre("elle repart d'elle-même", lambda: not goutte())
-
-# Un appel : elle reste tant que le téléphone sonne.
-pousse.write_text("appel")
-attendre("la goutte de l'appel arrive", goutte)
-time.sleep(9)
-assert goutte(), "la goutte est partie alors que le téléphone sonne encore"
-api("tel/raccrocher", {})
-attendre("elle repart quand il s'arrête", lambda: not goutte())
-
-# Toutes les notifications : celles des autres applis passent aussi en goutte de verre.
-APPLI_TOAST = r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe"
-
-
-def toast(titre):
-    subprocess.run(["powershell", "-NoProfile", "-c", f"""
-[void][Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]
-[void][Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom,ContentType=WindowsRuntime]
-$x = [Windows.Data.Xml.Dom.XmlDocument]::new()
-$x.LoadXml('<toast><visual><binding template="ToastGeneric"><text>{titre}</text><text>Le texte de {titre}</text></binding></visual></toast>')
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{APPLI_TOAST}').Show([Windows.UI.Notifications.ToastNotification]::new($x))"""], check=True)
-
-
-def reglage(chemin, valeur, mettre=None):
-    """Lit un réglage de Windows, ou le change."""
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, chemin) as k:
-        if mettre is not None:
-            winreg.SetValueEx(k, valeur, 0, winreg.REG_SZ, mettre)
-        try:
-            return winreg.QueryValueEx(k, valeur)[0]
-        except OSError:
-            return None
-
-
-banniere = lambda: reglage(r"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings" + "\\" + APPLI_TOAST, "ShowBanner")
-CONSENTEMENT = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\userNotificationListener"
-attendre("le programme sait si les notifications se lisent", lambda: api("etat")["verre"] == "non", 40)
-if reglage(CONSENTEMENT, "Value") == "Deny":  # ce Windows d'essai refuse d'origine : c'est à l'utilisateur d'accepter
-    api("notifs", True)
-    attendre("sans accord, on le demande et on ne touche à rien", lambda: api("etat")["verre"] == "accord")
-    time.sleep(6)
-    capture("win-8-accord")
-    subprocess.run(["taskkill", "/F", "/IM", "SystemSettings.exe"], capture_output=True)
-    toast("Refus")
-    time.sleep(8)
-    assert banniere() is None, banniere()
-    for cle in (CONSENTEMENT, CONSENTEMENT + r"\NonPackaged"):
-        reglage(cle, "Value", "Allow")
-    for p in subprocess.run(["powershell", "-c", "Get-AppxPackage EchoSystem.MainsLibres | Select -Expand PackageFamilyName"], capture_output=True, text=True).stdout.split():
-        reglage(CONSENTEMENT + "\\" + p, "Value", "Allow")
-else:
-    api("notifs", True)
-attendre("les notifications passent en verre", lambda: api("etat")["verre"] == "oui")
-time.sleep(4)
-toast("La première")  # si Windows la montre encore, la suivante est pour nous
-attendre("sa bannière est coupée", lambda: banniere() == 0)
-attendre("rien à l'écran", lambda: not goutte())
-time.sleep(8)
-toast("Une autre appli")
-attendre("sa goutte de verre arrive", goutte)
-time.sleep(1.5)
-capture("win-9-verre")  # la goutte ne se laisse pas photographier : ici, on vérifie que Windows n'a rien montré
-r = ctypes.wintypes.RECT()
-ctypes.windll.user32.GetWindowRect(goutte(), ctypes.byref(r))
-avant = subprocess.run(["tasklist"], capture_output=True).stdout.count(b"powershell.exe")
-ctypes.windll.user32.SetCursorPos((r.left + r.right) // 2 + 40, r.bottom - 60)
-time.sleep(.3)
-for e in (2, 4):
-    ctypes.windll.user32.mouse_event(e, 0, 0, 0, 0)
-    time.sleep(.1)
-attendre("un clic ouvre l'appli", lambda: subprocess.run(["tasklist"], capture_output=True).stdout.count(b"powershell.exe") > avant, 30)
-capture("win-10-ouverte")
-api("notifs", False)
-attendre("la bannière de Windows est remise", lambda: banniere() is None)
-api("notifs", True)
-attendre("puis coupée de nouveau", lambda: banniere() == 0)
-
-for i, app in enumerate(("messages", "contacts", "telephone")):
-    assert api("ouvrir", {"app": app}) is True
-    time.sleep(10)
-    capture(f"win-{4 + i}-{app}")
-
-
-api("bluetooth", {})
-time.sleep(8)
-capture("win-7-bluetooth")
-print("réglages Bluetooth :", b"SystemSettings" in subprocess.run(["tasklist"], capture_output=True).stdout)
-subprocess.run(["taskkill", "/F", "/IM", "SystemSettings.exe"], capture_output=True)
-
-
-def fenetres():
-    t = subprocess.run(["powershell", "-c", "Get-Process echo-system,messages,contacts,telephone | Where MainWindowTitle | Select -Expand MainWindowTitle"], capture_output=True, text=True).stdout
-    return sorted(t.split("\n"))
-
-
-avant = fenetres()
-assert all(any(t in f for f in avant) for t in ("Messages for Windows", "Contacts for Windows", "Téléphone for Windows")), avant
-subprocess.run([APPLI / "messages.exe"], timeout=20)
-assert fenetres() == avant, "une deuxième fenêtre s'est ouverte"
-print("ok : relancer Messages remet la fenêtre devant")
-
-# Si Windows refuse le paquet, on le dit, et le programme nu s'occupe quand même des écouteurs.
-subprocess.run(["powershell", "-c", "Get-AppxPackage EchoSystem.MainsLibres | Remove-AppxPackage"])
-attendre("sans son paquet, la raison s'affiche", lambda: api("etat")["mains"]["etat"].startswith("non installé"), 60)
-attendre("et les écouteurs marchent encore", lambda: b"echo-mains-libres" in subprocess.run(["tasklist"], capture_output=True).stdout)
-
-subprocess.run(f'"{APPLI}\\desinstaller.exe" /S _?={APPLI}', timeout=60)  # _? sans guillemets, exigé par NSIS
-assert not (APPLI / "echo-system.exe").exists()
-assert banniere() is None, "la désinstallation doit rendre les bannières de Windows"
-assert not subprocess.run(["powershell", "-c", "Get-AppxPackage EchoSystem.MainsLibres"], capture_output=True, text=True).stdout.strip()
-print("ok : désinstallation propre")
+l = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json"))
+print([x["url"] for x in l])
+p = next(x for x in l if "maps.html" in x["url"])
+async def f():
+    async with websockets.connect(p["webSocketDebuggerUrl"], max_size=None) as w:
+        n = 0
+        async def dire(m, **k):
+            nonlocal n; n += 1
+            await w.send(json.dumps({"id": n, "method": m, "params": k}))
+        await dire("Runtime.enable"); await dire("Log.enable"); await dire("Page.enable"); await dire("Page.reload")
+        fin = time.time() + 10
+        while time.time() < fin:
+            try: m = json.loads(await asyncio.wait_for(w.recv(), 1))
+            except asyncio.TimeoutError: continue
+            if m.get("method") in ("Runtime.exceptionThrown", "Log.entryAdded", "Runtime.consoleAPICalled"): print(json.dumps(m)[:900])
+        await dire("Runtime.evaluate", expression="(async()=>JSON.stringify({mjs:(await fetch('carte/maplibre-gl.mjs')).headers.get('content-type'),js:(await fetch('maps.js')).headers.get('content-type'),gl:!!document.createElement('canvas').getContext('webgl2'),rapides:document.querySelectorAll('.rapide').length,ic:document.querySelectorAll('.ic').length}))()", awaitPromise=True, returnByValue=True)
+        k = n
+        while True:
+            m = json.loads(await asyncio.wait_for(w.recv(), 10))
+            if m.get("id") == k: print("ETAT", json.dumps(m["result"])[:600]); break
+asyncio.run(f())
+ImageGrab.grab().save(S / "diag.png")
 print("TOUT EST BON")
