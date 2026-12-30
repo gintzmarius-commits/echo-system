@@ -29,6 +29,9 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import fr.echosystem.ui.Activite
 import fr.echosystem.ui.Fluidite
 import fr.echosystem.ui.Survol
@@ -58,7 +61,10 @@ class Echo : Application() {
     val boite by lazy { Boite(this, repertoire) }
     val journal by lazy { Journal(this) }
     val portefeuille by lazy { Portefeuille(this) }
-    val carnet: Carnet by lazy { Carnet(File(filesDir, "navigateur.json")) { boite.annoncer("nav", carnet.json()) } }
+    val carnet: Carnet by lazy { Carnet(File(filesDir, "navigateur.json"), ::partagerCarnet) }
+    private val facteur by lazy { Executors.newSingleThreadScheduledExecutor() }
+    private var depart: ScheduledFuture<*>? = null
+    private var favorisDits: List<PageWeb>? = null
     /** Celle de nos pages que l'utilisateur regarde. */
     var devant: Activite? = null
 
@@ -70,6 +76,16 @@ class Echo : Application() {
             Handler(Looper.getMainLooper()).post { annoncer(a) }
         }
         demarrer()
+    }
+
+    /** Une page qui s'ouvre change plusieurs fois d'adresse et de titre : le PC reçoit le résultat, une seule fois, et les favoris seulement s'ils ont changé. */
+    private fun partagerCarnet() {
+        depart?.cancel(false)
+        depart = facteur.schedule({
+            val f = carnet.favoris.value
+            boite.annoncer("nav", carnet.json(f !== favorisDits))
+            favorisDits = f
+        }, 600, TimeUnit.MILLISECONDS)
     }
 
     /** Une goutte de verre tombe du haut de l'écran : dans notre appli, ou par-dessus les autres si l'utilisateur l'a permis. */

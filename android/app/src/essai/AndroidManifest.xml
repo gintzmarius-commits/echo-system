@@ -5,5 +5,6 @@
         <activity android:name=".EssaiActivity" android:exported="true" android:taskAffinity="fr.echosystem.essai"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|density|screenSize|smallestScreenSize|layoutDirection|colorMode|fontWeightAdjustment|grammaticalGender" />
         <receiver android:name=".EssaiReponse" android:exported="false" />
+        <activity android:name=".ToileNue" android:exported="true" />
     </application>
 </manifest>

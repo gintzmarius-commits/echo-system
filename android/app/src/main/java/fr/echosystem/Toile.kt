@@ -7,6 +7,9 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Path
+import android.graphics.Rect
+import android.media.AudioManager
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
@@ -16,6 +19,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.util.Base64
+import android.view.MotionEvent
+import android.view.PixelCopy
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -30,6 +35,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
@@ -43,16 +49,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import androidx.webkit.WebViewOutcomeReceiver
+import androidx.webkit.WebViewStartUpConfig
+import androidx.webkit.WebViewStartUpResult
+import androidx.webkit.WebViewStartupException
 import fr.echosystem.ui.dire
 import fr.echosystem.ui.poids
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 import org.json.JSONArray
 import org.json.JSONTokener
@@ -67,9 +84,11 @@ class Onglet(url: String, titre: String = "") {
     var icone: Bitmap? by mutableStateOf(null)
     /** La couleur du haut de la page : elle déborde derrière l'heure et la batterie. */
     var couleur: Color? by mutableStateOf(null)
-    /** Celle de son fond, que la barre de verre recouvre. */
+    /** Celle de son fond. */
     var fond by mutableStateOf(Color.White)
-    /** Ce qu'on en voyait la dernière fois. */
+    /** La page a posé quelque chose tout en bas, un menu ou un bandeau de cookies : sa couleur. Elle s'arrête alors au-dessus de la barre, pour que rien n'y soit caché. */
+    var pied: Color? by mutableStateOf(null)
+    /** Ce qu'on en voyait la dernière fois : tout l'écran, sans la barre. */
     var image: ImageBitmap? by mutableStateOf(null)
     var avance by mutableFloatStateOf(1f)
     var recule by mutableStateOf(false)
@@ -82,6 +101,8 @@ class Onglet(url: String, titre: String = "") {
     /** Ouvert par un autre onglet ou par une autre appli : le fermer y ramène. */
     var parent: Onglet? = null
     var externe = false
+    /** De combien le doigt a levé sa carte. */
+    var leve by mutableFloatStateOf(0f)
     internal var etat: Bundle? = null
     internal var vu = 0L
     val nom get() = titre.ifBlank { hoteDe(url).ifEmpty { "Nouvel onglet" } }
@@ -107,15 +128,28 @@ class Toile(private val a: NavigateurActivity) {
     var ici: Onglet by mutableStateOf(Onglet(""))
         private set
     var demande: Demande? by mutableStateOf(null)
+    /** Les sites où on laisse tout passer. */
+    var libres by mutableStateOf(a.getPreferences(0).getStringSet("libres", null)?.toSet() ?: emptySet())
+        private set
+    private val regies by lazy { a.assets.open("regies.txt").bufferedReader().useLines { l -> l.filter { !it.startsWith("#") }.toHashSet() } }
+    /** Le moteur se prépare à côté : l'appli s'ouvre sans attendre. */
+    private var pret = false
     /** Une vidéo en plein écran, et de quoi en sortir. */
     var plein: Pair<View, () -> Unit>? by mutableStateOf(null)
-    /** La page défile : [dy] en pixels, et si elle est tout en haut. */
-    var defile: (dy: Int, haut: Boolean) -> Unit = { _, _ -> }
+    /** La page défile : [dy] en pixels, et si elle est tout en haut ou tout en bas. */
+    var defile: (dy: Int, haut: Boolean, bas: Boolean) -> Unit = { _, _, _ -> }
     private val main = Handler(Looper.getMainLooper())
     private val dossierIcones = File(a.cacheDir, "sites").apply { mkdirs() }
+    private val dossierImages = File(a.cacheDir, "pages").apply { mkdirs() }
 
     init {
         carnet.onglets.forEach { onglets += Onglet(it.url, it.titre).apply { icone = icone(it.url) } }
+        val suite = { if (!pret) { pret = true; if (!a.isDestroyed) reveiller(ici) } }
+        atelier.execute { regies }
+        WebViewCompat.startUpWebView(a.applicationContext, WebViewStartUpConfig.Builder(atelier).setShouldRunUiThreadStartUpTasks(false).build(), object : WebViewOutcomeReceiver<WebViewStartUpResult, WebViewStartupException> {
+            override fun onResult(r: WebViewStartUpResult) = suite()
+            override fun onError(e: WebViewStartupException) = suite()
+        })
         val devant = a.getPreferences(0).getInt("ici", -1)
         if (onglets.isEmpty()) onglets += ici else ici = onglets.getOrElse(devant) { onglets.last() }
     }
@@ -136,21 +170,24 @@ class Toile(private val a: NavigateurActivity) {
 
     fun choisir(o: Onglet) {
         if (o !== ici) {
-            photographier(ici)
+            photographier()
             ici.vue?.onPause()
             ici = o
         }
         o.vu = System.nanoTime()
         reveiller(o)
         o.vue?.onResume()
-        // shortcut: cinq pages vivantes, à régler sur la mémoire du téléphone si quelqu'un en garde plus de cinq sous la main.
-        onglets.filter { it.vue != null && it !== ici }.sortedByDescending { it.vu }.drop(4).forEach(::endormir)
+        onglets.filter { it.vue != null && it !== ici }.sortedByDescending { it.vu }.drop(2).forEach(::endormir)
+        onglets.filter { it.image != null && it !== ici }.sortedByDescending { it.vu }.drop(8).forEach { it.image = null } // celles-là sont aussi sur le disque
         garder()
     }
 
+    /** Le téléphone manque de mémoire : seule la page qu'on regarde reste. */
+    fun alleger() = onglets.filter { it.vue != null && it !== ici }.forEach(::endormir)
+
     /** Donne sa page à un onglet qui n'en a pas. */
     fun reveiller(o: Onglet) {
-        if (o.url.isEmpty()) return
+        if (o.url.isEmpty() || !pret) return
         val v = o.vue
         if (v == null) {
             val w = creer(o)
@@ -161,7 +198,7 @@ class Toile(private val a: NavigateurActivity) {
             if (e == null || w.restoreState(e) == null) w.loadUrl(o.url)
         } else o.attend = o.image != null
         if (o.attend) {
-            o.vue!!.postVisualStateCallback(0, object : WebView.VisualStateCallback() { override fun onComplete(n: Long) { main.postDelayed({ o.attend = false }, 32) } })
+            o.vue!!.postVisualStateCallback(0, object : WebView.VisualStateCallback() { override fun onComplete(n: Long) { main.postDelayed({ o.attend = false }, 48) } })
             main.postDelayed({ o.attend = false }, 1500)
         }
     }
@@ -194,7 +231,7 @@ class Toile(private val a: NavigateurActivity) {
         CookieManager.getInstance().removeAllCookies(null)
         WebStorage.getInstance().deleteAllData()
         onglets.forEach { it.vue?.clearCache(true); it.etat = null }
-        dossierIcones.listFiles()?.forEach(File::delete)
+        listOf(dossierIcones, dossierImages).forEach { d -> d.listFiles()?.forEach(File::delete) }
     }
 
     /** Ce qu'on a tapé, ou une adresse. */
@@ -231,17 +268,63 @@ class Toile(private val a: NavigateurActivity) {
         o.vue?.run { settings.userAgentString = agent(o.bureau); settings.loadWithOverviewMode = true; reload() }
     }
 
-    /** Une image de ce qu'on voit, pour la grille des onglets. */
-    fun photographier(o: Onglet = ici) {
+    // ---- Les pubs et les traqueurs
+
+    fun libre(url: String) = hoteDe(url) in libres
+    /** Laisse passer, ou arrête de nouveau, les régies sur ce site. */
+    fun liberer(url: String, oui: Boolean) {
+        libres = if (oui) libres + hoteDe(url) else libres - hoteDe(url)
+        a.getPreferences(0).edit().putStringSet("libres", libres).apply()
+        recharger()
+    }
+    private fun regie(hote: String): Boolean {
+        var h = hote
+        while ('.' in h) { if (h in regies) return true; h = h.substringAfter('.') }
+        return false
+    }
+
+    // ---- Les images des pages, pour le carrousel
+
+    /**
+     * Copie ce que l'écran montre de la page, sans la redessiner : c'est la carte graphique qui le fait, en quelques millisecondes.
+     * [ou] : là où elle est dans la fenêtre. [coins] : ses coins arrondis, 0 si elle prend tout l'écran ; la barre en cache alors le bas, qu'on remplit de sa couleur.
+     */
+    fun photographier(ou: Rect? = null, coins: Float = 0f) {
+        val o = ici
         val v = o.vue ?: return
-        if (v.width == 0 || o.attend || o.faute.isNotEmpty()) return
-        val k = .5f
+        val f = a.window.decorView
+        if (ou == null && cartes || !v.isShown || f.width == 0 || o.attend || o.faute.isNotEmpty() || o.avance < .5f || a.isFinishing) return
+        val r = ou ?: Rect(0, 0, f.width, f.height - cachee)
+        if (r.isEmpty || !r.intersect(0, 0, f.width, f.height)) return
+        val l = minOf(720, f.width)
+        val h = l * f.height / f.width
+        val b = createBitmap(l, minOf(h, l * r.height() / r.width()))
+        val url = o.url
+        val fond = (o.pied ?: o.fond).toArgb()
+        val haut = (o.couleur ?: o.fond).toArgb()
         runCatching {
-            val b = createBitmap((v.width * k).toInt(), (v.height * k).toInt(), Bitmap.Config.RGB_565)
-            Canvas(b).run { drawColor(android.graphics.Color.WHITE); scale(k, k); translate(-v.scrollX.toFloat(), -v.scrollY.toFloat()); v.draw(this) }
-            o.image = b.asImageBitmap()
+            PixelCopy.request(a.window, r, b, { ok ->
+                if (ok == PixelCopy.SUCCESS) atelier.execute {
+                    val image = createBitmap(l, h, Bitmap.Config.RGB_565)
+                    Canvas(image).run {
+                        drawColor(fond)
+                        if (coins > 0) { save(); clipRect(0, 0, l, h / 2); drawColor(haut); restore(); clipPath(Path().apply { addRoundRect(0f, 0f, l.toFloat(), b.height.toFloat(), coins * l, coins * l, Path.Direction.CW) }) }
+                        drawBitmap(b, 0f, 0f, null)
+                    }
+                    b.recycle()
+                    main.post { if (o.url == url) o.image = image.asImageBitmap() }
+                    fichierImage(url).runCatching { outputStream().use { image.compress(@Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP, 75, it) } }
+                }
+            }, main)
         }
     }
+    /** Ce que la barre cache en bas de l'écran, en pixels. */
+    var cachee = 0
+    /** Les pages sont rangées en cartes : l'écran entier n'est plus l'image de celle-ci. */
+    var cartes = false
+    private fun fichierImage(url: String) = File(dossierImages, "${url.hashCode()}.webp")
+    /** L'image gardée d'un onglet qu'on n'a pas regardé depuis longtemps. */
+    fun retrouver(o: Onglet) { if (o.image == null && o.url.isNotEmpty()) atelier.execute { BitmapFactory.decodeFile(fichierImage(o.url).path)?.asImageBitmap()?.let { i -> main.post { if (o.image == null) o.image = i } } } }
 
     fun garder() {
         val l = onglets.filter { it.url.isNotEmpty() }
@@ -249,15 +332,24 @@ class Toile(private val a: NavigateurActivity) {
         a.getPreferences(0).edit().putInt("ici", l.indexOf(ici)).apply()
     }
 
-    fun pause() { ici.vue?.onPause(); CookieManager.getInstance().flush(); garder(); carnet.ecrire() }
-    fun reprise() { ici.vue?.onResume(); if (ici.vue == null) reveiller(ici) }
+    fun pause() {
+        ici.vue?.run { onPause(); if (!a.getSystemService(AudioManager::class.java).isMusicActive) pauseTimers() } // une page qu'on ne voit pas ne travaille pas, sauf si elle joue de la musique
+        CookieManager.getInstance().flush()
+        garder()
+        atelier.execute {
+            carnet.ecrire()
+            val utiles = carnet.onglets.mapTo(HashSet()) { fichierImage(it.url).name }
+            dossierImages.listFiles()?.filter { it.name !in utiles }?.forEach(File::delete)
+        }
+    }
+    fun reprise() { ici.vue?.run { resumeTimers(); onResume() }; if (ici.vue == null) reveiller(ici) }
     fun detruire() { garder(); carnet.ecrire(); onglets.forEach { o -> o.vue?.destroy(); o.vue = null } }
 
     // ---- La page
 
-    /** Chrome sans la marque des pages montrées dans une appli : certains sites leur servent une version au rabais. On dit qui on est. */
+    /** Chrome sans la marque des pages montrées dans une appli : certains sites leur servent une version au rabais, ou une vérification de plus. */
     private fun agent(bureau: Boolean): String {
-        val s = WebSettings.getDefaultUserAgent(a).replace("; wv", "").replace("Version/4.0 ", "") + " EchoSystem/" + BuildConfig.VERSION_NAME
+        val s = WebSettings.getDefaultUserAgent(a).replace("; wv", "").replace("Version/4.0 ", "")
         return if (bureau) s.replace(Regex("\\(Linux; Android[^)]*\\)"), "(X11; Linux x86_64)").replace(" Mobile ", " ") else s
     }
 
@@ -275,15 +367,31 @@ class Toile(private val a: NavigateurActivity) {
             allowContentAccess = false
             setSupportMultipleWindows(true)
             userAgentString = agent(o.bureau)
+            // la page précédente revient telle qu'elle était, sans rien recharger
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.BACK_FORWARD_CACHE)) WebSettingsCompat.setBackForwardCacheEnabled(this, true)
         }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(this, GOOGLE_SANS_BARRE, setOf("https://*.google.com", "https://*.google.fr") + if (BuildConfig.ESSAI) setOf("http://10.0.2.2:8099") else emptySet())
+        setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true) // cachée, elle rend sa mémoire la première
         overScrollMode = View.OVER_SCROLL_NEVER
         // les barres d'Android et le clavier sont déjà comptés par la mise en page
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, _ -> WindowInsetsCompat.CONSUMED }
-        setOnScrollChangeListener { _, _, y, _, avant -> if (o === ici) defile(y - avant, y <= 0) }
+        setOnScrollChangeListener { v, _, y, _, avant -> if (o === ici) { defile(y - avant, y <= 0, y + v.height >= (contentHeight * echelle(this)).toInt() - 2); regarderBas(o, 220) } }
+        setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_UP) regarderBas(o, 450); false } // un bandeau qu'on vient de fermer
         setOnLongClickListener { tenir(this) }
         setDownloadListener { url, _, disposition, type, taille -> telecharger(url, disposition, type, taille) }
         webViewClient = Client(o)
         webChromeClient = Chrome(o)
+    }
+
+    @Suppress("DEPRECATION") private fun echelle(v: WebView) = v.scale
+
+    private var regard: Runnable? = null
+    /** Regarde, une fois la page immobile, si elle a posé quelque chose tout en bas de l'écran. */
+    private fun regarderBas(o: Onglet, dans: Long) {
+        regard?.let(main::removeCallbacks)
+        regard = Runnable {
+            if (o === ici) o.vue?.evaluateJavascript(BAS + "(${if (o.pied != null) cachee / a.resources.displayMetrics.density else 0f})") { r -> o.pied = runCatching { Color(android.graphics.Color.parseColor(r.trim('"'))) }.getOrNull() }
+        }.also { main.postDelayed(it, dans) }
     }
 
     private fun tenir(v: WebView): Boolean {
@@ -342,10 +450,15 @@ class Toile(private val a: NavigateurActivity) {
 
     private inner class Client(private val o: Onglet) : WebViewClient() {
         private fun suivre(v: WebView) { o.recule = v.canGoBack(); o.avancer = v.canGoForward() }
+        @Volatile private var laisser = libre(o.url)
+
+        override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? =
+            if (!r.isForMainFrame && !laisser && regie(r.url.host?.lowercase() ?: "")) WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0))) else null
 
         override fun onPageStarted(v: WebView, url: String, b: Bitmap?) {
             if (hoteDe(url) != hoteDe(o.url)) o.icone = icone(url)
             if (pageSure(url)) o.url = url
+            laisser = libre(url)
             o.faute = ""
             o.avance = .1f
             suivre(v)
@@ -356,6 +469,7 @@ class Toile(private val a: NavigateurActivity) {
             suivre(v)
             teinter(v)
             garder()
+            if (o === ici) { regarderBas(o, 300); main.postDelayed({ if (o === ici) regarderBas(o, 0) }, 2500) } // les bandeaux arrivent souvent après
         }
         override fun doUpdateVisitedHistory(v: WebView, url: String, encore: Boolean) {
             if (pageSure(url)) o.url = url
@@ -389,6 +503,7 @@ class Toile(private val a: NavigateurActivity) {
             val (haut, fond) = runCatching { (JSONTokener(r).nextValue() as JSONArray).textes().map { Color(android.graphics.Color.parseColor(it)) } }.getOrNull()?.takeIf { it.size == 2 } ?: return@evaluateJavascript
             o.couleur = haut
             o.fond = fond
+            v.setBackgroundColor(fond.toArgb())
         }
     }
 
@@ -465,6 +580,15 @@ class Toile(private val a: NavigateurActivity) {
     }
 
     private companion object {
+        /** Les images et les listes, un travail après l'autre, loin de ce qui s'affiche. */
+        val atelier: ExecutorService = Executors.newSingleThreadExecutor()
+        /** Notre barre fait déjà ce travail. Sur ses pages de résultats, celle de Google disparaît avant même d'être dessinée. */
+        const val GOOGLE_SANS_BARRE = "if(top===self&&location.pathname==='/search'){const s=new CSSStyleSheet();s.replaceSync('form[role=search],header:has(form[role=search]),body *:has(>*>#searchform){display:none!important}');document.adoptedStyleSheets=[...document.adoptedStyleSheets,s]}"
+        /**
+         * Ce que la page a posé tout en bas et qui n'en bouge pas : sa couleur, ou rien. Ou bien elle tient tout entière sur l'écran, avec un bouton que la barre
+         * cacherait. [d] : ce qu'on lui a déjà retiré en bas ; sans lui, elle demanderait la place puis la rendrait sans fin.
+         */
+        const val BAS = "(d=>{const s=document.scrollingElement;if(s&&s.scrollHeight<=innerHeight+d+1&&(d||[.1,.3,.5,.7,.9].some(x=>[12,40,66].some(y=>document.elementFromPoint(innerWidth*x,innerHeight-y)?.closest('a,button,input,select,textarea,[role=button]'))))){const c=document.createElement('canvas').getContext('2d');c.fillStyle='#ffffff';for(const e of[document.documentElement,document.body]){const b=getComputedStyle(e).backgroundColor;if(!/, 0\\)$/.test(b))c.fillStyle=b}return c.fillStyle}for(const x of[.5,.12,.88])for(let e=document.elementFromPoint(innerWidth*x,innerHeight-6);e&&e!==document.body&&e!==document.documentElement;e=e.parentElement){const p=getComputedStyle(e).position;if(p!=='fixed'&&p!=='sticky')continue;for(let f=document.elementFromPoint(innerWidth*x,innerHeight-2);f;f=f.parentElement){const c=document.createElement('canvas').getContext('2d');c.fillStyle='#010203';c.fillStyle=getComputedStyle(f).backgroundColor;if(c.fillStyle[0]==='#'&&c.fillStyle!=='#010203')return c.fillStyle}return'#ffffff'}return''})"
         /** La couleur que la page annonce, sinon celle de son fond. Rien n'est changé dans la page. */
         const val TEINTE = "(()=>{const c=document.createElement('canvas').getContext('2d'),f=v=>{if(!v)return'';c.fillStyle='#010203';c.fillStyle=v;return c.fillStyle=='#010203'?'':c.fillStyle},m=[...document.querySelectorAll('meta[name=theme-color]')].find(m=>!m.media||matchMedia(m.media).matches),b=e=>e&&getComputedStyle(e).backgroundColor;d=[f(b(document.body)),f(b(document.documentElement))].find(v=>v&&v[0]=='#')||'#ffffff',h=f(m&&m.content);return[h&&h[0]=='#'?h:d,d]})()"
     }

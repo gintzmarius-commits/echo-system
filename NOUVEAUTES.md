@@ -1,23 +1,19 @@
-Navigateur : un navigateur web dans le style d'Echo-system, sur le téléphone et sur le PC. Les deux n'en font qu'un.
-
-D'un appareil à l'autre
-
-- Tes favoris sont les mêmes partout. Chaque appareil montre aussi les onglets ouverts sur l'autre : touche-les pour les ouvrir ici.
-- « Continuer sur ton PC » ouvre la page que tu lis sur le téléphone. Le bouton du téléphone, sur le PC, fait l'inverse.
+Navigateur a été refait : plus simple, plus léger, et sans animation qui coupe.
 
 Sur le téléphone
 
-- La page prend tout l'écran. En bas, une barre de verre se ramasse en goutte quand tu lis.
-- Glisse sur la barre pour changer d'onglet. Tire-la vers le haut : la page se range dans la grille.
-- Touche-la pour chercher, taper une adresse, ou retrouver un onglet et une page déjà vue.
+- Les onglets sont des cartes, comme les applis ouvertes d'un iPhone : fais-les glisser vers la droite, les autres sont empilées derrière. Touche une carte pour l'ouvrir, lance-la vers le haut pour la fermer.
+- Tire la barre du bas vers le haut, et la page devient une carte sous ton doigt. Glisse sur la barre pour passer d'un onglet à l'autre.
+- Plus de bandeau flou : la page va jusqu'en bas de l'écran, et la barre de verre flotte dessus.
 
 Sur le PC
 
-- Les onglets sont dans une colonne à gauche, qui prend un peu la couleur de la page. Elle se replie avec Ctrl+B.
-- Ctrl+L ou Ctrl+T ouvre la recherche au-dessus de la page.
+- Les onglets sont en haut, sur une seule rangée. Celui que tu regardes est plus large et porte l'adresse.
+- Pour chercher, la page descend comme un store et découvre la recherche dessous.
 
-À savoir
+Partout
 
-- Le moteur est celui déjà dans Windows et dans Android, le même que celui d'Edge et de Chrome. Il reçoit ses mises à jour de sécurité tout seul.
-- L'historique reste sur l'appareil où tu as lu la page.
-- Pour que tous les liens s'ouvrent ici : sur le téléphone, menu puis « Ouvrir tous les liens ici » ; sur le PC, Paramètres de Windows, Applications par défaut.
+- Sur les résultats de Google, sa barre de recherche a disparu. La nôtre montre ce que tu as cherché, et sert à le changer.
+- La plupart des pubs et des traqueurs ne sont plus chargés. Si une page s'affiche mal, le menu permet de tout laisser passer.
+- Un seul moteur au lieu de deux sur le PC, et les onglets qu'on ne regarde pas s'endorment.
+- Une nouvelle icône : deux anneaux passés l'un dans l'autre, comme sur le logo d'Echo-system.
