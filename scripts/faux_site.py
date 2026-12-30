@@ -67,6 +67,8 @@ class Site(http.server.BaseHTTPRequestHandler):
             c, t = b'<!doctype html><title>Ailleurs</title><a href="/velo" target="_blank" style="position:fixed;inset:0;background:#dff">Ouvrir Pignon</a>', "text/html; charset=utf-8"
         elif n == "search":
             c, t = recherche(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)["q"][0]).encode(), "text/html; charset=utf-8"
+        elif n == "regie":  # une page qui charge un programme publicitaire : son titre dit s'il est passé
+            c, t = b"<!doctype html><title>Page avec pub</title><script src='https://ad.doubleclick.net/essai.js' onload=\"document.title='Pub vide'\" onerror=\"document.title='Pub demandee'\"></script><p>Une page", "text/html; charset=utf-8"
         elif n == "lourde":
             c, t = lourde().encode(), "text/html; charset=utf-8"
         elif n.startswith("image/"):
@@ -78,6 +80,27 @@ class Site(http.server.BaseHTTPRequestHandler):
         elif n == "mesure":
             Site.mesures.append((time.time(), int(self.path.split("=")[1])))
             c, t = b"ok", "text/plain"
+        elif n == "questions":  # elle pose trois questions, et son titre dit ce qu'on a répondu
+            c, t = """<!doctype html><title>Questions</title><h1>Questions</h1><script>setTimeout(async () => {
+document.title = confirm("Prendre le bateau de 9 h ?") ? "Bateau pris" : "Pas de bateau";
+document.title = "Bonjour " + prompt("Quel est ton prénom ?", "Marin");
+document.title = "Avis " + await Notification.requestPermission(); }, 900)</script>""".encode(), "text/html; charset=utf-8"
+        elif n == "prive":
+            if self.headers.get("Authorization") != "Basic bWFyaW46YmxldQ==":  # marin:bleu
+                self.send_response(401)
+                self.send_header("WWW-Authenticate", 'Basic realm="Port"')
+                self.send_header("Content-Length", "0")
+                return self.end_headers()
+            c, t = b"<!doctype html><title>Prive</title>Entre donc", "text/html; charset=utf-8"
+        elif n == "carte.zip":  # quatre secondes à venir
+            self.send_response(200)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Length", str(8 << 20))
+            self.end_headers()
+            for _ in range(16):
+                self.wfile.write(b"0" * (1 << 19))
+                time.sleep(.25)
+            return
         elif n == "horaires.pdf":
             c, t = b"%PDF-1.4\n" + b"0" * 40000, "application/pdf"
         elif n == "lent":

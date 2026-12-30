@@ -172,6 +172,7 @@ private fun Site(t: Toile, url: String, taille: Dp, modifier: Modifier = Modifie
     }
 }
 
+private class Bouton(val icone: ImageVector, val nom: String, val clic: () -> Unit)
 private class Faute(val icone: ImageVector, val titre: String, val texte: String)
 private fun faute(o: Onglet) = hoteDe(o.url).let { h ->
     when (o.faute) {
@@ -291,7 +292,11 @@ fun AccueilNavigateur() {
     var paletteLa by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var trouver by remember { mutableStateOf(false) }
-    var duPC by remember { mutableStateOf(false) }
+    /** Une liste de pages : « Tes favoris », ou ce qui est ouvert sur le PC. */
+    var liste by remember { mutableStateOf<String?>(null) }
+    var moteur by remember { mutableStateOf(false) }
+    var lettres by remember { mutableStateOf(false) }
+    var effacer by remember { mutableStateOf(false) }
     var replie by remember { mutableStateOf(false) }
     val repli = animateFloatAsState(if (replie) 1f else 0f, spring(.78f, 380f, .0005f), label = "repli")
     val k = remember { Carrousel(t, portee) }
@@ -354,7 +359,7 @@ fun AccueilNavigateur() {
             else BoutonVerre(v, Icones.Lignes, "Menu", Modifier.rentre(1f), 54.dp) { menu = true }
             if (paletteLa) Box(Modifier.weight(1f))
             else Pilule(v, t, o, k, dessus, { repli.value }, taille, Modifier.weight(1f), { replie = false }) { if (dessus) { t.nouveau(); k.fermer() } else if (replie) replie = false else { paletteLa = true; palette = true } }
-            if (dessus && EchoService.connecte && lointains.isNotEmpty()) BoutonVerre(v, Icones.Ordinateur, "Onglets du PC", Modifier.arrivee(echelle = 0f), 54.dp) { duPC = true }
+            if (dessus && EchoService.connecte && lointains.isNotEmpty()) BoutonVerre(v, Icones.Ordinateur, "Onglets du PC", Modifier.arrivee(echelle = 0f), 54.dp) { liste = "Sur ${Reglages.pc(a)?.nom ?: "ton PC"}" }
             val g = rememberGoutte()
             Box(Modifier.rentre(-1f).fluide(g) { if (dessus) k.fermer() else k.ouvrir() }.size(54.dp).verre(v, flou = 2.dp, goutte = g).semantics { contentDescription = if (dessus) "Revenir à la page" else "Onglets" }, Alignment.Center) {
                 if (dessus) Icone(Icones.Valider, null, taille = 25.dp)
@@ -374,24 +379,54 @@ fun AccueilNavigateur() {
                 Geste(if (o.avance < 1f) Icones.Croix else Icones.RondPoint, if (o.avance < 1f) "Arrêter" else "Recharger", if (page) c.texte else c.doux.copy(alpha = .4f)) { menu = false; t.recharger() }
                 Geste(if (aime) Icones.EtoilePleine else Icones.Etoile, if (aime) "Favori" else "Favoris", if (!page) c.doux.copy(alpha = .4f) else if (aime) VIOLET else c.texte) { if (page) t.carnet.aimer(PageWeb(o.url, o.titre, t.enTexte(t.icone(o.url) ?: o.icone)), !aime) }
             }
-            if (page) {
-                Choix(Icones.Ordinateur, "Continuer sur ton PC", if (EchoService.connecte) Reglages.pc(a)?.nom ?: "" else "Il n'est pas relié pour l'instant") { menu = false; envoyer(o.url, o.titre) }
-                Choix(Icones.Partager, "Partager") { menu = false; a.partager(o.url, o.titre) }
-                Choix(Icones.Chercher, "Chercher dans la page") { menu = false; replie = false; trouver = true }
-                Choix(if (o.bureau) Icones.Telephone else Icones.Appareils, if (o.bureau) "Version pour téléphone" else "Version pour ordinateur") { menu = false; t.bureau() }
-                val libre = t.libre(o.url)
-                Choix(Icones.Bouclier, if (libre) "Bloquer les pubs sur ce site" else "Laisser passer les pubs ici", if (libre) "" else "Si la page s'affiche mal") { menu = false; t.liberer(o.url, !libre) }
+            val libre = t.libre(o.url)
+            listOfNotNull(
+                Bouton(Icones.Enregistrer, "Téléchargements") { a.startActivity(FichiersActivity.telechargements(a)) },
+                Bouton(Icones.EtoilePleine, "Tes favoris") { liste = "Tes favoris" },
+                Bouton(Icones.Horloge, "Historique") { a.pile.ouvrir(Route.Historique) },
+                if (page) Bouton(Icones.Ordinateur, "Sur ton PC") { envoyer(o.url, o.titre) } else null,
+                if (page) Bouton(Icones.Partager, "Partager") { a.partager(o.url, o.titre) } else null,
+                if (page) Bouton(Icones.Chercher, "Dans la page") { replie = false; trouver = true } else null,
+                if (page) Bouton(if (o.bureau) Icones.Telephone else Icones.Appareils, if (o.bureau) "Version mobile" else "Version PC") { t.bureau() } else null,
+                if (page) Bouton(Icones.Imprimer, "Imprimer") { t.imprimer() } else null,
+                if (page) Bouton(Icones.Bouclier, if (libre) "Pubs permises" else "Pubs bloquées") { t.liberer(o.url, !libre); a.dire(if (libre) "Les pubs sont bloquées sur ce site." else "Tout passe sur ce site. À remettre si la page marchait déjà avant.") } else null,
+                Bouton(Icones.Loupe, "Taille du texte") { lettres = true },
+                Bouton(Icones.Site, (MOTEURS[t.carnet.moteur] ?: MOTEURS.getValue("google")).first) { moteur = true },
+                Bouton(Icones.Poubelle, "Effacer") { effacer = true },
+            ).chunked(3).forEach { l ->
+                Row(Modifier.fillMaxWidth()) {
+                    l.forEach { b ->
+                        Column(Modifier.weight(1f).touche { menu = false; b.clic() }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.size(52.dp).background(c.verreCarte, CircleShape), Alignment.Center) { Icone(b.icone, null, taille = 22.dp) }
+                            Texte(b.nom, Modifier.padding(top = 6.dp), Style.mini, lignes = 1)
+                        }
+                    }
+                }
             }
-            Choix(Icones.Horloge, "Historique") { menu = false; a.pile.ouvrir(Route.Historique) }
-            Choix(Icones.Enregistrer, "Téléchargements") { menu = false; a.startActivity(FichiersActivity.telechargements(a)) }
-            if (!a.parDefaut) Choix(Icones.Site, "Ouvrir tous les liens ici", "Navigateur devient celui de ton téléphone", VIOLET) { menu = false; a.devenirDefaut() }
+            if (!a.parDefaut) Choix(Icones.Lien, "Ouvrir tous les liens ici", "Navigateur devient celui de ton téléphone", VIOLET) { menu = false; a.devenirDefaut() }
         }
+        Feuille(d, moteur, { moteur = false }) {
+            Texte("Chercher avec", Modifier.padding(12.dp), Style.page)
+            MOTEURS.forEach { (k, m) -> Choix(if (k == t.carnet.moteur) Icones.Valider else Icones.Chercher, m.first, couleur = if (k == t.carnet.moteur) VIOLET else c.texte) { moteur = false; t.carnet.chercherAvec(k) } }
+        }
+        Feuille(d, lettres, { lettres = false }) {
+            Texte("Taille du texte", Modifier.padding(12.dp), Style.page)
+            Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                BoutonVerre(d, Icones.Moins, "Plus petit", taille = 56.dp) { t.ecrireEn(t.lettres - 10) }
+                Texte("${t.lettres} %", Modifier.touche { t.ecrireEn(100) }.padding(14.dp), Style.page)
+                BoutonVerre(d, Icones.Plus, "Plus grand", taille = 56.dp) { t.ecrireEn(t.lettres + 10) }
+            }
+        }
+        Feuille(d, effacer, { effacer = false }) { Effacer(t) { effacer = false } }
         Feuille(d, a.toutFermer, { a.toutFermer = false }) {
             Question("Fermer les ${t.onglets.size} onglets ?", "Tu retrouveras leurs pages dans l'historique.", "Fermer", { a.toutFermer = false }, true) { t.toutFermer(); k.fermer() }
         }
-        Feuille(d, duPC, { duPC = false }) {
-            Texte("Sur ${Reglages.pc(a)?.nom ?: "ton PC"}", Modifier.padding(12.dp), Style.page, lignes = 1)
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { lointains.take(40).forEach { p -> LignePage(t, p, false) { duPC = false; ouvrir(p.url) } } }
+        Feuille(d, liste != null, { liste = null }) {
+            val titre = remember { mutableStateOf("") }.apply { liste?.let { value = it } }.value
+            val l = if (titre == "Tes favoris") favoris.filter { !it.ote } else lointains.take(40)
+            Texte(titre, Modifier.padding(12.dp), Style.page, lignes = 1)
+            if (l.isEmpty()) Texte("Touche l'étoile du menu : la page se range ici, et sur ton PC.", Modifier.padding(start = 12.dp, end = 12.dp, bottom = 14.dp), couleur = c.doux)
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { l.forEach { p -> LignePage(t, p, false) { liste = null; ouvrir(p.url) } } }
         }
         Demandes(d, t, { ouvrir(it) }) { u, n -> envoyer(u, n) }
     }, ambiance = if (maison || k.ouvert) VIOLET else null) {
@@ -874,6 +909,14 @@ private fun ColumnScope.Deux(non: String?, oui: String, refuser: () -> Unit, acc
     BoutonPlein(oui, Modifier.weight(1f), clic = accepter)
 }
 
+@Composable
+private fun ColumnScope.Effacer(t: Toile, fini: () -> Unit) {
+    val a = LocalActivite.current
+    Texte("Effacer", Modifier.padding(12.dp), Style.page)
+    Choix(Icones.Horloge, "L'historique", "Les pages que tu as vues sur ce téléphone. Tes favoris restent.") { t.carnet.oublier(); a.dire("C'est effacé."); fini() }
+    Choix(Icones.Poubelle, "Tout ce que les sites ont gardé", "Tu seras déconnecté des sites où tu t'es identifié.", couleurs.rouge) { t.carnet.oublier(); t.toutOublier(); a.dire("C'est effacé."); fini() }
+}
+
 // ---- L'historique
 
 @Composable
@@ -892,9 +935,7 @@ fun PageHistorique() {
             BoutonVerre(d, Icones.Poubelle, "Effacer") { effacer = true }
         }
         Feuille(d, effacer, { effacer = false }) {
-            Texte("Effacer", Modifier.padding(12.dp), Style.page)
-            Choix(Icones.Horloge, "L'historique", "Les pages que tu as vues sur ce téléphone. Tes favoris restent.") { effacer = false; t.carnet.oublier(); n++ }
-            Choix(Icones.Poubelle, "Tout ce que les sites ont gardé", "Tu seras déconnecté des sites où tu t'es identifié.", couleurs.rouge) { effacer = false; t.carnet.oublier(); t.toutOublier(); n++; a.dire("C'est effacé.") }
+            Effacer(t) { effacer = false; n++ }
         }
     }) {
         LazyColumn(Modifier.fillMaxSize(), rememberListe(), margesPage(20.dp, 78.dp)) {

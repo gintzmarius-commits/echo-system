@@ -149,6 +149,8 @@ type onglet struct {
 	icone    string
 	adresse  string // à défaut de celle de la vue, pas encore prête
 	erreur   int32
+	cherche  string // le mot cherché dans la page
+	trouve   bool
 }
 
 type fenetreWeb struct {
@@ -170,8 +172,17 @@ type fenetreWeb struct {
 	aOuvrir   string
 	aDire     bool
 	traqueurs bool
-	inst      uintptr
-	travaux   chan func()
+	equipe    bool // les extensions ont été données au moteur
+
+	numero          int
+	questions       map[int]reponse
+	telechargements []*telechargement
+	fichiersADire   bool
+	miennes         map[string]bool // les extensions que nous avons installées
+	essayees        map[string]bool
+	petit           petitMenu
+	inst            uintptr
+	travaux         chan func()
 }
 
 const (
@@ -208,6 +219,9 @@ func (f *fenetreWeb) direOnglets() {
 				}
 				x["titre"], x["recule"], x["avance"] = o.vue.texte(48), o.vue.entier(38) != 0, o.vue.entier(39) != 0
 				x["son"] = o.joue()
+				if o == f.ici {
+					x["zoom"] = o.zoom()
+				}
 			}
 			l = append(l, x)
 		}
@@ -230,7 +244,7 @@ func (o *onglet) joue() bool {
 
 // fautes : ce que l'interface explique elle-même, à la place de la page. Les mêmes que FAUTES dans navigateur.js.
 func (o *onglet) aVoir() bool {
-	return o != nil && o.adresse != "" && !(o.erreur == -1 || o.erreur >= 6 && o.erreur <= 13)
+	return o != nil && o.adresse != "" && !(o.erreur == -1 || o.erreur >= 1 && o.erreur <= 13)
 }
 
 func (f *fenetreWeb) cadreDe() rect {
@@ -433,6 +447,10 @@ func (f *fenetreWeb) ouvrir(adresse string, devant bool, pour func(*com)) *ongle
 		if f.devant == o {
 			f.clavier()
 		}
+		if !f.equipe {
+			f.equipe = true
+			f.extensions()
+		}
 		o.vue.appeler(27, uintptr(unsafe.Pointer(u16(googleSansBarre))), quand(func(_, _ uintptr) {
 			if o.ferme {
 				return
@@ -468,6 +486,7 @@ func (f *fenetreWeb) fermer(o *onglet) {
 		}
 	}
 	o.ferme = true
+	f.oublierQuestions(o)
 	if f.plein {
 		f.pleinEcran(false)
 	}
@@ -502,8 +521,10 @@ func (f *fenetreWeb) preparer(o *onglet) {
 		c.appeler(2)
 	}
 	f.filtrer(o)
+	f.demandes(o)
 	v.ecouter(7, func(_, a *com) { // une navigation commence
 		o.charge, o.erreur = true, 0
+		f.oublierQuestions(o)
 		if f.ici == o && !o.montre {
 			f.placer()
 		}
@@ -616,7 +637,7 @@ func raccourci(v int32) string {
 	case maj:
 		return ""
 	}
-	return map[int32]string{'T': "nouveau", 'W': "fermer", 'L': "adresse", 'K': "adresse", 'D': "favori", 'H': "historique"}[v]
+	return map[int32]string{'T': "nouveau", 'W': "fermer", 'L': "adresse", 'K': "adresse", 'D': "favori", 'H': "historique", 'F': "trouver", 'J': "telechargements"}[v]
 }
 
 func (f *fenetreWeb) pleinEcran(oui bool) {
@@ -668,10 +689,12 @@ func (f *fenetreWeb) travailler(g func()) {
 // recevoir : un ordre de notre interface.
 func (f *fenetreWeb) recevoir(b string) {
 	var p struct {
-		M, URL string
-		ID     int
-		H      float64
-		Oui    bool
+		M, URL, Quoi, Ext string
+		ID, N             int
+		H, V              float64
+		Oui               bool
+		Texte, Secret     string
+		L                 []ligneMenu
 	}
 	if json.Unmarshal([]byte(b), &p) != nil {
 		return
@@ -688,6 +711,9 @@ func (f *fenetreWeb) recevoir(b string) {
 		for _, o := range f.onglets {
 			f.envoyer(map[string]any{"m": "icone", "id": o.id, "icone": o.icone})
 		}
+		if f.petit.hwnd == 0 {
+			f.preparerMenu()
+		}
 	case "nouveau":
 		if p.URL == "" || pageSure(p.URL) {
 			f.ouvrir(p.URL, p.Oui, nil)
@@ -699,6 +725,25 @@ func (f *fenetreWeb) recevoir(b string) {
 			f.clavier()
 		}
 		f.descendre(max(0, min(p.H, 2000)))
+	case "repondre":
+		f.repondre(p.N, reponse{Oui: p.Oui, Texte: p.Texte, Secret: p.Secret, Ecartee: p.Quoi == "ecartee"})
+	case "telechargement":
+		f.agirFichier(p.N, p.Quoi)
+	case "extension":
+		f.agirExtension(p.Ext, p.Quoi)
+	case "menu":
+		for i := range p.L {
+			p.L[i].faire = func() { f.envoyer(map[string]any{"m": "choisi", "n": p.N, "i": i}) }
+		}
+		f.menu(p.L, nil)
+	case "defaut": // la page des Paramètres de Windows où l'on choisit son navigateur
+		if err := windows.ShellExecute(0, nil, u16("ms-settings:defaultapps?registeredAppMachine=Echo-navigateur"), nil, nil, windows.SW_SHOWNORMAL); err != nil {
+			log.Print("paramètres : ", err)
+		}
+	case "oublier-donnees":
+		if q := f.profil(idProfil2); q != nil {
+			q.appeler(12, quand(func(_, _ uintptr) { q.appeler(2) }))
+		}
 	case "traqueurs":
 		f.traqueurs = p.Oui
 		for _, o := range f.onglets {
@@ -741,6 +786,17 @@ func (f *fenetreWeb) recevoir(b string) {
 		})
 	case "plein":
 		f.pleinEcran(!f.plein)
+	case "trouver":
+		o.faire(func() { f.chercherDans(o, p.Texte, p.Quoi) })
+	case "zoom":
+		o.faire(func() { o.zoomer(p.V); f.direOnglets() })
+	case "imprimer":
+		o.faire(func() {
+			if v := o.vue.comme(idVue16); v != nil {
+				v.appeler(114, 0) // l'aperçu
+				v.appeler(2)
+			}
+		})
 	}
 }
 
@@ -754,6 +810,22 @@ var lance = time.Now()
 // etape note dans le journal le temps qu'il a fallu pour en arriver là : c'est là qu'on regarde quand l'appli s'ouvre lentement.
 func etape(quoi string) { log.Printf("%s : %d ms", quoi, time.Since(lance).Milliseconds()) }
 
+// creerDansNotreProfil crée une vue de notre interface, à l'écart du profil des sites. Faux si ce WebView2 ne connaît pas les profils.
+func (f *fenetreWeb) creerDansNotreProfil(parent, suite uintptr) bool {
+	e := f.web.comme(idEnv10)
+	if e == nil {
+		return false
+	}
+	defer e.appeler(2)
+	o := e.objet(20)
+	if o == nil {
+		return false
+	}
+	defer o.appeler(2)
+	o.direTexte(4, "interface")
+	return int32(e.appeler(21, parent, uintptr(unsafe.Pointer(o)), suite)) >= 0
+}
+
 // naviguer ouvre la fenêtre du navigateur, et attend qu'on la ferme.
 // Une adresse demandée part tout de suite, sans attendre l'interface.
 func naviguer(jeton, adresse string) {
@@ -765,7 +837,7 @@ func naviguer(jeton, adresse string) {
 	}
 	etape("fenêtre")
 	windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED)
-	f := &fenetreWeb{travaux: make(chan func(), 256), aOuvrir: adresse, traqueurs: true}
+	f := &fenetreWeb{travaux: make(chan func(), 256), aOuvrir: adresse, traqueurs: true, questions: map[int]reponse{}, miennes: map[string]bool{}, essayees: map[string]bool{}}
 	inst, _, _ := pGetModule.Call(0)
 	f.inst = inst
 	icone, _, _ := pLoadImage.Call(inst, 1, 1, 0, 0, 0x40)
@@ -858,8 +930,9 @@ func naviguer(jeton, adresse string) {
 		commun.Alerte(titres["navigateur"], "Il manque un composant de Windows : installe « Microsoft Edge WebView2 Runtime » depuis le site de Microsoft, puis relance l'application.")
 		pPostQuit.Call(1)
 	}
+	reglages := optionsMoteur()
 	environnement := func(dossierDonnees string, suite func(*com)) {
-		r, err := webviewloader.CreateCoreWebView2EnvironmentWithOptions(nil, u16(filepath.Join(dossier(), dossierDonnees)), 0, quand(func(erreur, e uintptr) {
+		r, err := webviewloader.CreateCoreWebView2EnvironmentWithOptions(nil, u16(filepath.Join(dossier(), dossierDonnees)), reglages, quand(func(erreur, e uintptr) {
 			if int32(erreur) < 0 || e == 0 {
 				rater(dossierDonnees, erreur)
 				return
@@ -910,13 +983,8 @@ func naviguer(jeton, adresse string) {
 		if pageSure(f.aOuvrir) {
 			f.ouvrir(f.aOuvrir, true, nil)
 		}
-		if e10 := e.comme(idEnv10); e10 != nil {
-			if options := e10.objet(20); options != nil {
-				options.direTexte(4, "interface")
-				if int32(e10.appeler(21, f.hwnd, uintptr(unsafe.Pointer(options)), quand(interfacer))) >= 0 {
-					return
-				}
-			}
+		if f.creerDansNotreProfil(f.hwnd, quand(interfacer)) {
+			return
 		}
 		// un vieux WebView2, sans profils : un deuxième moteur les sépare
 		environnement("fenetre-navigateur", func(e *com) { e.appeler(3, f.hwnd, quand(interfacer)) })

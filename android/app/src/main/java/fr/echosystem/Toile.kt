@@ -18,6 +18,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
+import android.print.PrintManager
 import android.util.Base64
 import android.view.MotionEvent
 import android.view.PixelCopy
@@ -43,6 +44,7 @@ import android.webkit.WebViewClient
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -143,6 +145,7 @@ class Toile(private val a: NavigateurActivity) {
     private val dossierImages = File(a.cacheDir, "pages").apply { mkdirs() }
 
     init {
+        Arrivages.suivre(a.applicationContext)
         carnet.onglets.forEach { onglets += Onglet(it.url, it.titre).apply { icone = icone(it.url) } }
         val suite = { if (!pret) { pret = true; if (!a.isDestroyed) reveiller(ici) } }
         atelier.execute { regies }
@@ -268,6 +271,18 @@ class Toile(private val a: NavigateurActivity) {
         o.vue?.run { settings.userAgentString = agent(o.bureau); settings.loadWithOverviewMode = true; reload() }
     }
 
+    /** La taille des lettres dans toutes les pages, en pour cent. */
+    var lettres by mutableIntStateOf(a.getPreferences(0).getInt("lettres", 100))
+        private set
+    fun ecrireEn(n: Int) {
+        lettres = n.coerceIn(50, 250)
+        a.getPreferences(0).edit().putInt("lettres", lettres).apply()
+        onglets.forEach { it.vue?.settings?.textZoom = lettres }
+    }
+
+    /** Android montre lui-même la page telle qu'elle sortira de l'imprimante, ou en PDF. */
+    fun imprimer() { val v = ici.vue ?: return; a.getSystemService(PrintManager::class.java).print(ici.nom, v.createPrintDocumentAdapter(ici.nom), null) }
+
     // ---- Les pubs et les traqueurs
 
     fun libre(url: String) = hoteDe(url) in libres
@@ -367,6 +382,7 @@ class Toile(private val a: NavigateurActivity) {
             allowContentAccess = false
             setSupportMultipleWindows(true)
             userAgentString = agent(o.bureau)
+            textZoom = lettres
             // la page précédente revient telle qu'elle était, sans rien recharger
             if (WebViewFeature.isFeatureSupported(WebViewFeature.BACK_FORWARD_CACHE)) WebSettingsCompat.setBackForwardCacheEnabled(this, true)
         }
@@ -378,7 +394,10 @@ class Toile(private val a: NavigateurActivity) {
         setOnScrollChangeListener { v, _, y, _, avant -> if (o === ici) { defile(y - avant, y <= 0, y + v.height >= (contentHeight * echelle(this)).toInt() - 2); regarderBas(o, 220) } }
         setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_UP) regarderBas(o, 450); false } // un bandeau qu'on vient de fermer
         setOnLongClickListener { tenir(this) }
-        setDownloadListener { url, _, disposition, type, taille -> telecharger(url, disposition, type, taille) }
+        setDownloadListener { url, _, disposition, type, taille ->
+            telecharger(url, disposition, type, taille)
+            if (copyBackForwardList().size == 0) main.post { fermer(o) } // l'onglet n'était là que pour ce fichier
+        }
         webViewClient = Client(o)
         webChromeClient = Chrome(o)
     }
@@ -390,7 +409,7 @@ class Toile(private val a: NavigateurActivity) {
     private fun regarderBas(o: Onglet, dans: Long) {
         regard?.let(main::removeCallbacks)
         regard = Runnable {
-            if (o === ici) o.vue?.evaluateJavascript(BAS) { r -> o.pied = runCatching { Color(android.graphics.Color.parseColor(r.trim('"'))) }.getOrNull() }
+            if (o === ici) o.vue?.evaluateJavascript(BAS + "(${if (o.pied != null) cachee / a.resources.displayMetrics.density else 0f})") { r -> o.pied = runCatching { Color(android.graphics.Color.parseColor(r.trim('"'))) }.getOrNull() }
         }.also { main.postDelayed(it, dans) }
     }
 
@@ -412,12 +431,11 @@ class Toile(private val a: NavigateurActivity) {
         demande = Demande.Telecharger(nom, listOfNotNull(poids(taille).takeIf { taille > 0 }, hoteDe(url)).joinToString(" · ")) {
             val faire = {
                 val r = DownloadManager.Request(Uri.parse(url)).setTitle(nom).setMimeType(type)
-                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, nom)
                     .addRequestHeader("User-Agent", agent(ici.bureau))
                 CookieManager.getInstance().getCookie(url)?.let { r.addRequestHeader("Cookie", it) }
                 ici.url.takeIf { it.startsWith("https:") && hoteDe(it) == hoteDe(url) }?.let { r.addRequestHeader("Referer", it) }
-                runCatching { a.getSystemService(DownloadManager::class.java).enqueue(r) }.onSuccess { a.dire("Il arrive dans Fichiers, dans les téléchargements.") }.onFailure { a.dire("Le téléchargement n'a pas démarré.") }
+                runCatching { Arrivages.lancer(a, r) }.onFailure { a.dire("Le téléchargement n'a pas démarré.") }
             }
             if (Build.VERSION.SDK_INT < 29) a.avec(Manifest.permission.WRITE_EXTERNAL_STORAGE) { faire() } else faire()
         }
@@ -584,8 +602,11 @@ class Toile(private val a: NavigateurActivity) {
         val atelier: ExecutorService = Executors.newSingleThreadExecutor()
         /** Notre barre fait déjà ce travail. Sur ses pages de résultats, celle de Google disparaît avant même d'être dessinée. */
         const val GOOGLE_SANS_BARRE = "if(top===self&&location.pathname==='/search'){const s=new CSSStyleSheet();s.replaceSync('form[role=search],header:has(form[role=search]),body *:has(>*>#searchform){display:none!important}');document.adoptedStyleSheets=[...document.adoptedStyleSheets,s]}"
-        /** Ce que la page a posé tout en bas et qui n'en bouge pas : sa couleur, ou rien. */
-        const val BAS = "(()=>{for(const x of[.5,.12,.88])for(let e=document.elementFromPoint(innerWidth*x,innerHeight-6);e&&e!==document.body&&e!==document.documentElement;e=e.parentElement){const p=getComputedStyle(e).position;if(p!=='fixed'&&p!=='sticky')continue;for(let f=document.elementFromPoint(innerWidth*x,innerHeight-2);f;f=f.parentElement){const c=document.createElement('canvas').getContext('2d');c.fillStyle='#010203';c.fillStyle=getComputedStyle(f).backgroundColor;if(c.fillStyle[0]==='#'&&c.fillStyle!=='#010203')return c.fillStyle}return'#ffffff'}return''})()"
+        /**
+         * Ce que la page a posé tout en bas et qui n'en bouge pas : sa couleur, ou rien. Ou bien elle tient tout entière sur l'écran, avec un bouton que la barre
+         * cacherait. [d] : ce qu'on lui a déjà retiré en bas ; sans lui, elle demanderait la place puis la rendrait sans fin.
+         */
+        const val BAS = "(d=>{const s=document.scrollingElement;if(s&&s.scrollHeight<=innerHeight+d+1&&(d||[.1,.3,.5,.7,.9].some(x=>[12,40,66].some(y=>document.elementFromPoint(innerWidth*x,innerHeight-y)?.closest('a,button,input,select,textarea,[role=button]'))))){const c=document.createElement('canvas').getContext('2d');c.fillStyle='#ffffff';for(const e of[document.documentElement,document.body]){const b=getComputedStyle(e).backgroundColor;if(!/, 0\\)$/.test(b))c.fillStyle=b}return c.fillStyle}for(const x of[.5,.12,.88])for(let e=document.elementFromPoint(innerWidth*x,innerHeight-6);e&&e!==document.body&&e!==document.documentElement;e=e.parentElement){const p=getComputedStyle(e).position;if(p!=='fixed'&&p!=='sticky')continue;for(let f=document.elementFromPoint(innerWidth*x,innerHeight-2);f;f=f.parentElement){const c=document.createElement('canvas').getContext('2d');c.fillStyle='#010203';c.fillStyle=getComputedStyle(f).backgroundColor;if(c.fillStyle[0]==='#'&&c.fillStyle!=='#010203')return c.fillStyle}return'#ffffff'}return''})"
         /** La couleur que la page annonce, sinon celle de son fond. Rien n'est changé dans la page. */
         const val TEINTE = "(()=>{const c=document.createElement('canvas').getContext('2d'),f=v=>{if(!v)return'';c.fillStyle='#010203';c.fillStyle=v;return c.fillStyle=='#010203'?'':c.fillStyle},m=[...document.querySelectorAll('meta[name=theme-color]')].find(m=>!m.media||matchMedia(m.media).matches),b=e=>e&&getComputedStyle(e).backgroundColor;d=[f(b(document.body)),f(b(document.documentElement))].find(v=>v&&v[0]=='#')||'#ffffff',h=f(m&&m.content);return[h&&h[0]=='#'?h:d,d]})()"
     }
