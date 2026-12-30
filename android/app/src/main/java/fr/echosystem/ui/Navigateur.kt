@@ -242,10 +242,10 @@ fun AccueilNavigateur() {
         val cachee = animateFloatAsState(if (clavier || t.plein != null || trouver) 1f else 0f, spring(.85f, 420f), label = "barre")
         val dessus by remember { androidx.compose.runtime.derivedStateOf { vitrine.value > .5f } }
         Teinte(0, false, sombre) { Row(
-            Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = cachee.value * 160.dp.toPx() + repli.value * 6.dp.toPx() }.arrivee(y = 120.dp).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().height(54.dp),
+            Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = cachee.value * 160.dp.toPx() + repli.value * 6.dp.toPx() + PRESQUE }.arrivee(y = 120.dp).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().height(54.dp),
             Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
         ) {
-            fun Modifier.rentre(sens: Float) = graphicsLayer { translationX = sens * 62.dp.toPx() * repli.value; val k = (1f - repli.value).coerceIn(0f, 1.1f); scaleX = k; scaleY = k } // réduits à rien, ils ne se touchent plus
+            fun Modifier.rentre(sens: Float) = graphicsLayer { translationX = sens * 62.dp.toPx() * repli.value + PRESQUE; val k = (1f - repli.value).coerceIn(0f, 1.1f); scaleX = k; scaleY = k } // réduits à rien, ils ne se touchent plus
             if (dessus) BoutonVerre(d, Icones.Poubelle, "Tout fermer", Modifier.rentre(1f), 54.dp) { a.toutFermer = true }
             else BoutonVerre(d, Icones.Lignes, "Menu", Modifier.rentre(1f), 54.dp) { menu = true }
             Pilule(d, t, o, dessus, repli = { repli.value }, taille = taille, glisse = glisse, vitrine = vitrine, Modifier.weight(1f),
@@ -291,7 +291,7 @@ fun AccueilNavigateur() {
         Box(
             Modifier.fillMaxSize().onSizeChanged { taille = it }.onGloballyPositioned { racine = it }.graphicsLayer {
                 val p = vitrine.value
-                translationX = glisse.value
+                translationX = glisse.value + PRESQUE
                 // la page rentre dans sa carte, ou en sort
                 if (grille && p != 0f) {
                     val r = cartes[o.id]?.takeIf { it.isAttached }?.let { racine?.takeIf { r -> r.isAttached }?.localBoundingBoxOf(it, false) } ?: Rect(Offset(size.width * .29f, size.height * .3f), Size(size.width * .42f, size.width * .42f * FORME))
