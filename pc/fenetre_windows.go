@@ -212,7 +212,7 @@ func zoneNotification(n *noyau) {
 	menu := func() {
 		m, _, _ := pCreatePopupMenu.Call()
 		defer pDestroyMenu.Call(m)
-		for i, t := range []string{"Ouvrir Echo-system", "Ouvrir Messages", "Ouvrir Contacts", "Ouvrir Téléphone", "Quitter"} {
+		for i, t := range []string{"Ouvrir Echo-system", "Ouvrir Messages", "Ouvrir Contacts", "Ouvrir Téléphone", "Ouvrir Echo-maps", "Quitter"} {
 			pAppendMenu.Call(m, 0, uintptr(i+1), uintptr(unsafe.Pointer(u16(t))))
 		}
 		var p point
@@ -220,9 +220,9 @@ func zoneNotification(n *noyau) {
 		pSetForeground.Call(hwnd) // sinon le menu ne se ferme pas quand on clique ailleurs
 		r, _, _ := pTrackPopupMenu.Call(m, 0x100, uintptr(p.x), uintptr(p.y), 0, hwnd, 0)
 		switch r {
-		case 1, 2, 3, 4:
-			ouvrir([]string{"echo-system", "messages", "contacts", "telephone"}[r-1])
-		case 5:
+		case 1, 2, 3, 4, 5:
+			ouvrir([]string{"echo-system", "messages", "contacts", "telephone", "maps"}[r-1])
+		case 6:
 			pDestroyWindow.Call(hwnd)
 		}
 	}

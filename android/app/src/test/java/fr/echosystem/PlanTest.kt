@@ -36,6 +36,12 @@ class PlanTest {
         assertTrue(s.avancer(Point(ligne[15].lon, ligne[15].lat + 1e-4), 8.0).let { it.arrive && it.dire == "Vous êtes arrivé." })
     }
 
+    @Test fun prevenirPlusTotQuandOnRouleVite() {
+        val s = Suivi(trajet, Mode.VOITURE)
+        assertEquals("Dans 1 kilomètre, tournez à droite sur Rue des Pêcheurs.", s.avancer(a(5.0), 8.0, 36.0).dire)
+        assertEquals("Tournez à droite sur Rue des Pêcheurs.", s.avancer(a(800.0), 8.0, 36.0).dire)
+    }
+
     @Test fun quitterLeChemin() {
         val s = Suivi(trajet, Mode.VOITURE)
         s.avancer(a(300.0), 8.0)

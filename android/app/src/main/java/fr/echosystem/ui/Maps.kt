@@ -180,7 +180,7 @@ fun AccueilMaps() {
         val s = suivi ?: return@LaunchedEffect
         val vers = (vue as? Vue.Chemin)?.vers?.point ?: return@LaunchedEffect
         snapshotFlow { ici }.filterNotNull().transformWhile { l ->
-            val e = s.avancer(Point(l.longitude, l.latitude), l.accuracy.toDouble())
+            val e = s.avancer(Point(l.longitude, l.latitude), l.accuracy.toDouble(), l.speed.toDouble())
             emit(l to e)
             !e.arrive
         }.collect { (l, e) ->
@@ -225,7 +225,7 @@ fun AccueilMaps() {
         choisirDepart = null
         ouvrir(Vue.Chemin(vers))
     }
-    fun autour(nom: String, tag: String) { portee.launch { ailleurs { Plan.autour(a, tag, plan.centre) }.onSuccess { ouvrir(Vue.Liste(nom, it)) }.onFailure { a.dire(it.message ?: "Réessaie.") } } }
+    fun autour(nom: String, tag: String) { portee.launch { ailleurs { Plan.autour(a, tag, plan.centre, ici?.let { Point(it.longitude, it.latitude) }) }.onSuccess { ouvrir(Vue.Liste(nom, it)) }.onFailure { a.dire(it.message ?: "Réessaie.") } } }
     fun chercher(q: String, pres: Point = plan.centre, seul: Boolean = false) {
         portee.launch {
             ailleurs { Plan.chercher(a, q, pres, plan.echelle) }

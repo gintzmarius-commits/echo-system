@@ -80,9 +80,9 @@ object Plan {
     fun chercher(ctx: Context, texte: String, autour: Point, zoom: Double) =
         lieux(ctx, "api", autour) { addQueryParameter("q", texte); addQueryParameter("limit", "8"); addQueryParameter("zoom", "${zoom.toInt().coerceIn(5, 17)}") }
 
-    /** Les lieux de ce genre à moins de 15 km, du plus proche au plus loin. */
-    fun autour(ctx: Context, tag: String, ici: Point) =
-        lieux(ctx, "reverse", ici) { addQueryParameter("osm_tag", tag); addQueryParameter("limit", "20"); addQueryParameter("radius", "15") }.map { it.copy(loin = ici.loin(it.point)) }.sortedBy { it.loin }
+    /** Les lieux de ce genre à moins de 15 km de cet endroit de la carte, du plus proche au plus loin de nous. */
+    fun autour(ctx: Context, tag: String, la: Point, nous: Point?) =
+        lieux(ctx, "reverse", la) { addQueryParameter("osm_tag", tag); addQueryParameter("limit", "20"); addQueryParameter("radius", "15") }.map { it.copy(loin = (nous ?: la).loin(it.point)) }.sortedBy { it.loin }
 
     /** Ce qu'il y a à cet endroit précis. */
     fun ici(ctx: Context, p: Point): Lieu {
@@ -187,7 +187,10 @@ class Suivi(val trajet: Trajet, private val mode: Mode) {
     private val loin = when (mode) { Mode.VOITURE -> 400.0; Mode.VELO -> 150.0; Mode.PIED -> 60.0 }
     private val pres = when (mode) { Mode.VOITURE -> 70.0; Mode.VELO -> 35.0; Mode.PIED -> 18.0 }
 
-    fun avancer(p: Point, precision: Double): Etat {
+    /** [vitesse] : en mètres par seconde. Sur une autoroute, il faut prévenir de plus loin. */
+    fun avancer(p: Point, precision: Double, vitesse: Double = 0.0): Etat {
+        val loin = maxOf(loin, vitesse * 30)
+        val pres = maxOf(pres, vitesse * 6)
         val l = trajet.ligne
         var mieux = Double.MAX_VALUE
         var ici = l[0]
@@ -229,5 +232,5 @@ class Suivi(val trajet: Trajet, private val mode: Mode) {
         return Etat(ici, Math.toDegrees(kotlin.math.atan2((b.lon - a.lon) * cos(Math.toRadians(a.lat)), b.lat - a.lat)).let { (it + 360) % 360 }, e, dans, reste, duree, mieux, arrive, dire)
     }
 
-    private fun dit(m: Double) = (if (m < 100) (m / 10).roundToInt() * 10 else (m / 50).roundToInt() * 50).let { "$it mètres" }
+    private fun dit(m: Double) = if (m >= 975) "%.1f".format(Locale.FRANCE, m / 1000).removeSuffix(",0") + " kilomètre" else (if (m < 100) (m / 10).roundToInt() * 10 else (m / 50).roundToInt() * 50).let { "$it mètres" }
 }

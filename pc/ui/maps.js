@@ -302,6 +302,5 @@ function demanderDepart(vers) {
   montrer(1, el("button", { className: "lieu touche", onclick: () => { depart = null; finirDepart(); ouvrirTrajet(vers); } }, el("i", {}, icone("Position")), el("span", {}, el("b", { textContent: "Là où est ton téléphone" }), el("small", { textContent: "Sa position GPS" }))));
 }
 
-if (new URLSearchParams(location.search).get("num")) { $("#chercher").value = new URLSearchParams(location.search).get("num"); chercher(); }
 ecouter("maps", {});
 window.carte = carte; // pour les essais automatiques
