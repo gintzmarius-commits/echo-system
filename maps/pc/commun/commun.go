@@ -46,7 +46,8 @@ func RepondreJSON(w http.ResponseWriter, v any, err error) {
 // entrer donne la première page d'une fenêtre. plus : ce que ses pages ont le droit de faire en plus.
 func Proteger(adresse, jeton, plus string, entrer func(url.Values) string, h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Host != adresse {
+		// l'origine : une page servie par un autre programme de ce PC partage nos cookies, elle ne doit rien pouvoir faire non plus
+		if o := r.Header.Get("Origin"); r.Host != adresse || o != "" && o != "http://"+adresse {
 			http.Error(w, "interdit", http.StatusForbidden)
 			return
 		}

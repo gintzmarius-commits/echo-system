@@ -13,8 +13,10 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -150,6 +152,78 @@ func (n *noyau) web() http.Handler {
 		repondreJSON(w, true, err)
 	})
 
+	// Fichiers et Galerie : le même geste pour les deux appareils (fichiers.go).
+	mux.HandleFunc("POST /api/fichiers/{ou}/{m}", func(w http.ResponseWriter, r *http.Request) {
+		var g geste
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&g) != nil {
+			http.Error(w, "requête invalide", http.StatusBadRequest)
+			return
+		}
+		res, err := n.fichiers(r.Context(), r.PathValue("ou"), r.PathValue("m"), g)
+		repondreJSON(w, res, err)
+	})
+	mux.HandleFunc("GET /api/fichier/{ou}", n.servirFichier)
+	mux.HandleFunc("GET /api/vignette/{ou}", func(w http.ResponseWriter, r *http.Request) {
+		cote, _ := strconv.Atoi(r.URL.Query().Get("cote"))
+		de := n.appareils(rangement{})[r.PathValue("ou")]
+		if de == nil {
+			http.Error(w, "requête invalide", http.StatusBadRequest)
+			return
+		}
+		m, err := demanderA[morceau](r.Context(), de, "vignette", geste{Chemin: r.URL.Query().Get("chemin"), Cote: cote})
+		if err != nil || len(m.B) == 0 {
+			http.Error(w, "pas de vignette", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Header().Set("Cache-Control", "private, max-age=3600")
+		w.Write(m.B)
+	})
+	mux.HandleFunc("POST /api/transferer", func(w http.ResponseWriter, r *http.Request) {
+		var t transfert
+		err := json.NewDecoder(r.Body).Decode(&t)
+		var a *avance
+		if err == nil {
+			a, err = n.transferer(context.WithoutCancel(r.Context()), t, rangement{}) // il continue si on ferme la fenêtre
+		}
+		repondreJSON(w, a, err)
+	})
+	mux.HandleFunc("POST /api/annuler", func(w http.ResponseWriter, r *http.Request) {
+		var id string
+		err := json.NewDecoder(r.Body).Decode(&id)
+		n.mu.Lock()
+		if stop := n.transferts[id]; stop != nil {
+			stop()
+		}
+		n.mu.Unlock()
+		repondreJSON(w, true, err)
+	})
+	// Un fichier lâché dans la fenêtre depuis le bureau de Windows.
+	mux.HandleFunc("POST /api/deposer/{ou}", func(w http.ResponseWriter, r *http.Request) {
+		c, err := n.deposer(r)
+		repondreJSON(w, c, err)
+	})
+	mux.HandleFunc("POST /api/ouvrir-fichier", func(w http.ResponseWriter, r *http.Request) {
+		var c string
+		if json.NewDecoder(r.Body).Decode(&c) != nil || !filepath.IsAbs(c) {
+			http.Error(w, "requête invalide", http.StatusBadRequest)
+			return
+		}
+		repondreJSON(w, true, ouvrirFichierPC(c))
+	})
+	mux.HandleFunc("POST /api/ouvert", func(w http.ResponseWriter, r *http.Request) {
+		var oui bool
+		err := json.NewDecoder(r.Body).Decode(&oui)
+		if err == nil {
+			n.mu.Lock()
+			n.cfg.Ouvert = oui
+			err = n.sauver()
+			n.mu.Unlock()
+			n.diffuser("etat", n.etat())
+		}
+		repondreJSON(w, true, err)
+	})
+
 	mux.HandleFunc("POST /api/bluetooth", func(w http.ResponseWriter, r *http.Request) {
 		repondreJSON(w, true, commun.OuvrirLien("ms-settings:bluetooth"))
 	})
@@ -240,7 +314,7 @@ func (n *noyau) web() http.Handler {
 	mux.HandleFunc("GET /api/piece/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if _, b, ok := piece(w, r); ok {
 			w.Header().Set("Content-Type", "application/octet-stream")
-			w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(r.URL.Query().Get("nom"))}))
+			w.Header().Set("Content-Disposition", dispositionDe(path.Base(r.URL.Query().Get("nom"))))
 			w.Write(b)
 		}
 	})
@@ -248,9 +322,13 @@ func (n *noyau) web() http.Handler {
 	return commun.Proteger("127.0.0.1:"+portLocal, n.cfg.Jeton, "", premierePage, mux)
 }
 
+func dispositionDe(nom string) string {
+	return mime.FormatMediaType("attachment", map[string]string{"filename": nom})
+}
+
 func (n *noyau) appeler(ctx context.Context, m string, p json.RawMessage) (json.RawMessage, error) {
 	n.mu.Lock()
-	s := n.session(m == "image" || len(p) > 20_000)
+	s := n.session(m == "image" || len(p) > 20_000 || m == "fichiers.lire" || m == "fichiers.galerie" || m == "fichiers.vignette")
 	n.mu.Unlock()
 	if s == nil {
 		return nil, errHorsLigne

@@ -42,6 +42,8 @@ type config struct {
 	// Les notifications de Windows en goutte de verre (notifs.go), et le réglage que chaque appli avait avant.
 	Verre     bool           `json:"verre,omitempty"`
 	Bannieres map[string]int `json:"bannieres,omitempty"`
+	// Le téléphone peut parcourir les dossiers de l'utilisateur sur ce PC (fichiers.go).
+	Ouvert bool `json:"ouvert,omitempty"`
 }
 
 // avis : un message qui vient d'arriver sur le téléphone, ou un appel. Photo est l'identifiant de celle du contact, image son contenu.
@@ -92,6 +94,8 @@ type noyau struct {
 	accord       int       // celui de l'utilisateur pour lire les notifications : 0 pas demandé, 1 donné, 2 refusé, -1 inconnu
 	notifsOrdres chan string
 
+	transferts map[string]context.CancelFunc // les fichiers en route d'un appareil à l'autre
+
 	abonnes  map[chan []byte]bool
 	lecture  bool // la fenêtre Messages est au premier plan
 	sonne    bool // un appel attend une réponse
@@ -141,7 +145,7 @@ func alea(n int) []byte {
 }
 
 func nouveauNoyau() (*noyau, error) {
-	n := &noyau{abonnes: map[chan []byte]bool{}, ordres: make(chan struct{}, 1), casqueNoms: map[string]string{}, casqueDouble: map[string]bool{}, casqueRoute: map[string]int{}, casquePerdu: map[string]time.Time{}, casqueOrdres: make(chan string), casqueFait: make(chan bool, 1), notifsOrdres: make(chan string, 4), accord: -1, notifier: func(avis) {}}
+	n := &noyau{abonnes: map[chan []byte]bool{}, transferts: map[string]context.CancelFunc{}, ordres: make(chan struct{}, 1), casqueNoms: map[string]string{}, casqueDouble: map[string]bool{}, casqueRoute: map[string]int{}, casquePerdu: map[string]time.Time{}, casqueOrdres: make(chan string), casqueFait: make(chan bool, 1), notifsOrdres: make(chan string, 4), accord: -1, notifier: func(avis) {}}
 	c, err := lireConfig()
 	if err != nil && !os.IsNotExist(err) {
 		log.Printf("config illisible, on repart de zéro : %v", err)
@@ -164,7 +168,8 @@ type etat struct {
 	BT       bool        `json:"bt"`    // le téléphone est déjà venu en Bluetooth
 	Mains    mains       `json:"mains"`
 	Casques  []vueCasque `json:"casques"`
-	Verre    string      `json:"verre"` // les notifications de Windows : « oui », « non », « accord » s'il manque, ou vide si c'est impossible
+	Ouvert   bool        `json:"ouvert"` // le téléphone peut voir les fichiers de ce PC
+	Verre    string      `json:"verre"`  // les notifications de Windows : « oui », « non », « accord » s'il manque, ou vide si c'est impossible
 }
 
 func nomPC() string {
@@ -175,7 +180,7 @@ func nomPC() string {
 func (n *noyau) etat() etat {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	e := etat{PC: nomPC(), Relie: n.cfg.Tel != nil, Connecte: n.session(false) != nil, Radio: n.radio != "", Mains: n.mains, Casques: n.casquesVus}
+	e := etat{PC: nomPC(), Relie: n.cfg.Tel != nil, Connecte: n.session(false) != nil, Radio: n.radio != "", Mains: n.mains, Casques: n.casquesVus, Ouvert: n.cfg.Ouvert}
 	if n.bannieres != nil && n.accord >= 0 {
 		e.Verre = map[bool]string{true: "oui", false: "non"}[n.cfg.Verre]
 		if n.cfg.Verre && n.accord != 1 {
@@ -430,6 +435,8 @@ func (n *noyau) accueillir(voie int, w http.ResponseWriter, r *http.Request) {
 			if json.Unmarshal(p.P, &c) == nil {
 				n.suivreCasque(surTel, c)
 			}
+		case p.Ev == "demande":
+			go n.demandeDuTelephone(s.fin, p.P)
 		case p.Ev == "note": // pour notre journal
 			var t string
 			json.Unmarshal(p.P, &t)
