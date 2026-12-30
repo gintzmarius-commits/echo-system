@@ -347,7 +347,7 @@ func (f *fenetreWeb) reduire(oui bool) {
 // veiller endort les pages qu'on n'a pas regardées depuis une minute : elles ne calculent plus et rendent leur mémoire. Elles se réveillent d'elles-mêmes.
 func (f *fenetreWeb) veiller() {
 	for _, o := range f.onglets {
-		if o.vue == nil || o.montre || o.dort || o.charge || time.Since(o.quitte) < time.Minute || o.joue() {
+		if o.vue == nil || o.montre || o.dort || o.charge || time.Since(o.quitte) < time.Minute || o.joue() || f.telecharge(o) {
 			continue
 		}
 		if v := o.vue.comme(idVue3); v != nil {
@@ -498,12 +498,23 @@ func (f *fenetreWeb) fermer(o *onglet) {
 			if f.devant == o {
 				f.relever()
 			}
-			if o.ctl != nil {
-				o.ctl.appeler(24)
+			if f.telecharge(o) { // elle attend, cachée
+				if o.ctl != nil {
+					o.ctl.appeler(4, 0)
+				}
+				pShowWindow.Call(o.cadre, 0)
+				return
 			}
-			pDestroy.Call(o.cadre)
+			o.detruire()
 		})
 	})
+}
+
+func (o *onglet) detruire() {
+	if o.ctl != nil {
+		o.ctl.appeler(24)
+	}
+	pDestroy.Call(o.cadre)
 }
 
 func (f *fenetreWeb) preparer(o *onglet) {
@@ -886,6 +897,18 @@ func naviguer(jeton, adresse string) {
 				(<-f.travaux)()
 			}
 			return 0
+		case 0x10: // WM_CLOSE
+			if f.telecharge(nil) && f.ui != nil {
+				if f.reduite {
+					pShowWindow.Call(h, 9) // SW_RESTORE : la question se voit
+				}
+				f.demander(f.ici, map[string]any{"sorte": "fermer"}, func(r reponse) {
+					if r.Oui {
+						pDestroy.Call(h)
+					}
+				})
+				return 0
+			}
 		case msgDetruire:
 			pPostQuit.Call(0)
 			return 0

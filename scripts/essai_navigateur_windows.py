@@ -132,7 +132,7 @@ try:
     # chercher dans la page
     touches(CTRL, "F")
     time.sleep(.6)
-    ecrire("canal")
+    ecrire("quai")
     capture("trouver")
     touches(ECHAP)
     # ce que demandent les pages
@@ -178,6 +178,10 @@ try:
     capture("telechargement")
     touches(CTRL, "J")
     capture("telechargements")
+    u.PostMessageW(fenetre(), 0x10, 0, 0)  # fermer maintenant l'arrêterait : on nous le demande
+    capture("fermer-quand-meme")
+    touches(ECHAP)
+    touches(CTRL, "J")
     attendre("le fichier est là", lambda: ici.exists() and ici.stat().st_size == 8 << 20, 30)
     assert session() == ["La Criée", "Observatoire"], session()
     capture("telecharge")
@@ -200,10 +204,10 @@ try:
     subprocess.Popen([APPLI / "navigateur.exe"])
     attendre("la fenêtre revient", fenetre)
     time.sleep(6)
-    assert session()[1] == "Observatoire" and len(session()) == 2, session()
+    assert [t.title() for t in session()] == ["La Criée", "Observatoire"], session()
     capture("10-retrouve")
     touches(0x74)  # F5
-    attendre("l'extension est à l'œuvre", lambda: "LA CRIÉE" in session(), 30)
+    attendre("l'extension est à l'œuvre", lambda: "OBSERVATOIRE" in session(), 30)
     r = ctypes.wintypes.RECT()
     u.GetWindowRect(fenetre(), ctypes.byref(r))
     u.SetCursorPos(r.right - 36, r.top + 60)

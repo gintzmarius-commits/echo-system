@@ -42,7 +42,7 @@ li.charge > i::after { content: ""; position: absolute; inset: 0 60% 0 0; border
 .site.son { color: var(--lien); }
 .tourne::after { content: ""; width: 17px; height: 17px; border-radius: 50%; border: 2.6px solid color-mix(in srgb, var(--lien) 24%, transparent); border-top-color: var(--lien); animation: tourner .7s linear infinite; }
 @keyframes tourner { to { rotate: 1turn; } }
-#bandeau { position: absolute; z-index: 6; top: 8px; left: 0; right: 0; margin: auto; width: fit-content; max-width: 60%; height: 40px; padding: 9px 20px; border-radius: 20px; font-weight: 580; font-size: 14px; background: light-dark(#fff, #262b35); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#bandeau { position: absolute; z-index: 6; top: 8px; right: 178px; width: fit-content; max-width: 50%; height: 40px; padding: 9px 20px; border-radius: 20px; font-weight: 580; font-size: 14px; background: light-dark(#fff, #262b35); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* sous la rangée : ce que la page découvre en descendant */
 #store { position: absolute; z-index: 0; top: var(--rangee); left: 0; right: 0; visibility: hidden; }
