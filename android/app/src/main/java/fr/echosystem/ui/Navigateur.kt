@@ -85,9 +85,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -209,6 +210,7 @@ fun AccueilNavigateur() {
     LaunchedEffect(o) { replie = false; trouver = false }
 
     fun versGrille() {
+        android.util.Log.i("Echo", "grille demandée")
         grille = true
         portee.launch { withFrameNanos { }; withFrameNanos { }; vitrine.animateTo(1f, REBOND); t.photographier() }
     }
@@ -230,6 +232,8 @@ fun AccueilNavigateur() {
     Retour(trouver) { trouver = false }
     Retour(grille) { versPage() }
 
+    // sur une page sombre, le verre et ce qu'on y lit passent en mode nuit, et l'inverse
+    val sombre = if (maison || grille || o.faute.isNotEmpty()) c.nuit else o.fond.luminance() < .3f
     Ecran({ d ->
         if (maison || grille) Voile()
         o.takeIf { !grille && it.avance < 1f && !maison }?.let { Avancee(it, haut) }
@@ -237,7 +241,7 @@ fun AccueilNavigateur() {
         // la barre
         val cachee = animateFloatAsState(if (clavier || t.plein != null || trouver) 1f else 0f, spring(.85f, 420f), label = "barre")
         val dessus by remember { androidx.compose.runtime.derivedStateOf { vitrine.value > .5f } }
-        Row(
+        Teinte(0, false, sombre) { Row(
             Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = cachee.value * 160.dp.toPx() + repli.value * 6.dp.toPx() }.arrivee(y = 120.dp).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().height(54.dp),
             Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
         ) {
@@ -250,11 +254,11 @@ fun AccueilNavigateur() {
             val g = rememberGoutte()
             Box(Modifier.rentre(-1f).fluide(g, dessus || !replie) { if (dessus) versPage() else versGrille() }.size(54.dp).verre(d, flou = 2.dp, goutte = g).semantics { contentDescription = if (dessus) "Revenir à la page" else "Onglets" }, Alignment.Center) {
                 if (dessus) Icone(Icones.Valider, null, taille = 25.dp)
-                else Box(Modifier.size(24.dp).border(2.dp, c.texte, RoundedCornerShape(8.dp)), Alignment.Center) { Texte("${t.onglets.size}", style = Style.mini, graisse = FontWeight.Bold, taille = if (t.onglets.size > 9) 10.sp else 12.5.sp, lignes = 1) }
+                else Box(Modifier.size(24.dp).border(2.dp, couleurs.texte, RoundedCornerShape(8.dp)), Alignment.Center) { Texte("${t.onglets.size}", style = Style.mini, graisse = FontWeight.Bold, taille = if (t.onglets.size > 9) 10.sp else 12.5.sp, lignes = 1) }
             }
-        }
+        } }
 
-        if (trouver) Trouver(d, o) { trouver = false }
+        if (trouver) Teinte(0, false, (o.couleur ?: c.fond).luminance() < .3f) { Trouver(d, o) { trouver = false } }
         Palette(d, t, palette, { palette = false }) { u -> replie = false; val x = t.onglets.firstOrNull { it.url == u && it !== o }; if (x != null) t.choisir(x) else t.aller(u) }
 
         Feuille(d, menu, { menu = false }) {
@@ -338,9 +342,11 @@ private fun Page(t: Toile, o: Onglet, teinte: Color, replie: Boolean, palette: B
     val dp = LocalDensity.current
     val bas = WindowInsets.navigationBars.getBottom(dp)
     val ime = WindowInsets.imeAnimationTarget.getBottom(dp)
+    val trouble = remember(dp) { if (FLOU) flouter(with(dp) { 9.dp.toPx() }).asComposeRenderEffect() else null }
     val libre = when { ime > bas && !palette -> ime; replie -> 0; else -> bas + with(dp) { PLACE.roundToPx() } }
     val calque = rememberGraphicsLayer()
-    val nuit = couleurs.nuit
+    val reflet = rememberGraphicsLayer()
+    val fond = if (o.faute.isEmpty()) o.fond else couleurs.fond
     Box(
         Modifier.fillMaxSize().drawWithContent {
             drawRect(teinte)
@@ -350,11 +356,12 @@ private fun Page(t: Toile, o: Onglet, teinte: Color, replie: Boolean, palette: B
             calque.record { this@drawWithContent.drawContent() }
             drawLayer(calque)
             if (libre > 0) {
+                // la page se reflète dessous comme dans l'eau : on devine ses couleurs, on n'y lit rien
                 val y = size.height - libre
-                clipRect(top = y) {
-                    scale(1f, -1f, Offset(0f, y)) { drawLayer(calque) }
-                    drawRect(Brush.verticalGradient(listOf(teinte.copy(alpha = .12f), teinte.copy(alpha = .78f)), y, size.height), Offset(0f, y), Size(size.width, libre.toFloat()))
-                }
+                reflet.renderEffect = trouble
+                reflet.record(IntSize(size.width.toInt(), libre)) { drawRect(fond); translate(0f, -y) { scale(1f, -1f, Offset(0f, y)) { drawLayer(calque) } } }
+                translate(0f, y) { drawLayer(reflet) }
+                drawRect(Brush.verticalGradient(listOf(fond.copy(alpha = .1f), fond.copy(alpha = .8f)), y, size.height), Offset(0f, y), Size(size.width, libre.toFloat()))
             }
         },
     ) {
@@ -440,14 +447,14 @@ private fun Pilule(
         Alignment.Center,
     ) {
         val clair = o.url.startsWith("http:")
-        val nom = when { dessus -> "Nouvel onglet"; o.url.isEmpty() -> "Chercher ou taper une adresse"; else -> hoteDe(o.url) }
+        val nom = when { dessus -> "Nouvel onglet"; o.url.isEmpty() -> "Chercher sur le web"; else -> hoteDe(o.url) }
         key(nom) {
             Row(Modifier.arrivee(y = 30.dp).padding(horizontal = 14.dp).semantics(true) { contentDescription = nom }, Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
                 if (dessus) Icone(Icones.Plus, null, taille = 21.dp)
                 else if (o.url.isEmpty()) Icone(Icones.Chercher, null, couleur = couleurs.doux, taille = 19.dp)
                 else Site(t, o.url, 21.dp, b = o.icone)
                 Texte(nom, Modifier.weight(1f, false), if (repli() > .5f) Style.petit else Style.nom, if (o.url.isEmpty() && !dessus) couleurs.doux else couleurs.texte, 1)
-                if (clair && !dessus) Texte("non chiffré", style = Style.mini, couleur = couleurs.rouge, lignes = 1)
+                if (clair && !dessus && repli() < .5f) Texte("non chiffré", style = Style.mini, couleur = couleurs.rouge, lignes = 1)
             }
         }
     }
@@ -524,7 +531,7 @@ private fun BoxScope.Palette(d: Decor, t: Toile, ouverte: Boolean, fermer: () ->
             BasicTextField(
                 s, { if (it.text != s.text) touche = true; s = it }, Modifier.weight(1f).focusRequester(foyer), textStyle = Style.nom.copy(color = c.texte), singleLine = true, cursorBrush = SolidColor(c.lien),
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go), keyboardActions = KeyboardActions { if (s.text.isNotBlank()) partir(s.text) },
-                decorationBox = { champ -> Box(contentAlignment = Alignment.CenterStart) { if (s.text.isEmpty()) Texte("Chercher ou taper une adresse", style = Style.nom, couleur = c.doux, lignes = 1); champ() } },
+                decorationBox = { champ -> Box(contentAlignment = Alignment.CenterStart) { if (s.text.isEmpty()) Texte("Une recherche ou une adresse", style = Style.nom, couleur = c.doux, lignes = 1); champ() } },
             )
             if (s.text.isNotEmpty()) Box(Modifier.touche { s = TextFieldValue(""); touche = true }.size(44.dp), Alignment.Center) { Icone(Icones.Croix, "Effacer", couleur = c.doux, taille = 19.dp) }
         }

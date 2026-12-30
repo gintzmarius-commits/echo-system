@@ -12,6 +12,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unsafe"
 
 	"echo-maps/commun"
@@ -83,6 +84,7 @@ const (
 // rappel : un objet COM réduit à une fonction. WebView2 l'appelle pour chaque évènement, ou quand une demande est finie.
 type rappel struct {
 	methodes *[4]uintptr
+	n        atomic.Int32 // combien de fois WebView2 le tient
 	f        func(a, b uintptr)
 }
 
@@ -91,39 +93,30 @@ var (
 		return &[4]uintptr{
 			windows.NewCallback(func(ceci *rappel, id *windows.GUID, o *uintptr) uintptr {
 				if *id == (windows.GUID{Data4: [8]byte{0xc0, 0, 0, 0, 0, 0, 0, 0x46}}) { // IUnknown
+					ceci.n.Add(1)
 					*o = uintptr(unsafe.Pointer(ceci))
 					return 0
 				}
 				*o = 0
 				return 0x80004002 // E_NOINTERFACE
 			}),
-			windows.NewCallback(func(uintptr) uintptr { return 1 }),
-			windows.NewCallback(func(uintptr) uintptr { return 1 }),
+			windows.NewCallback(func(ceci *rappel) uintptr { return uintptr(ceci.n.Add(1)) }),
+			windows.NewCallback(func(ceci *rappel) uintptr {
+				n := ceci.n.Add(-1)
+				if n == 0 {
+					rappels.Delete(ceci)
+				}
+				return uintptr(n)
+			}),
 			windows.NewCallback(func(ceci *rappel, a, b uintptr) uintptr { ceci.f(a, b); return 0 }),
 		}
 	})
-	rappels []*rappel // Windows garde leur adresse : le ramasse-miettes ne doit pas les prendre
+	rappels sync.Map // Windows garde leur adresse : le ramasse-miettes ne doit pas les prendre tant qu'il les tient
 )
 
 func quand(f func(a, b uintptr)) uintptr {
-	r := &rappel{tableRappel(), f}
-	rappels = append(rappels, r)
-	return uintptr(unsafe.Pointer(r))
-}
-
-// une demande qui n'a qu'une réponse
-func unefois(f func(a, b uintptr)) uintptr {
-	var r *rappel
-	r = &rappel{tableRappel(), func(a, b uintptr) {
-		f(a, b)
-		for i, x := range rappels {
-			if x == r {
-				rappels = append(rappels[:i:i], rappels[i+1:]...)
-				break
-			}
-		}
-	}}
-	rappels = append(rappels, r)
+	r := &rappel{methodes: tableRappel(), f: f}
+	rappels.Store(r, true)
 	return uintptr(unsafe.Pointer(r))
 }
 func (c *com) ecouter(i int, f func(source, args *com)) {
@@ -261,7 +254,7 @@ func (f *fenetreWeb) ouvrir(adresse string, devant bool, pour func(*com)) *ongle
 	if devant {
 		f.ici, f.montree = o, true
 	}
-	f.web.appeler(3, f.cadre, unefois(func(erreur, ctl uintptr) {
+	f.web.appeler(3, f.cadre, quand(func(erreur, ctl uintptr) {
 		c := enCom(ctl)
 		if int32(erreur) < 0 || c == nil || o.ferme {
 			if c != nil {
@@ -368,7 +361,7 @@ func (f *fenetreWeb) preparer(o *onglet) {
 	}
 	if v15 := v.comme(idVue15); v15 != nil {
 		v15.ecouter(3, func(_, _ *com) {
-			v15.appeler(6, 0, unefois(func(_, flux uintptr) {
+			v15.appeler(6, 0, quand(func(_, flux uintptr) {
 				o.icone = ""
 				if b := lireFlux(enCom(flux), 200_000); len(b) > 0 {
 					o.icone = "data:image/png;base64," + base64.StdEncoding.EncodeToString(b)
@@ -469,7 +462,7 @@ func (f *fenetreWeb) photographier(o *onglet, quoi string) {
 		fini("")
 		return
 	}
-	if err := o.vue.essayer("CapturePreview", 30, 1, uintptr(unsafe.Pointer(s)), unefois(func(erreur, _ uintptr) {
+	if err := o.vue.essayer("CapturePreview", 30, 1, uintptr(unsafe.Pointer(s)), quand(func(erreur, _ uintptr) {
 		s.appeler(5, 0, 0, 0) // au début
 		b := lireFlux(s, 24<<20)
 		s.appeler(2)
@@ -507,6 +500,9 @@ func (f *fenetreWeb) recevoir(b string) {
 	o := f.onglet(p.ID)
 	if o == nil {
 		o = f.ici
+	}
+	if p.M != "montrer" && p.M != "cadre" {
+		log.Print("ordre : ", p.M)
 	}
 	switch p.M {
 	case "pret":
@@ -671,7 +667,7 @@ func naviguer(jeton, adresse string) {
 		pPostQuit.Call(1)
 	}
 	environnement := func(dossierDonnees string, suite func(*com)) {
-		r, err := webviewloader.CreateCoreWebView2EnvironmentWithOptions(nil, u16(filepath.Join(dossier(), dossierDonnees)), 0, unefois(func(erreur, e uintptr) {
+		r, err := webviewloader.CreateCoreWebView2EnvironmentWithOptions(nil, u16(filepath.Join(dossier(), dossierDonnees)), 0, quand(func(erreur, e uintptr) {
 			if int32(erreur) < 0 || e == 0 {
 				rater(dossierDonnees, erreur)
 				return
@@ -687,11 +683,12 @@ func naviguer(jeton, adresse string) {
 	environnement("sites", func(e *com) {
 		f.web = e
 		environnement("fenetre-navigateur", func(e *com) {
-			e.appeler(3, f.hwnd, unefois(func(erreur, ctl uintptr) {
+			e.appeler(3, f.hwnd, quand(func(erreur, ctl uintptr) {
 				if int32(erreur) < 0 || ctl == 0 {
 					rater("interface", erreur)
 					return
 				}
+				log.Print("interface prête")
 				f.uiCtl = enCom(ctl)
 				f.uiCtl.appeler(1)
 				f.ui = f.uiCtl.objet(25)
@@ -718,6 +715,7 @@ func naviguer(jeton, adresse string) {
 				f.uiCtl.appeler(4, 1)
 				f.ui.direTexte(5, "http://127.0.0.1:"+portLocal+"/entrer?"+url.Values{"jeton": {jeton}, "app": {"navigateur"}}.Encode())
 				f.uiCtl.appeler(12, 0)
+				log.Print("interface demandée")
 			}))
 		})
 	})
