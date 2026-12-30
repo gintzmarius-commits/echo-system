@@ -175,7 +175,6 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
                     Raccourci(Modifier.weight(1f), GalerieActivity::class.java, "Galerie")
                     Raccourci(Modifier.weight(1f), NavigateurActivity::class.java, "Navigateur")
                     Tuile(Modifier.weight(1f), "Echo-maps", remember(a.autorisations) { runCatching { a.packageManager.getApplicationIcon(Cartes.MAPS) }.getOrElse { a.getDrawable(R.mipmap.ic_maps)!! } }) { a.lancer(Cartes.ouvrir(a)) }
-                    Box(Modifier.weight(1f))
                 }
             }
             if (etapes.isNotEmpty()) {
