@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"log"
 	"net/url"
+	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"unsafe"
@@ -575,6 +577,11 @@ func (f *fenetreWeb) echelle() float64 {
 // naviguer ouvre la fenêtre du navigateur, et attend qu'on la ferme.
 func naviguer(jeton, adresse string) {
 	runtime.LockOSThread()
+	// son propre journal : une fenêtre qui s'arrête d'un coup y laisse la raison
+	if j, err := os.Create(filepath.Join(dossier(), "navigateur.txt")); err == nil {
+		log.SetOutput(j)
+		debug.SetCrashOutput(j, debug.CrashOptions{})
+	}
 	windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED)
 	f := &fenetreWeb{jeton: jeton, travaux: make(chan func(), 64), montree: true, aOuvrir: adresse}
 	inst, _, _ := pGetModule.Call(0)

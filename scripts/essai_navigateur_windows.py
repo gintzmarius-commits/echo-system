@@ -112,5 +112,7 @@ finally:
         subprocess.run(["taskkill", "/F", "/T", "/IM", f], capture_output=True)
     tel.kill()
     time.sleep(2)
-    shutil.copy(dossier() / "journal.txt", SORTIE / "nav-journal.txt")
+    for f in ("journal.txt", "navigateur.txt"):
+        if (dossier() / f).exists():
+            shutil.copy(dossier() / f, SORTIE / f"nav-{f}")
     shutil.rmtree(dossier(), ignore_errors=True)
