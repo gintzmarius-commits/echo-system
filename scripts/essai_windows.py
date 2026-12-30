@@ -1,9 +1,9 @@
 """Essai de la version installée sur un vrai Windows, avec un faux téléphone."""
-import ctypes, ctypes.wintypes, pathlib, subprocess, sys, tempfile, time, urllib.request, winreg
+import ctypes, ctypes.wintypes, pathlib, subprocess, sys, tempfile, time, winreg
 
 from PIL import ImageGrab
 
-from pc import URL, api, attendre, dossier, jeton
+from pc import api, attendre, dossier
 
 SORTIE = pathlib.Path("captures")
 SORTIE.mkdir(exist_ok=True)
@@ -153,17 +153,10 @@ attendre("la bannière de Windows est remise", lambda: banniere() is None)
 api("notifs", True)
 attendre("puis coupée de nouveau", lambda: banniere() == 0)
 
-# Un essai ne demande rien au vrai serveur de cartes : la fenêtre s'ouvre, sa carte reste vide. Le reste d'Echo-maps est essayé avec faux_carte.py.
-with open(r"C:\Windows\System32\drivers\etc\hosts", "a") as h:
-    h.write("\n127.0.0.1 tiles.versatiles.org\n")
-# Go suit les types de fichiers déclarés dans Windows : une fenêtre dont un module part comme du texte reste vide.
-for m in ("maps.js", "carte/maplibre-gl.js", "carte/maplibre-gl-worker.js"):
-    t = urllib.request.urlopen(urllib.request.Request(f"{URL}/{m}", headers={"Cookie": "echo=" + jeton()})).headers["Content-Type"]
-    assert "javascript" in t, (m, t)
-for i, app in enumerate(("messages", "contacts", "telephone", "maps")):
+for i, app in enumerate(("messages", "contacts", "telephone")):
     assert api("ouvrir", {"app": app}) is True
     time.sleep(10)
-    capture(f"win-{4 + i if i < 3 else 11}-{app}")
+    capture(f"win-{4 + i}-{app}")
 
 
 api("bluetooth", {})
@@ -174,12 +167,12 @@ subprocess.run(["taskkill", "/F", "/IM", "SystemSettings.exe"], capture_output=T
 
 
 def fenetres():
-    t = subprocess.run(["powershell", "-c", "Get-Process echo-system,messages,contacts,telephone,maps | Where MainWindowTitle | Select -Expand MainWindowTitle"], capture_output=True, text=True).stdout
+    t = subprocess.run(["powershell", "-c", "Get-Process echo-system,messages,contacts,telephone | Where MainWindowTitle | Select -Expand MainWindowTitle"], capture_output=True, text=True).stdout
     return sorted(t.split("\n"))
 
 
 avant = fenetres()
-assert all(any(t in f for f in avant) for t in ("Messages for Windows", "Contacts for Windows", "Téléphone for Windows", "Echo-maps")), avant
+assert all(any(t in f for f in avant) for t in ("Messages for Windows", "Contacts for Windows", "Téléphone for Windows")), avant
 subprocess.run([APPLI / "messages.exe"], timeout=20)
 assert fenetres() == avant, "une deuxième fenêtre s'est ouverte"
 print("ok : relancer Messages remet la fenêtre devant")

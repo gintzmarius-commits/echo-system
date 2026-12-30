@@ -155,16 +155,6 @@ func (n *noyau) web() http.Handler {
 		repondreJSON(w, true, err)
 	})
 
-	mux.HandleFunc("POST /api/carte/{quoi}", func(w http.ResponseWriter, r *http.Request) {
-		var d demandeCarte
-		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&d) != nil {
-			http.Error(w, "requête invalide", http.StatusBadRequest)
-			return
-		}
-		res, err := demanderCarte(r.PathValue("quoi"), d)
-		repondreJSON(w, res, err)
-	})
-
 	mux.HandleFunc("POST /api/bluetooth", func(w http.ResponseWriter, r *http.Request) {
 		repondreJSON(w, true, ouvrirLien("ms-settings:bluetooth"))
 	})
@@ -284,11 +274,7 @@ func (n *noyau) proteger(h http.Handler) http.Handler {
 		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		regles := "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
-		if r.URL.Path == "/maps.html" || strings.HasPrefix(r.URL.Path, "/carte/") { // la seule fenêtre qui parle à un serveur, celui des morceaux de carte
-			regles += "; connect-src 'self' " + servicePlan
-		}
-		w.Header().Set("Content-Security-Policy", regles)
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
 		bon := func(s string) bool { return subtle.ConstantTimeCompare([]byte(s), []byte(n.cfg.Jeton)) == 1 }
 		if r.URL.Path == "/entrer" && bon(r.URL.Query().Get("jeton")) {
 			http.SetCookie(w, &http.Cookie{Name: "echo", Value: n.cfg.Jeton, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})

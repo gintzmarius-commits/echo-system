@@ -1,10 +1,10 @@
 name: Chantier
 on:
   push:
-    branches: [chantier]
+    branches: [chantier-b]
 permissions:
   contents: write
-concurrency: { group: chantier, cancel-in-progress: true }
+concurrency: { group: chantier-b, cancel-in-progress: true }
 jobs:
   fabrique:
     runs-on: ubuntu-latest
@@ -20,22 +20,18 @@ jobs:
       - if: failure()
         run: |
           mkdir sortie; grep -E "^e: |error:|FAILED|What went wrong|^\\* |Exception" gradle.txt | head -80 > sortie/erreurs.txt
-          cd sortie && git init -q -b vues && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vues
+          cd sortie && git init -q -b vues-x0 && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vues-x0
   vues:
     needs: fabrique
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { api: 34, vers: vues, essai: notifs }
-          - { api: 34, vers: vues-36, essai: notifs }
-          - { api: 34, vers: vues-34, essai: notifs }
-          - { api: 36, vers: vues-a, essai: casque }
-          - { api: 36, vers: vues-b, essai: casque }
-          - { api: 36, vers: vues-c, essai: casque }
-          - { api: 35, vers: vues-d, essai: maps }
-          - { api: 35, vers: vues-e, essai: maps }
+          - { api: 36, vers: vues-x1, essai: casque }
+          - { api: 36, vers: vues-x2, essai: casque }
+          - { api: 36, vers: vues-x3, essai: casque }
+          - { api: 36, vers: vues-x4, essai: casque }
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

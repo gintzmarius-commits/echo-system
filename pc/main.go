@@ -4,7 +4,6 @@
 //	messages.exe             Messages for Windows (même code, compilé avec -X main.app=messages)
 //	contacts.exe             Contacts for Windows
 //	telephone.exe            Téléphone for Windows
-//	maps.exe                 Echo-maps
 //	echo-system.exe --noyau  programme de fond, lancé avec Windows
 package main
 
@@ -24,7 +23,7 @@ import (
 
 var app = "echo-system"
 
-var titres = map[string]string{"echo-system": "Echo-system", "messages": "Messages for Windows", "contacts": "Contacts for Windows", "telephone": "Téléphone for Windows", "maps": "Echo-maps"}
+var titres = map[string]string{"echo-system": "Echo-system", "messages": "Messages for Windows", "contacts": "Contacts for Windows", "telephone": "Téléphone for Windows"}
 
 // lancer démarre un autre programme de la suite, installé dans le même dossier.
 func lancer(nom string, args ...string) error {

@@ -61,9 +61,8 @@ try:
     capture(SORTIE, "1-goutte")
     attendre("la nôtre est là", nous, 15)
     time.sleep(4)
-    attendre("une seule par discussion, avec son vrai numéro", lambda: len(nous()) == 1 + (not eux()) and not any("-" in n[1] for n in nous()), 30)
-    noms = lambda: {n[1] for n in nous()}
-    deja = noms()
+    assert len(nous()) == 1 + (not eux()) and not any("-" in n[1] for n in nous()), notifs()  # une seule par discussion, avec son vrai numéro
+    deja = len(nous())
     attendre("celle de Google est partie", lambda: len(eux()) <= 1, 15)  # il reste celle d'avant l'autorisation
     print(notifs())
     film.wait()
@@ -86,12 +85,13 @@ try:
         toucher("Send")
         attendre("la réponse part en SMS", lambda: b"Bien recu" in adb("shell", "content query --uri content://sms/sent --projection body"))
         time.sleep(3)  # Android 15 la garde avec la réponse, les autres la laissent partir
+        deja = len(nous())
     else:
         print("boutons introuvables :", [e[0] for e in elements()])
     adb("shell", "cmd", "statusbar", "collapse")
     time.sleep(1)
     adb("shell", "cmd notification post -S messaging --conversation 'Ines RCS' --message 'Ines RCS:Coucou en RCS' essai texte")
-    rcs = attendre("un RCS aussi", lambda: noms() - deja)
+    attendre("un RCS aussi", lambda: len(nous()) == deja + 1)
     attendre("et sa notification d'origine est partie", lambda: not [n for n in eux() if n[0] != GOOGLE])
     adb("shell", "cmd", "statusbar", "expand-notifications")
     time.sleep(3)
@@ -99,7 +99,7 @@ try:
     for e in elements():
         if e[0] == "Marquer comme lu":
             adb("shell", "input", "tap", str(e[1]), str(e[2]))
-            attendre("marqué comme lu, elle s'en va", lambda: not noms() & rcs, 15)
+            attendre("marqué comme lu, elle s'en va", lambda: len(nous()) == deja, 15)
             break
     adb("shell", "cmd", "statusbar", "collapse")
     # Lire la discussion la retire aussi.
@@ -182,4 +182,4 @@ try:
 finally:
     print(notifs())
     capture(SORTIE, "9-fin")
-    (SORTIE / "notifs-android.txt").write_bytes(adb("logcat", "-d")[-3000000:])
+    (SORTIE / "notifs-android.txt").write_bytes(adb("logcat", "-d", "-s", "Echo:*", "AndroidRuntime:E")[-30000:])

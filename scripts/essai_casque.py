@@ -152,7 +152,6 @@ done""")
     toucher(NOM + ", gardé sur le PC")
     toucher("Garder sur ce téléphone")
     attendre("gardé sur le téléphone, il y revient", lambda: ou("tel") and vue()["fixe"] == "tel")
-    adb("shell", "input", "keyevent", "MEDIA_PAUSE")  # seul le PC joue
     time.sleep(4)
     with pousse.open("a") as f:
         f.write(f"casque - 0 {cle}\ncasque - 1 {cle}\n")
@@ -226,6 +225,6 @@ done""")
 finally:
     capture(SORTIE, "9-fin")
     print(journal.read_text()[-6000:], ordres.read_text())
-    (SORTIE / "casque-android.txt").write_bytes(adb("logcat", "-d")[-3000000:])
+    (SORTIE / "casque-android.txt").write_bytes(adb("logcat", "-d", "-s", "Echo:*", "AndroidRuntime:E", "BluetoothPairingRequest:*", "BluetoothBondStateMachine:*", "A2dpService:*", "A2dpStateMachine:*", "PhonePolicy:*", "BluetoothPhonePolicy:*")[-80000:])
     for p in programmes:
         p.kill()

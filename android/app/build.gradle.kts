@@ -13,7 +13,6 @@ android {
         applicationId = "fr.echosystem"
         minSdk = 26
         targetSdk = 36
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") } // le moteur de la carte (MapLibre)
         versionName = numero
         versionCode = numero.split(".").fold(0) { n, x -> n * 1000 + x.toInt() }
     }
@@ -30,7 +29,6 @@ android {
             initWith(getByName("release"))
             matchingFallbacks += "release"
             buildConfigField("boolean", "ESSAI", "true")
-            ndk { abiFilters += "x86_64" }
         }
         all { if (name != "essai") buildConfigField("boolean", "ESSAI", "false") }
     }
@@ -39,7 +37,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { buildConfig = true; compose = true }
-    packaging { jniLibs { useLegacyPackaging = true } } // compressé : un APK deux fois plus petit à télécharger
 }
 
 kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }
@@ -52,7 +49,5 @@ dependencies {
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
-    implementation("org.maplibre.gl:android-sdk-opengl:13.9.0")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20250517") // celui d'Android n'est qu'une coquille dans ces essais
 }

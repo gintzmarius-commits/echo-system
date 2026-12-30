@@ -41,7 +41,7 @@ import fr.echosystem.Journal
 import fr.echosystem.Piece
 import fr.echosystem.permis
 
-/** Les pages de Messages, Téléphone, Contacts, Echo-pay et Echo-maps. Accueil est propre à chaque appli. */
+/** Les pages de Messages, Téléphone, Contacts et Echo-pay. Accueil est propre à chaque appli. */
 sealed interface Route {
     data object Accueil : Route
     data class Conversation(val fil: Fil, val texte: String = "", val ids: List<String> = emptyList()) : Route
@@ -75,8 +75,7 @@ abstract class Activite : ComponentActivity() {
         autorisations++
         val f = suite
         suite = null
-        // une position approximative suffit pour se voir sur la carte
-        if (r.values.all { it } || r[Manifest.permission.ACCESS_COARSE_LOCATION] == true) f?.invoke()
+        if (r.values.all { it }) f?.invoke()
         else if (r.any { !it.value && !shouldShowRequestPermissionRationale(it.key) }) {
             // Android ne demandera plus : il faut passer par la fiche de l'appli
             dire("Autorise-le ici, dans « Autorisations ».")
