@@ -118,7 +118,7 @@ class BarreAccueil : AppWidgetProvider() {
         @Synchronized
         fun papier(c: Context): Bitmap? {
             val m = WallpaperManager.getInstance(c)
-            if (m.wallpaperInfo != null || !Racines.permis(c)) return null
+            if (m.wallpaperInfo != null || !Fichiers.permis(c)) return null
             val e = ecran(c)
             val cle = "${m.getWallpaperId(WallpaperManager.FLAG_SYSTEM)} $e"
             garde?.let { (k, b) -> if (k == cle) b.get()?.let { return it } }
