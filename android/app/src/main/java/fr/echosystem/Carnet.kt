@@ -42,10 +42,6 @@ fun versAdresse(s: String): String? = s.trim().let {
     }
 }
 
-private val GOOGLE = Regex("https?://(www\\.)?google\\.[a-z]{2,3}(\\.[a-z]{2})?/search\\?(.*&)?q=([^&#]+).*", RegexOption.IGNORE_CASE)
-/** Les mots cherchés, sur une page de résultats de Google : notre barre les montre, la page n'a pas besoin de la sienne. */
-fun motsDe(url: String): String? = GOOGLE.matchEntire(url)?.let { runCatching { java.net.URLDecoder.decode(it.groupValues[4], "UTF-8") }.getOrNull() }?.trim()?.ifEmpty { null }
-
 /**
  * Ce que Navigateur retient, dans ce [fichier]. Les favoris sont les mêmes sur le téléphone et sur le PC ; l'historique reste ici ;
  * et chacun montre à l'autre les onglets qu'il a ouverts. Le pendant de pc/navigation.go.
@@ -144,7 +140,7 @@ class Carnet(private val fichier: File?, private val partager: () -> Unit = {}) 
     }
 
     /** Ce que le PC doit savoir. Nos onglets partent sans leur image. */
-    fun json(avecFavoris: Boolean = true): JSONObject = JSONObject().put("onglets", tableau(onglets.map { PageWeb(it.url, it.titre) })).apply { if (avecFavoris) put("favoris", tableau(favoris.value)) }
+    fun json(): JSONObject = JSONObject().put("favoris", tableau(favoris.value)).put("onglets", tableau(onglets.map { PageWeb(it.url, it.titre) }))
 
     /** Ce que dit le PC. Renvoie la page qu'il demande d'ouvrir, s'il y en a une. */
     fun recevoir(p: JSONObject): PageWeb? {

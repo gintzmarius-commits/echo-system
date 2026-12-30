@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.app.SearchManager
 import android.app.role.RoleManager
 import android.bluetooth.BluetoothAdapter
-import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -203,7 +202,6 @@ class NavigateurActivity : Activite() {
 
     override fun onResume() { super.onResume(); toile.reprise(); voirDefaut() }
     override fun onPause() { super.onPause(); toile.pause() }
-    override fun onTrimMemory(n: Int) { super.onTrimMemory(n); if (n >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) toile.alleger() }
     override fun onDestroy() { super.onDestroy(); if (isFinishing) toile.detruire() }
 
     fun enLigne() = getSystemService(ConnectivityManager::class.java).activeNetwork != null

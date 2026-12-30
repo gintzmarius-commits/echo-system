@@ -192,25 +192,14 @@ def galerie():
 
 
 def navigateur():
-    """Le monde et ce qui en fait le tour : deux anneaux passés l'un dans l'autre, comme les deux carrés d'Echo-system."""
-    def anneau(a, b, angle, trait):
-        def dessin(c):
-            c.save()
-            c.translate(512, 512)
-            c.rotate(math.radians(angle))
-            c.scale(a, b)
-            c.new_path()
-            c.arc(0, 0, 1, 0, 2 * math.pi)
-            c.close_path()
-            c.restore()
-            c.set_line_width(trait)
-            c.stroke()
-        return forme(dessin)
-    monde, tour = anneau(232, 232, 0, 94), anneau(372, 118, -30, 84)
-    devant = (xx - 512) * math.sin(math.radians(30)) + (yy - 512) * math.cos(math.radians(30)) > 0  # la moitié basse du tour passe devant
-    fm = lueur(fondu(300, 300, 660, 800, (0, "#8443fb"), (1, FONCE)), "#c58cff", flou(monde * tour, 30) * 2.6 * devant * .95)
-    ft = fondu(840, 250, 190, 760, (0, LILAS), (.5, "#a868ff"), (1, "#7a3cf8"))
-    return Image.composite(poser((fm, monde), (ft, tour)), poser((ft, tour), (fm, monde)), Image.fromarray((devant * 255).astype(np.uint8)))
+    """Un globe et ses méridiens. En bas, la barre blanche où l'on tape une adresse, là où elle est dans l'appli."""
+    globe = forme(cadre(512, 512, 604, 604, 302))
+    ellipse = lambda a: ((xx - 512) / a) ** 2 + ((yy - 512) / 302) ** 2
+    dedans = lambda a: np.clip((1 - np.sqrt(ellipse(a))) * a / 1.2 + .5, 0, 1) * globe
+    return poser((fondu(0, 210, 0, 814, (0, "#8a4dfd"), (1, FONCE)), globe),
+                 (fondu(0, 210, 0, 814, (0, "#b97bff"), (.5, "#8f4ffd"), (1, "#6a30ee")), dedans(236)),
+                 (fondu(0, 210, 0, 814, (0, LILAS), (.42, "#bb7cff"), (.8, VIF), (1, "#8a4dfd")), dedans(120)),
+                 (BLANC, forme(cadre(512, 636, 366, 92, 46))))
 
 
 # ---- La tuile et les exports

@@ -86,17 +86,9 @@ try:
     touches(0x7A)  # F11
     capture("8-plein")
     touches(0x7A)
-    # une page de résultats : la barre du site n'y est plus
-    with open(r"C:\Windows\System32\drivers\etc\hosts", "a") as h:
-        h.write("\n127.0.0.1 www.google.test\n")
-    touches(CTRL, "L")
-    time.sleep(1)
-    ecrire("http://www.google.test:8099/search?q=marees")
-    touches(ENTREE)
-    attendre("des résultats", lambda: "marees - Recherche" in session(), 30)
-    capture("9-resultats")
-    touches(ALT, 0x25)
-    attendre("retour", lambda: "marees - Recherche" not in session(), 30)
+    touches(CTRL, "B")
+    capture("9-replie")
+    touches(CTRL, "B")
     # une page qui en ouvre une autre : un onglet de plus, à côté
     nav("ouvrir", url=SITE + "/ailleurs")
     attendre("ouverte par le noyau", lambda: "Ailleurs" in session(), 30)
