@@ -1,0 +1,140 @@
+12-30 19:57:25.014 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:25.017 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:25.836 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:25.837 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:26.894 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:26.944 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:28.154 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:28.154 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:30.661 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:30.695 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:30.696 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:30.696 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:30.696 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:32.261 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:32.513 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:32.525 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:57:32.632 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:32.663 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:32.975 I/AppWidgetServiceImpl(  653): requestPinAppWidget() 0
+12-30 19:57:33.672 I/AppWidgetServiceImpl(  653): getAppWidgetIds() 0
+12-30 19:57:33.677 W/system_server(  653): Long monitor contention with owner binder:653_9 (1099) at boolean com.android.server.pm.ShortcutService.requestPinItem(java.lang.String, int, android.content.pm.ShortcutInfo, android.appwidget.AppWidgetProviderInfo, android.os.Bundle, android.content.IntentSender, int, int)(ShortcutService.java:2390) waiters=0 in void com.android.server.pm.ShortcutService$6.onReceive(android.content.Context, android.content.Intent) for 619ms
+12-30 19:57:33.723 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:34.781 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:57:34.783 I/AppWidgetServiceImpl(  653): notifyProviderInheritance() 0
+12-30 19:57:34.852 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:36.544 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:36.582 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:37.604 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:37.604 D/AppWidgetServiceImpl(  653): Trying to notify widget providers changed
+12-30 19:57:37.697 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:37.951 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:37.952 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:57:37.957 D/AppWidgetServiceImpl(  653): Trying to notify widget providers changed
+12-30 19:57:38.788 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:39.024 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:57:39.990 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:39.990 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:40.621 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:57:41.486 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:41.486 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:41.603 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:57:42.858 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:57:43.102 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:43.289 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:43.406 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:57:44.265 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:57:44.477 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:44.537 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:45.291 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:57:46.211 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:57:47.135 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:57:48.380 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:57:50.358 I/AppWidgetServiceImpl(  653): getAppWidgetOptions() 0
+12-30 19:57:50.365 I/AppWidgetServiceImpl(  653): cannot find widget for appWidgetId=-1 uid=10179 packageName=com.google.android.apps.nexuslauncher
+12-30 19:57:50.934 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:57:52.462 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:57:57.478 I/AppWidgetServiceImpl(  653): allocateAppWidgetId() 0
+12-30 19:57:57.492 I/AppWidgetServiceImpl(  653): addWidgetLocked() AppWidgetId{2:Host{HostId{user:0, app:10179, hostId:1024, pkg:com.google.android.apps.nexuslauncher}}:null}
+12-30 19:57:57.497 I/AppWidgetServiceImpl(  653): Allocated widget id 2 for host HostId{user:0, app:10179, hostId:1024, pkg:com.google.android.apps.nexuslauncher}
+12-30 19:57:57.507 I/AppWidgetServiceImpl(  653): bindAppWidgetId() 0
+12-30 19:57:57.563 I/AppWidgetServiceImpl(  653): Bound widget 2 to provider ProviderId{user:0, app:10216, cmp:ComponentInfo{fr.echosystem/fr.echosystem.BarreAccueil}}
+12-30 19:57:57.886 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:58.129 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:57:58.352 I/AppWidgetServiceImpl(  653): getAppWidgetOptions() 0
+12-30 19:57:58.669 W/system_server(  653): Long monitor contention with owner android.bg (684) at boolean com.android.server.appwidget.AppWidgetServiceImpl.handleSaveMessage(android.os.Message)(AppWidgetServiceImpl.java:506) waiters=0 in android.os.Bundle com.android.server.appwidget.AppWidgetServiceImpl.getAppWidgetOptions(java.lang.String, int) for 317ms
+12-30 19:57:58.736 I/AppWidgetServiceImpl(  653): updateAppWidgetIds() 0
+12-30 19:57:58.757 D/AppWidgetServiceImpl(  653): Trying to notify widget update for package fr.echosystem with widget id: 2
+12-30 19:57:59.059 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:58:00.459 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:58:00.909 I/AppWidgetServiceImpl(  653): startListening() 0
+12-30 19:58:02.759 I/AppWidgetServiceImpl(  653): getAppWidgetInfo() 0
+12-30 19:58:02.776 I/LauncherAppWidgetHostView( 1275): App widget created with id: 2
+12-30 19:58:02.783 I/AppWidgetServiceImpl(  653): getAppWidgetViews() 0
+12-30 19:58:02.787 I/LauncherAppWidgetHostView( 1275): App widget with id: 2 loaded
+12-30 19:58:02.798 D/CellLayout( 1275): Adding view to ShortcutsAndWidgetsContainer: com.android.launcher3.widget.LauncherAppWidgetHostView{dc3a80f VFE...... R.....I. 0,0-0,0 #7}
+12-30 19:58:05.918 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:58:05.956 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:58:12.610 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:58:15.849 I/AppWidgetServiceImpl(  653): partiallyUpdateAppWidgetIds() 0
+12-30 19:58:15.853 D/AppWidgetServiceImpl(  653): Trying to notify widget update for package fr.echosystem with widget id: 2
+12-30 19:58:15.853 I/AppWidgetServiceImpl(  653): getAppWidgetOptions() 0
+12-30 19:58:15.854 I/AppWidgetServiceImpl(  653): getAppWidgetOptions() 0
+12-30 19:58:15.854 I/AppWidgetServiceImpl(  653): updateAppWidgetIds() 0
+12-30 19:58:15.854 D/AppWidgetServiceImpl(  653): Trying to notify widget update for package fr.echosystem with widget id: 2
+12-30 19:58:15.855 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:58:15.855 I/AppWidgetServiceImpl(  653): notifyProviderInheritance() 0
+12-30 19:58:21.012 I/AppWidgetServiceImpl(  653): partiallyUpdateAppWidgetIds() 0
+12-30 19:58:21.013 D/AppWidgetServiceImpl(  653): Trying to notify widget update for package fr.echosystem with widget id: 2
+12-30 19:58:27.592 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:58:27.628 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:58:27.633 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:58:30.685 I/AppWidgetServiceImpl(  653): partiallyUpdateAppWidgetIds() 0
+12-30 19:58:30.686 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:58:30.686 D/AppWidgetServiceImpl(  653): Trying to notify widget update for package fr.echosystem with widget id: 2
+12-30 19:58:30.694 I/AppWidgetServiceImpl(  653): getAppWidgetOptions() 0
+12-30 19:58:30.694 I/AppWidgetServiceImpl(  653): notifyProviderInheritance() 0
+12-30 19:58:30.698 I/AppWidgetServiceImpl(  653): getAppWidgetOptions() 0
+12-30 19:58:32.304 I/AppWidgetServiceImpl(  653): updateAppWidgetIds() 0
+12-30 19:58:32.304 D/AppWidgetServiceImpl(  653): Trying to notify widget update for package fr.echosystem with widget id: 2
+12-30 19:58:34.302 I/AppWidgetServiceImpl(  653): partiallyUpdateAppWidgetIds() 0
+12-30 19:58:34.303 D/AppWidgetServiceImpl(  653): Trying to notify widget update for package fr.echosystem with widget id: 2
+12-30 19:58:48.575 I/AppWidgetServiceImpl(  653): partiallyUpdateAppWidgetIds() 0
+12-30 19:58:48.575 D/AppWidgetServiceImpl(  653): Trying to notify widget update for package fr.echosystem with widget id: 2
+12-30 19:58:48.586 I/AppWidgetServiceImpl(  653): getAppWidgetOptions() 0
+12-30 19:58:48.589 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:58:48.589 I/AppWidgetServiceImpl(  653): getAppWidgetOptions() 0
+12-30 19:58:48.730 I/AppWidgetServiceImpl(  653): notifyProviderInheritance() 0
+12-30 19:58:51.572 I/AppWidgetServiceImpl(  653): updateAppWidgetIds() 0
+12-30 19:58:51.572 D/AppWidgetServiceImpl(  653): Trying to notify widget update for package fr.echosystem with widget id: 2
+12-30 19:59:02.014 I/AppWidgetServiceImpl(  653): getAppWidgetIds() 0
+12-30 19:59:02.047 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:59:02.052 D/AppWidgetServiceImpl(  653): Trying to notify widget providers changed
+12-30 19:59:02.107 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:59:02.267 I/AppWidgetServiceImpl(  653): getAppWidgetIds() 0
+12-30 19:59:02.267 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:59:02.268 I/AppWidgetServiceImpl(  653): notifyProviderInheritance() 0
+12-30 19:59:09.622 I/AppWidgetServiceImpl(  653): partiallyUpdateAppWidgetIds() 0
+12-30 19:59:09.622 D/AppWidgetServiceImpl(  653): Trying to notify widget update for package fr.echosystem with widget id: 2
+12-30 19:59:24.602 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_UNSTOPPED on user 0
+12-30 19:59:24.602 I/AppWidgetServiceImpl(  653): Updating package stopped masked state for uid 10162 package com.google.android.apps.photos isStopped false
+12-30 19:59:26.350 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:59:26.351 I/AppWidgetServiceImpl(  653): Received broadcast: android.intent.action.PACKAGE_CHANGED on user 0
+12-30 19:59:26.351 D/AppWidgetServiceImpl(  653): Trying to notify widget providers changed
+12-30 19:59:26.351 D/AppWidgetServiceImpl(  653): Trying to notify widget providers changed
+12-30 19:59:26.406 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:59:26.470 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:59:32.221 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:59:32.222 I/AppWidgetServiceImpl(  653): partiallyUpdateAppWidgetIds() 0
+12-30 19:59:32.225 D/AppWidgetServiceImpl(  653): Trying to notify widget update for package fr.echosystem with widget id: 2
+12-30 19:59:32.230 I/AppWidgetServiceImpl(  653): getAppWidgetOptions() 0
+12-30 19:59:32.357 I/AppWidgetServiceImpl(  653): notifyProviderInheritance() 0
+12-30 19:59:32.502 I/AppWidgetServiceImpl(  653): getAppWidgetOptions() 0
+12-30 19:59:34.471 I/AppWidgetServiceImpl(  653): updateAppWidgetIds() 0
+12-30 19:59:34.471 D/AppWidgetServiceImpl(  653): Trying to notify widget update for package fr.echosystem with widget id: 2
+12-30 19:59:42.345 I/AppWidgetServiceImpl(  653): getInstalledProvidersForProfiles() 0
+12-30 19:59:42.350 I/AppWidgetServiceImpl(  653): notifyProviderInheritance() 0
+12-30 20:00:00.936 I/AppWidgetServiceImpl(  653): partiallyUpdateAppWidgetIds() 0
+12-30 20:00:00.937 D/AppWidgetServiceImpl(  653): Trying to notify widget update for package fr.echosystem with widget id: 2
+12-30 20:00:02.721 I/AppWidgetServiceImpl(  653): setAppWidgetHidden() 0
+12-30 20:00:10.586 I/AppWidgetServiceImpl(  653): startListening() 0
