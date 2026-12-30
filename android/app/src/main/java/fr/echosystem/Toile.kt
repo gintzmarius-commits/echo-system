@@ -25,6 +25,7 @@ import android.view.MotionEvent
 import android.view.PixelCopy
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityManager
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.JsPromptResult
@@ -384,8 +385,8 @@ class Toile(private val a: NavigateurActivity) {
             setSupportMultipleWindows(true)
             userAgentString = agent(o.bureau)
             textZoom = lettres
-            // la page précédente revient telle qu'elle était, sans rien recharger
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.BACK_FORWARD_CACHE)) WebSettingsCompat.setBackForwardCacheEnabled(this, true)
+            // la page précédente revient telle qu'elle était, sans rien recharger ; mais TalkBack lirait encore celle qu'on vient de quitter
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.BACK_FORWARD_CACHE) && !a.getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled) WebSettingsCompat.setBackForwardCacheEnabled(this, true)
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(this, GOOGLE_SANS_BARRE, setOf("https://*.google.com", "https://*.google.fr") + if (BuildConfig.ESSAI) setOf("http://10.0.2.2:8099") else emptySet())
         setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true) // cachée, elle rend sa mémoire la première
