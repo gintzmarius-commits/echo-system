@@ -40,7 +40,7 @@ try:
     print("ouverture :", ouvrir("MapsActivity", "-a", "android.intent.action.VIEW", "-d", "geo:52.51705,13.3869"), "ms")
     voir("Café Einstein", 40)
     voir("Itinéraire")
-    time.sleep(3)
+    time.sleep(9)  # l'émulateur dessine la carte lentement
     capture(SORTIE, "1-lieu")
     l = [e[0] for e in elements()]
     assert "lun. à ven. 08:00 à 22:00\nsam., dim. 10:00 à 22:00" in l and "einstein-udl.com" in l, l
@@ -55,7 +55,7 @@ try:
     capture(SORTIE, "2-recherche")
     toucher("Fernsehturm")
     voir("Partager ce lieu")
-    time.sleep(2.5)
+    time.sleep(8)
     capture(SORTIE, "3-fiche")
 
     # Y aller.
@@ -92,7 +92,8 @@ try:
     time.sleep(2)
 
     # Autour de soi, et la carte de nuit.
-    adb("shell", "input", "swipe", "900", "330", "200", "330", "400")
+    y = str(voir("Cafés")[2])
+    adb("shell", "input", "swipe", "900", y, "200", y, "400")
     time.sleep(1)
     toucher("Pharmacies")
     voir("Pharmacie Dorotheen")

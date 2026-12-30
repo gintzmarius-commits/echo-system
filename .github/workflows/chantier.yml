@@ -14,16 +14,9 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.14.3, cache-read-only: false }
-      - run: |
-          set -e
-          A=android/app/build/outputs/apk/essai/app-essai.apk; mkdir -p apk; cd android
-          gradle --no-daemon testDebugUnitTest assembleEssai > ../gradle.txt 2>&1; cp ../$A ../apk/a.apk
-          sed -i 's/android-sdk-opengl:13.9.0/android-sdk-opengl:13.5.1/' app/build.gradle.kts
-          gradle --no-daemon assembleEssai >> ../gradle.txt 2>&1; cp ../$A ../apk/b.apk
-          sed -i 's/android-sdk-opengl:13.5.1/android-sdk-vulkan:13.9.0/' app/build.gradle.kts
-          gradle --no-daemon assembleEssai >> ../gradle.txt 2>&1; cp ../$A ../apk/c.apk
+      - run: cd android && gradle --no-daemon testDebugUnitTest assembleEssai > ../gradle.txt 2>&1
       - uses: actions/upload-artifact@v4
-        with: { name: essai, path: apk/*.apk }
+        with: { name: essai, path: android/app/build/outputs/apk/essai/app-essai.apk }
       - if: failure()
         run: |
           mkdir sortie; grep -E "^e: |error:|FAILED|What went wrong|^\\* |Exception" gradle.txt | head -80 > sortie/erreurs.txt
@@ -35,9 +28,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 35, vers: vues, essai: maps, apk: a, gpu: swangle_indirect }
-          - { api: 35, vers: vues-36, essai: maps, apk: b, gpu: swiftshader_indirect }
-          - { api: 35, vers: vues-34, essai: maps, apk: c, gpu: swiftshader_indirect }
+          - { api: 35, vers: vues, essai: maps }
+          - { api: 34, vers: vues-36, essai: maps }
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -57,8 +49,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
-          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none ${{ matrix.essai == 'casque' && '-packet-streamer-endpoint default' || '' }}
-          script: python3 -u scripts/essai_${{ matrix.essai }}.py ${{ matrix.apk }}.apk 2>&1 | tee vues.txt
+          emulator-options: -no-window -gpu ${{ matrix.essai == 'maps' && 'swangle_indirect' || 'swiftshader_indirect' }} -noaudio -no-boot-anim -camera-back none ${{ matrix.essai == 'casque' && '-packet-streamer-endpoint default' || '' }}
+          script: python3 -u scripts/essai_${{ matrix.essai }}.py app-essai.apk 2>&1 | tee vues.txt
       - if: always()
         run: |
           mkdir -p captures; mv vues.txt captures/; cd captures && git init -q -b ${{ matrix.vers }} && git add -A && git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Vues de ${{ github.sha }}"

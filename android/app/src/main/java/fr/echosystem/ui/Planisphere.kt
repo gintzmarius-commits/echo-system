@@ -186,7 +186,7 @@ internal class Planisphere(private val a: Activite, private val reperes: Map<Str
             noms = f.layers.map { it.id }.filter { Regex("^(poi-|symbol-transit|label-place)").containsMatchIn(it) }.toTypedArray()
             c.locationComponent.run {
                 if (!isLocationComponentActivated) {
-                    val o = LocationComponentOptions.builder(a).trackingGesturesManagement(true).foregroundTintColor(0xFF0B63E5.toInt()).bearingTintColor(0xFF0B63E5.toInt()).accuracyColor(0xFF0B63E5.toInt()).build()
+                    val o = LocationComponentOptions.builder(a).trackingGesturesManagement(true).build()
                     activateLocationComponent(LocationComponentActivationOptions.builder(a, f).useDefaultLocationEngine(false).locationComponentOptions(o).build())
                     isLocationComponentEnabled = true
                     renderMode = RenderMode.COMPASS
