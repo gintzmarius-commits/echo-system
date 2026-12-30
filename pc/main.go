@@ -4,7 +4,6 @@
 //	messages.exe             Messages for Windows (même code, compilé avec -X main.app=messages)
 //	contacts.exe             Contacts for Windows
 //	telephone.exe            Téléphone for Windows
-//	maps.exe                 Echo-maps
 //	echo-system.exe --noyau  programme de fond, lancé avec Windows
 package main
 
@@ -20,11 +19,13 @@ import (
 	"runtime"
 	"strconv"
 	"time"
+
+	"echo-maps/commun"
 )
 
 var app = "echo-system"
 
-var titres = map[string]string{"echo-system": "Echo-system", "messages": "Messages for Windows", "contacts": "Contacts for Windows", "telephone": "Téléphone for Windows", "maps": "Echo-maps"}
+var titres = map[string]string{"echo-system": "Echo-system", "messages": "Messages for Windows", "contacts": "Contacts for Windows", "telephone": "Téléphone for Windows"}
 
 // lancer démarre un autre programme de la suite, installé dans le même dossier.
 func lancer(nom string, args ...string) error {
@@ -40,6 +41,17 @@ func lancer(nom string, args ...string) error {
 		return err
 	}
 	return c.Process.Release()
+}
+
+const installeurMaps = "https://github.com/gintzmarius-commits/echo-system/releases/latest/download/Echo-maps-Installation.exe"
+
+// ouvrirMaps : Echo-maps est une appli à part, libre et gratuite (dossier maps/). Si elle n'est pas là, on la télécharge.
+func ouvrirMaps() error {
+	exe := filepath.Join(os.Getenv("ProgramFiles"), "Echo-maps", "echo-maps.exe")
+	if _, err := os.Stat(exe); err != nil {
+		return commun.OuvrirLien(installeurMaps)
+	}
+	return exec.Command(exe).Start()
 }
 
 func noyauPret(jeton string) bool {
@@ -102,17 +114,17 @@ func main() {
 		return
 	}
 
-	if remettreDevant(titres[app]) {
+	if commun.RemettreDevant(titres[app]) {
 		return
 	}
 	jeton, err := joindreNoyau()
 	if err != nil {
-		alerte(err.Error())
+		commun.Alerte(titres[app], err.Error())
 		return
 	}
 	q := url.Values{"jeton": {jeton}, "app": {app}, "num": {*num}}
 	if *fil != 0 {
 		q.Set("fil", strconv.FormatInt(*fil, 10))
 	}
-	fenetre(titres[app], "http://127.0.0.1:"+portLocal+"/entrer?"+q.Encode())
+	commun.Fenetre(titres[app], filepath.Join(dossier(), "fenetre-"+app), "http://127.0.0.1:"+portLocal+"/entrer?"+q.Encode())
 }

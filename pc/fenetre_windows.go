@@ -51,52 +51,6 @@ func u16(s string) *uint16 {
 	return p
 }
 
-func remettreDevant(titre string) bool {
-	h, _, _ := pFindWindow.Call(uintptr(unsafe.Pointer(u16("webview"))), uintptr(unsafe.Pointer(u16(titre))))
-	if h == 0 {
-		return false
-	}
-	if r, _, _ := pIsIconic.Call(h); r != 0 {
-		pShowWindow.Call(h, 9) // SW_RESTORE
-	}
-	pSetForeground.Call(h)
-	return true
-}
-
-func alerte(s string) {
-	pMessageBox.Call(0, uintptr(unsafe.Pointer(u16(s))), uintptr(unsafe.Pointer(u16("Echo-system"))), 0x30)
-}
-
-func ouvrirLien(s string) error {
-	return exec.Command("rundll32", "url.dll,FileProtocolHandler", s).Start()
-}
-
-func fenetre(titre, url string) {
-	runtime.LockOSThread()
-	dpi, _, _ := pGetDpiForSystem.Call()
-	ecranL, _, _ := pGetMetrics.Call(0)
-	ecranH, _, _ := pGetMetrics.Call(1)
-	w := webview2.NewWithOptions(webview2.WebViewOptions{
-		AutoFocus: true,
-		DataPath:  filepath.Join(dossier(), "fenetre-"+app),
-		WindowOptions: webview2.WindowOptions{
-			Title:  titre,
-			Width:  min(uint(1060*dpi/96), uint(ecranL*94/100)),
-			Height: min(uint(720*dpi/96), uint(ecranH*88/100)),
-			IconId: 1,
-			Center: true,
-		},
-	})
-	if w == nil {
-		alerte("Il manque un composant de Windows : installe « Microsoft Edge WebView2 Runtime » depuis le site de Microsoft, puis relance l'application.")
-		ouvrirLien("https://developer.microsoft.com/microsoft-edge/webview2/")
-		return
-	}
-	defer w.Destroy()
-	w.Navigate(url)
-	w.Run()
-}
-
 type donneesIcone struct {
 	taille       uint32
 	hwnd         uintptr
@@ -220,8 +174,12 @@ func zoneNotification(n *noyau) {
 		pSetForeground.Call(hwnd) // sinon le menu ne se ferme pas quand on clique ailleurs
 		r, _, _ := pTrackPopupMenu.Call(m, 0x100, uintptr(p.x), uintptr(p.y), 0, hwnd, 0)
 		switch r {
-		case 1, 2, 3, 4, 5:
-			ouvrir([]string{"echo-system", "messages", "contacts", "telephone", "maps"}[r-1])
+		case 1, 2, 3, 4:
+			ouvrir([]string{"echo-system", "messages", "contacts", "telephone"}[r-1])
+		case 5:
+			if err := ouvrirMaps(); err != nil {
+				log.Print(err)
+			}
 		case 6:
 			pDestroyWindow.Call(hwnd)
 		}

@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import fr.echosystem.ui.Fluidite
 import fr.echosystem.ui.Pages
 import fr.echosystem.ui.Pile
 import fr.echosystem.ui.Socle
@@ -22,6 +23,7 @@ class MapsActivity : Socle() {
     @Composable override fun Ecrans() = CompositionLocalProvider(LocalActivite provides this) { Pages(remember { Pile(Unit) }) { AccueilMaps() } }
 
     override fun onCreate(b: Bundle?) {
+        Fluidite.allege = !BuildConfig.ESSAI
         super.onCreate(b)
         if (b == null) recevoir(intent)
     }

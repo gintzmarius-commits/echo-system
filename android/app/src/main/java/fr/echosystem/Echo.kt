@@ -27,6 +27,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import fr.echosystem.ui.Activite
+import fr.echosystem.ui.Fluidite
 import fr.echosystem.ui.Survol
 import fr.echosystem.ui.dire
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +60,7 @@ class Echo : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Fluidite.allege = !BuildConfig.ESSAI
         boite.montrer = { a ->
             if (a.fil != 0L && Ecoute.remplace(this) && devant?.lit(a.fil) != true) Notifs.montrer(this, a, Ecoute.outils(a.fil))
             Handler(Looper.getMainLooper()).post { annoncer(a) }

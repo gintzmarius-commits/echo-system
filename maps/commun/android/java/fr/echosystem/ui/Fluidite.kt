@@ -12,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
-import fr.echosystem.BuildConfig
 import kotlin.math.roundToInt
 
 /**
@@ -32,8 +31,12 @@ object Fluidite : Window.OnFrameMetricsAvailableListener {
     var maximum by mutableIntStateOf(60)
         private set
 
+    /** Faux pendant les essais automatiques : l'émulateur n'a pas de carte graphique, il finirait toujours à 0. */
+    var allege = true
+
     private val fil by lazy { Handler(HandlerThread("fluidite").apply { start() }.looper) }
     private var reglages: SharedPreferences? = null
+    private var cle = ""
     private const val LOT = 90
     private val ecarts = LongArray(LOT)
     private var n = 0
@@ -45,7 +48,8 @@ object Fluidite : Window.OnFrameMetricsAvailableListener {
         maximum = plusVite.roundToInt()
         if (reglages == null) {
             // une nouvelle version a sa chance de faire mieux : on repart du verre complet
-            reglages = a.applicationContext.getSharedPreferences("fluidite", Context.MODE_PRIVATE).also { niveau = it.getInt("niveau ${BuildConfig.VERSION_CODE}", 2) }
+            cle = "niveau ${a.packageManager.getPackageInfo(a.packageName, 0).lastUpdateTime}"
+            reglages = a.applicationContext.getSharedPreferences("fluidite", Context.MODE_PRIVATE).also { niveau = it.getInt(cle, 2) }
         }
         a.window.addOnFrameMetricsAvailableListener(this, fil)
     }
@@ -65,8 +69,7 @@ object Fluidite : Window.OnFrameMetricsAvailableListener {
         ecarts.sort()
         rythme = (1e9 / ecarts[LOT / 2]).roundToInt()
         retard = tardives / LOT.toFloat()
-        // l'émulateur des essais n'a pas de carte graphique : il finirait toujours à 0
-        if (lourdes > LOT / 6 && niveau > 0 && !BuildConfig.ESSAI) { niveau--; reglages?.edit()?.clear()?.putInt("niveau ${BuildConfig.VERSION_CODE}", niveau)?.apply() }
+        if (lourdes > LOT / 6 && niveau > 0 && allege) { niveau--; reglages?.edit()?.clear()?.putInt(cle, niveau)?.apply() }
         n = 0
         tardives = 0
         lourdes = 0

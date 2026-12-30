@@ -12,23 +12,28 @@ import (
 	"os"
 	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
 
-// Echo-maps : la recherche, les itinéraires et les fiches des lieux viennent de services libres, sans compte ni clé. Le noyau les interroge
-// pour la fenêtre, en se présentant comme ils le demandent. La fenêtre charge elle-même les morceaux de carte.
+// La recherche, les itinéraires, les horaires et les fiches des lieux viennent de services libres, sans compte ni clé. On les interroge
+// pour la fenêtre, en se présentant comme ils le demandent. Même travail que sur Android (Plan.kt, Transports.kt, Relais.kt).
 const (
 	serviceLieux  = "https://geocode.versatiles.org"     // Photon. Au plus 5 demandes par seconde
 	serviceTrajet = "https://valhalla1.openstreetmap.de" // Valhalla, tenu par FOSSGIS. Au plus une par seconde
 	serviceFiches = "https://overpass-api.de"            // Overpass
 	servicePlan   = "https://tiles.versatiles.org"       // les morceaux de carte
+	// Transitous réunit les fiches horaires et le temps réel que publient les réseaux. Il n'est ouvert qu'aux applis libres, gratuites
+	// et sans publicité, qui montrent un lien vers https://transitous.org/sources/ : Echo-maps doit le rester.
+	serviceHoraires = "https://api.transitous.org"
 )
 
 var (
 	clientCarte = http.Client{Timeout: 20 * time.Second}
 	tagSur      = regexp.MustCompile(`^[a-z_]+:[a-z_]+$`)
 	typesOSM    = map[string]string{"N": "node", "W": "way", "R": "relation"}
+	refus       = map[string]string{"trajet": "Aucun chemin trouvé entre ces deux endroits.", "voyages": "Aucun trajet en transports entre ces deux endroits.", "passages": "Pas d'horaires pour cet endroit."}
 	couts       = map[string]string{"voiture": "auto", "velo": "bicycle", "pied": "pedestrian"}
 )
 
@@ -45,6 +50,8 @@ type demandeCarte struct {
 	Mode     string
 	Type     string // N, W ou R : le genre d'objet d'OpenStreetMap
 	Id       int64
+	Arret    string // son identifiant chez Transitous, s'il vient de lui
+	Suite    string // de quoi demander les départs d'après
 }
 
 // requete traduit une demande de la fenêtre pour le service qui y répond.
@@ -86,14 +93,39 @@ func (d demandeCarte) requete(quoi string) (*http.Request, error) {
 		if typ == "" || d.Id <= 0 {
 			return nil, errors.New("lieu inconnu")
 		}
-		b := url.Values{"data": {fmt.Sprintf("[out:json][timeout:15];%s(%d);out tags;", typ, d.Id)}}.Encode()
-		r, err := http.NewRequest("POST", adresseCarte(serviceFiches)+"/api/interpreter", bytes.NewReader([]byte(b)))
-		if err == nil {
-			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		return requeteOverpass(fmt.Sprintf("[out:json][timeout:15];%s(%d);out tags;", typ, d.Id))
+	}
+	ici := func(p place) string { return nombre(p.Lat) + "," + nombre(p.Lon) }
+	horaires := func(chemin string, q url.Values) (*http.Request, error) {
+		return http.NewRequest("GET", adresseCarte(serviceHoraires)+"/api/"+chemin+"?"+q.Encode(), nil)
+	}
+	switch quoi {
+	case "arrets":
+		return horaires("v1/reverse-geocode", url.Values{"place": {ici(d.Place)}, "type": {"STOP"}, "numResults": {"40"}})
+	case "passages":
+		// un arrêt trouvé par la carte n'a pas d'identifiant : on prend alors ce qui passe juste autour
+		q := url.Values{"center": {ici(d.Place)}, "radius": {"150"}, "n": {"30"}, "language": {"fr"}}
+		if d.Arret != "" {
+			q.Set("stopId", d.Arret)
+			q.Set("radius", "50")
 		}
-		return r, err
+		return horaires("v6/stoptimes", q)
+	case "voyages":
+		q := url.Values{"fromPlace": {ici(d.De)}, "toPlace": {ici(d.Vers)}, "numItineraries": {"5"}, "maxItineraries": {"8"}, "language": {"fr"}}
+		if d.Suite != "" {
+			q.Set("pageCursor", d.Suite)
+		}
+		return horaires("v6/plan", q)
 	}
 	return nil, errors.New("demande inconnue")
+}
+
+func requeteOverpass(q string) (*http.Request, error) {
+	r, err := http.NewRequest("POST", adresseCarte(serviceFiches)+"/api/interpreter", strings.NewReader(url.Values{"data": {q}}.Encode()))
+	if err == nil {
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	return r, err
 }
 
 // adresseCarte : les essais automatiques remplacent tous ces services par scripts/faux_carte.py.
@@ -114,13 +146,17 @@ func demanderCarte(quoi string, d demandeCarte) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
+	return interroger(quoi, r)
+}
+
+func interroger(quoi string, r *http.Request) (json.RawMessage, error) {
 	if quoi == "trajet" {
 		tourTrajet.Lock()
 		defer tourTrajet.Unlock()
 		time.Sleep(time.Until(dernierTrajet.Add(time.Second)))
 		defer func() { dernierTrajet = time.Now() }()
 	}
-	r.Header.Set("User-Agent", "Echo-maps (+https://github.com/gintzmarius-commits/echo-system)")
+	r.Header.Set("User-Agent", "Echo-maps/"+version+" (+https://github.com/gintzmarius-commits/echo-system)")
 	rep, err := clientCarte.Do(r)
 	if err != nil {
 		log.Printf("carte, %s : %v", quoi, err)
@@ -133,8 +169,8 @@ func demanderCarte(quoi string, d demandeCarte) (json.RawMessage, error) {
 		return nil, errors.New("La réponse a été coupée. Réessaie.")
 	case rep.StatusCode == 429:
 		return nil, errors.New("Trop de demandes d'affilée. Attends quelques secondes, puis réessaie.")
-	case quoi == "trajet" && rep.StatusCode == 400:
-		return nil, errors.New("Aucun chemin trouvé entre ces deux endroits.")
+	case refus[quoi] != "" && (rep.StatusCode == 400 || rep.StatusCode == 422):
+		return nil, errors.New(refus[quoi])
 	case rep.StatusCode != 200 || !json.Valid(b):
 		log.Printf("carte, %s : %s", quoi, rep.Status)
 		return nil, errors.New("Ce service de carte est en panne pour l'instant. Réessaie plus tard.")
