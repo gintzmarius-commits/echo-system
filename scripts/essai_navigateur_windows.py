@@ -108,9 +108,12 @@ try:
     print("TOUT EST BON")
 finally:
     capture("fin")
+    print(subprocess.run(["tasklist", "/FI", "IMAGENAME eq navigateur.exe"], capture_output=True, text=True).stdout)
     for f in ("navigateur.exe", "echo-system.exe"):
         subprocess.run(["taskkill", "/F", "/T", "/IM", f], capture_output=True)
     tel.kill()
     time.sleep(2)
-    shutil.copy(dossier() / "journal.txt", SORTIE / "nav-journal.txt")
+    for f in ("journal.txt", "navigateur.txt"):
+        if (dossier() / f).exists():
+            shutil.copy(dossier() / f, SORTIE / f"nav-{f}")
     shutil.rmtree(dossier(), ignore_errors=True)

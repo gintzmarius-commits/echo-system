@@ -13,11 +13,11 @@ faux_site.servir()
 noyau = subprocess.Popen([os.path.abspath("pc/echo-system"), "--noyau"], env=dict(os.environ, ECHO_BT="0.0.0.0:47810"))
 
 
-def aller(adresse):
-    toucher("Chercher ou taper une adresse")
-    time.sleep(1.5)
-    ecrire(adresse)
-    adb("shell", "input", "keyevent", "ENTER")
+def taper(texte):
+    """Par petits bouts : ce téléphone simulé dessine si lentement qu'Android jette les touches qui attendent trop."""
+    for i in range(0, len(texte), 4):
+        ecrire(texte[i:i + 4])
+        time.sleep(1)
 
 
 def nav(m, **p):
@@ -41,9 +41,10 @@ try:
 
     # Une page, et rien de caché sous la barre.
     ouvrir("NavigateurActivity")
-    toucher("Chercher ou taper une adresse")
-    time.sleep(1.5)
-    ecrire("10.0.2.2:8099/mer")
+    toucher("Chercher sur le web")
+    time.sleep(2)
+    taper("10.0.2.2:8099/mer")
+    voir("10.0.2.2:8099/mer")
     capture(SORTIE, "02-palette")
     adb("shell", "input", "keyevent", "ENTER")
     voir("Les bateaux rentrent*", 40)
@@ -77,6 +78,10 @@ try:
     voir("Ce soir, Jupiter*", 40)
     capture(SORTIE, "06-du-pc")
     time.sleep(5)
+    print(elements()[-6:])
+    toucher("Menu")
+    voir("Continuer sur ton PC")
+    retour()
 
     # Les onglets
     with Film(SORTIE, "grille"):
@@ -109,7 +114,7 @@ try:
     toucher("Menu")
     toucher("Chercher dans la page")
     time.sleep(1)
-    ecrire("vent")
+    taper("vent")
     attendre("trouvé dans la page", lambda: any(e[0].endswith("sur 8") for e in elements()))
     capture(SORTIE, "11-trouver")
     toucher("Fermer la recherche")
