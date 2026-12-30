@@ -104,6 +104,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -125,6 +126,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import fr.echosystem.Annonce
+import fr.echosystem.BarreAccueil
+import fr.echosystem.Carnet
 import fr.echosystem.Demande
 import fr.echosystem.EchoService
 import fr.echosystem.FichiersActivity
@@ -135,6 +138,7 @@ import fr.echosystem.PageWeb
 import fr.echosystem.Reglages
 import fr.echosystem.Toile
 import fr.echosystem.hoteDe
+import fr.echosystem.iconeSite
 import fr.echosystem.motsDe
 import fr.echosystem.sansAccent
 import fr.echosystem.versAdresse
@@ -157,8 +161,9 @@ private val PLACE = 74.dp
 
 /** L'icône d'un site, sinon sa première lettre dans sa couleur. */
 @Composable
-private fun Site(t: Toile, url: String, taille: Dp, modifier: Modifier = Modifier, b: Bitmap? = null, texte: String = "") {
-    val i = remember(url, b) { (b ?: t.icone(url) ?: texte.takeIf { it.startsWith("data:image/") }?.let { s -> runCatching { Base64.decode(s.substringAfter(','), Base64.DEFAULT).let { BitmapFactory.decodeByteArray(it, 0, it.size) } }.getOrNull() })?.asImageBitmap() }
+internal fun Site(url: String, taille: Dp, modifier: Modifier = Modifier, b: Bitmap? = null, texte: String = "") {
+    val ctx = LocalContext.current
+    val i = remember(url, b) { (b ?: iconeSite(ctx, url) ?: texte.takeIf { it.startsWith("data:image/") }?.let { s -> runCatching { Base64.decode(s.substringAfter(','), Base64.DEFAULT).let { BitmapFactory.decodeByteArray(it, 0, it.size) } }.getOrNull() })?.asImageBitmap() }
     val h = hoteDe(url)
     val (pale, vif) = teintes(h, couleurs.nuit)
     val grande = i != null && i.width >= 90
@@ -403,6 +408,7 @@ fun AccueilNavigateur() {
                     }
                 }
             }
+            if (remember(menu) { BarreAccueil.proposable(a) }) Choix(Icones.Chercher, "Mettre la recherche sur l'accueil", "Une barre de verre sur l'écran de ton téléphone", VIOLET) { menu = false; BarreAccueil.poser(a) }
             if (!a.parDefaut) Choix(Icones.Lien, "Ouvrir tous les liens ici", "Navigateur devient celui de ton téléphone", VIOLET) { menu = false; a.devenirDefaut() }
         }
         Feuille(d, moteur, { moteur = false }) {
@@ -530,7 +536,7 @@ private fun Carte(t: Toile, o: Onglet, k: Carrousel, i: Int, contenu: @Composabl
         if (k.ouvert) Row(
             Modifier.graphicsLayer { translationY = -50.dp.toPx(); alpha = k.v.coerceIn(0f, 1f) }.padding(start = 20.dp, end = 20.dp).height(38.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
-            Site(t, o.url, 34.dp, b = o.icone)
+            Site(o.url, 34.dp, b = o.icone)
             Texte(o.nom, Modifier.graphicsLayer { alpha = (1f + (rang.value - k.p) * 1.6f).coerceIn(0f, 1f) }, Style.nom, graisse = FontWeight.SemiBold, taille = 21.sp, lignes = 1) // sous une autre carte, il ne reste que l'icône
         }
         Box(
@@ -574,7 +580,7 @@ private fun Vue(t: Toile, o: Onglet) {
     val i = o.image
     LaunchedEffect(o) { t.retrouver(o) }
     if (i != null) Image(i, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
-    else Box(Modifier.fillMaxSize().background(o.couleur ?: couleurs.carte), Alignment.Center) { Site(t, o.url, 96.dp, b = o.icone) }
+    else Box(Modifier.fillMaxSize().background(o.couleur ?: couleurs.carte), Alignment.Center) { Site(o.url, 96.dp, b = o.icone) }
 }
 
 /** La page du site, jusqu'en bas de l'écran. Si elle a elle-même posé quelque chose en bas, elle s'arrête au-dessus de la barre, sur un fond de la même couleur. */
@@ -688,7 +694,7 @@ private fun Pilule(d: Decor, t: Toile, o: Onglet, k: Carrousel, dessus: Boolean,
             Row(Modifier.arrivee(y = 30.dp).padding(horizontal = 14.dp).semantics(true) { contentDescription = nom }, Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
                 if (dessus) Icone(Icones.Plus, null, taille = 21.dp)
                 else if (o.url.isEmpty() || mots != null) Icone(Icones.Chercher, null, couleur = couleurs.doux, taille = 19.dp)
-                else Site(t, o.url, 21.dp, b = o.icone)
+                else Site(o.url, 21.dp, b = o.icone)
                 Texte(nom, Modifier.weight(1f, false), if (repli() > .5f) Style.petit else Style.nom, if (o.url.isEmpty() && !dessus) couleurs.doux else couleurs.texte, 1)
                 if (clair && !dessus && repli() < .5f) Texte("non sécurisé", style = Style.mini, couleur = couleurs.rouge, lignes = 1)
             }
@@ -698,20 +704,21 @@ private fun Pilule(d: Decor, t: Toile, o: Onglet, k: Carrousel, dessus: Boolean,
 
 // ---- Chercher
 
-private class Idee(val icone: ImageVector?, val page: PageWeb?, val titre: String, val detail: String, val url: String)
+internal class Idee(val icone: ImageVector?, val page: PageWeb?, val titre: String, val detail: String, val url: String)
 
-private fun idees(t: Toile, q: String, pc: String): List<Idee> {
+/** [ouverts] : les onglets où l'on n'est pas. */
+internal fun idees(carnet: Carnet, ouverts: List<PageWeb>, q: String, pc: String): List<Idee> {
     val mots = sansAccent(q).lowercase().split(' ').filter(String::isNotEmpty)
     fun va(p: PageWeb) = mots.isNotEmpty() && sansAccent("${p.titre} ${p.url}").lowercase().let { s -> mots.all { it in s } }
     fun adresse(u: String) = u.substringAfter("://").removePrefix("www.").removeSuffix("/")
     val l = ArrayList<Idee>()
     val u = versAdresse(q)
     if (u != null) l += Idee(Icones.Site, null, q.trim(), "Aller à cette adresse", u)
-    if (q.isNotBlank() && u == null) l += Idee(Icones.Chercher, null, q.trim(), "Chercher avec ${(MOTEURS[t.carnet.moteur] ?: MOTEURS.getValue("google")).first}", q)
-    t.onglets.filter { it !== t.ici && it.url.isNotEmpty() }.map { PageWeb(it.url, it.titre) }.filter(::va).forEach { l += Idee(null, it, it.nom, "Déjà ouvert", it.url) }
-    t.carnet.lointains.value.filter(::va).forEach { l += Idee(null, it, it.nom, "Ouvert sur $pc", it.url) }
-    t.carnet.favoris.value.filter { !it.ote && va(it) }.forEach { l += Idee(null, it, it.nom, "Favori", it.url) }
-    t.carnet.proposer(q, 8).forEach { l += Idee(null, it, it.nom, adresse(it.url), it.url) }
+    if (q.isNotBlank() && u == null) l += Idee(Icones.Chercher, null, q.trim(), "Chercher avec ${(MOTEURS[carnet.moteur] ?: MOTEURS.getValue("google")).first}", q)
+    ouverts.filter(::va).forEach { l += Idee(null, it, it.nom, "Déjà ouvert", it.url) }
+    carnet.lointains.value.filter(::va).forEach { l += Idee(null, it, it.nom, "Ouvert sur $pc", it.url) }
+    carnet.favoris.value.filter { !it.ote && va(it) }.forEach { l += Idee(null, it, it.nom, "Favori", it.url) }
+    carnet.proposer(q, 8).forEach { l += Idee(null, it, it.nom, adresse(it.url), it.url) }
     return l.distinctBy { it.url }.take(6)
 }
 
@@ -729,7 +736,7 @@ private fun BoxScope.Palette(d: Decor, t: Toile, ouverte: Boolean, fermer: () ->
     val q = if (touche) s.text else ""
     val pc = Reglages.pc(a)?.nom ?: "ton PC"
     var l by remember { mutableStateOf(emptyList<Idee>()) }
-    LaunchedEffect(q) { l = withContext(Dispatchers.Default) { idees(t, q, pc) } }
+    LaunchedEffect(q) { l = withContext(Dispatchers.Default) { idees(t.carnet, t.onglets.toList().filter { it !== t.ici && it.url.isNotEmpty() }.map { PageWeb(it.url, it.titre) }, q, pc) } }
     LaunchedEffect(Unit) { foyer.requestFocus(); clavier?.show() }
     fun partir(u: String) { clavier?.hide(); fermer(); aller(u) }
     BackHandler(ouverte, fermer)
@@ -746,29 +753,37 @@ private fun BoxScope.Palette(d: Decor, t: Toile, ouverte: Boolean, fermer: () ->
             Geste(Icones.Copier, "Copier le lien") { a.copier(t.ici.url); fermer() }
             Geste(Icones.Partager, "Partager") { fermer(); a.partager(t.ici.url, t.ici.titre) }
         }
-        Column(Modifier.padding(horizontal = 6.dp).padding(top = 6.dp)) {
-            // la meilleure idée est la plus proche de la case
-            l.asReversed().forEach { i ->
-                key(i.url) {
-                    Rangee({ partir(i.url) }) {
-                        Box(Modifier.padding(start = 12.dp, end = 14.dp, top = 11.dp, bottom = 11.dp).size(30.dp), Alignment.Center) { if (i.page != null) Site(t, i.page.url, 30.dp, texte = i.page.icone) else Icone(i.icone!!, null, couleur = c.lien, taille = 22.dp) }
-                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Texte(i.titre, style = Style.nom, lignes = 1)
-                            Texte(i.detail, style = Style.mini, couleur = c.doux, lignes = 1)
-                        }
-                    }
-                }
+        Column(Modifier.padding(horizontal = 6.dp).padding(top = 6.dp)) { Idees(l, ::partir) }
+        Case(s, foyer, Modifier, { if (it.text != s.text) touche = true; s = it }, ::partir)
+    }
+}
+
+/** Les idées. La meilleure est la plus proche de la case. */
+@Composable
+internal fun Idees(l: List<Idee>, partir: (String) -> Unit) = l.asReversed().forEach { i ->
+    key(i.url) {
+        Rangee({ partir(i.url) }) {
+            Box(Modifier.padding(start = 12.dp, end = 14.dp, top = 11.dp, bottom = 11.dp).size(30.dp), Alignment.Center) { if (i.page != null) Site(i.page.url, 30.dp, texte = i.page.icone) else Icone(i.icone!!, null, couleur = couleurs.lien, taille = 22.dp) }
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Texte(i.titre, style = Style.nom, lignes = 1)
+                Texte(i.detail, style = Style.mini, couleur = couleurs.doux, lignes = 1)
             }
         }
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 20.dp, end = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Icone(Icones.Chercher, null, couleur = c.doux, taille = 20.dp)
-            BasicTextField(
-                s, { if (it.text != s.text) touche = true; s = it }, Modifier.weight(1f).focusRequester(foyer), textStyle = Style.nom.copy(color = c.texte), singleLine = true, cursorBrush = SolidColor(c.lien),
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go), keyboardActions = KeyboardActions { if (s.text.isNotBlank()) partir(s.text) },
-                decorationBox = { champ -> Box(contentAlignment = Alignment.CenterStart) { if (s.text.isEmpty()) Texte("Une recherche ou une adresse", style = Style.nom, couleur = c.doux, lignes = 1); champ() } },
-            )
-            if (s.text.isNotEmpty()) Box(Modifier.touche { s = TextFieldValue(""); touche = true }.size(44.dp), Alignment.Center) { Icone(Icones.Croix, "Effacer", couleur = c.doux, taille = 19.dp) }
-        }
+    }
+}
+
+/** La case où l'on tape une recherche ou une adresse. */
+@Composable
+internal fun Case(s: TextFieldValue, foyer: FocusRequester, modifier: Modifier, changer: (TextFieldValue) -> Unit, partir: (String) -> Unit) {
+    val c = couleurs
+    Row(modifier.fillMaxWidth().height(56.dp).padding(start = 20.dp, end = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Icone(Icones.Chercher, null, couleur = c.doux, taille = 20.dp)
+        BasicTextField(
+            s, changer, Modifier.weight(1f).focusRequester(foyer), textStyle = Style.nom.copy(color = c.texte), singleLine = true, cursorBrush = SolidColor(c.lien),
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go), keyboardActions = KeyboardActions { if (s.text.isNotBlank()) partir(s.text) },
+            decorationBox = { champ -> Box(contentAlignment = Alignment.CenterStart) { if (s.text.isEmpty()) Texte("Une recherche ou une adresse", style = Style.nom, couleur = c.doux, lignes = 1); champ() } },
+        )
+        if (s.text.isNotEmpty()) Box(Modifier.touche { changer(TextFieldValue("")) }.size(44.dp), Alignment.Center) { Icone(Icones.Croix, "Effacer", couleur = c.doux, taille = 19.dp) }
     }
 }
 
@@ -806,7 +821,7 @@ private fun ListePages(t: Toile, l: List<PageWeb>, dates: Boolean, clic: (String
 
 @Composable
 private fun LignePage(t: Toile, p: PageWeb, dates: Boolean, clic: () -> Unit) = Rangee(clic) {
-    Site(t, p.url, 36.dp, Modifier.padding(start = 10.dp, end = 13.dp, top = 10.dp, bottom = 10.dp), texte = p.icone)
+    Site(p.url, 36.dp, Modifier.padding(start = 10.dp, end = 13.dp, top = 10.dp, bottom = 10.dp), texte = p.icone)
     Column(Modifier.weight(1f)) {
         Texte(p.nom, style = Style.nom, lignes = 1)
         Texte(p.hote, style = Style.mini, couleur = couleurs.doux, lignes = 1)
@@ -831,7 +846,7 @@ private fun Maison(t: Toile, favoris: List<PageWeb>, aller: (String) -> Unit) {
                 l.forEachIndexed { i, f ->
                     key(f.url) {
                         Column(Modifier.weight(1f).arrivee(y = 500.dp, retard = 24L * i).touche(tenir = { a.aRetirer = f }) { aller(f.url) }.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(62.dp).verre(LocalFond.current, RoundedCornerShape(20.dp), couleurs.verreCarte, 0.dp, 4.dp), Alignment.Center) { Site(t, f.url, 46.dp, texte = f.icone) }
+                            Box(Modifier.size(62.dp).verre(LocalFond.current, RoundedCornerShape(20.dp), couleurs.verreCarte, 0.dp, 4.dp), Alignment.Center) { Site(f.url, 46.dp, texte = f.icone) }
                             Texte(f.nom.substringBefore(" | ").substringBefore(" - ").substringBefore(" – "), Modifier.padding(top = 7.dp, start = 3.dp, end = 3.dp), Style.mini, lignes = 1)
                         }
                     }
@@ -943,7 +958,7 @@ fun PageHistorique() {
                 item(jour) { Texte(jour, Modifier.padding(start = 24.dp, top = 18.dp, bottom = 6.dp), Style.nom, graisse = FontWeight.SemiBold) }
                 items(pages, { it.url }) { p ->
                     Rangee({ a.pile.fermer(); t.nouveau(p.url) }, Modifier.animateItem(null, spring(.85f, 380f, androidx.compose.ui.unit.IntOffset(1, 1)), null).padding(horizontal = 8.dp), tenir = { t.carnet.oublier(p.url); n++; a.dire("Retirée de l'historique") }) {
-                        Site(t, p.url, 36.dp, Modifier.padding(start = 14.dp, end = 13.dp, top = 9.dp, bottom = 9.dp))
+                        Site(p.url, 36.dp, Modifier.padding(start = 14.dp, end = 13.dp, top = 9.dp, bottom = 9.dp))
                         Column(Modifier.weight(1f).padding(end = 10.dp)) {
                             Texte(p.nom, style = Style.nom, lignes = 1)
                             Texte(p.hote, style = Style.mini, couleur = couleurs.doux, lignes = 1)

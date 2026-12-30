@@ -3,6 +3,7 @@ package fr.echosystem
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.DownloadManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -443,8 +444,7 @@ class Toile(private val a: NavigateurActivity) {
 
     // ---- Les icônes des sites
 
-    fun icone(url: String): Bitmap? = hoteDe(url).takeIf { it.isNotEmpty() }?.let { h -> File(dossierIcones, nomIcone(h)).takeIf(File::exists)?.let { BitmapFactory.decodeFile(it.path) } }
-    private fun nomIcone(h: String) = h.filter { it.isLetterOrDigit() || it == '.' || it == '-' }.take(100) + ".png"
+    fun icone(url: String): Bitmap? = iconeSite(a, url)
     /** Range l'icône d'un site, sauf si celle qu'on a est plus grande. */
     private fun ranger(o: Onglet, url: String, b: Bitmap) {
         if (hoteDe(o.url) != hoteDe(url)) return
@@ -611,6 +611,10 @@ class Toile(private val a: NavigateurActivity) {
         const val TEINTE = "(()=>{const c=document.createElement('canvas').getContext('2d'),f=v=>{if(!v)return'';c.fillStyle='#010203';c.fillStyle=v;return c.fillStyle=='#010203'?'':c.fillStyle},m=[...document.querySelectorAll('meta[name=theme-color]')].find(m=>!m.media||matchMedia(m.media).matches),b=e=>e&&getComputedStyle(e).backgroundColor;d=[f(b(document.body)),f(b(document.documentElement))].find(v=>v&&v[0]=='#')||'#ffffff',h=f(m&&m.content);return[h&&h[0]=='#'?h:d,d]})()"
     }
 }
+
+private fun nomIcone(h: String) = h.filter { it.isLetterOrDigit() || it == '.' || it == '-' }.take(100) + ".png"
+/** L'icône d'un site qu'on a déjà ouvert. */
+fun iconeSite(c: Context, url: String): Bitmap? = hoteDe(url).takeIf { it.isNotEmpty() }?.let { h -> File(File(c.cacheDir, "sites"), nomIcone(h)).takeIf(File::exists)?.let { BitmapFactory.decodeFile(it.path) } }
 
 /** readNBytes n'existe qu'à partir d'Android 13. */
 private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {

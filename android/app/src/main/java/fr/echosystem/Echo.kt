@@ -76,6 +76,7 @@ class Echo : Application() {
             Handler(Looper.getMainLooper()).post { annoncer(a) }
         }
         demarrer()
+        BarreAccueil.suivre(this)
     }
 
     /** Une page qui s'ouvre change plusieurs fois d'adresse et de titre : le PC reçoit le résultat, une seule fois, et les favoris seulement s'ils ont changé. */

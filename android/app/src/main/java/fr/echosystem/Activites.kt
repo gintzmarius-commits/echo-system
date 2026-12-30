@@ -8,6 +8,8 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Rect
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
@@ -28,12 +30,14 @@ import androidx.activity.result.contract.ActivityResultContracts.StartIntentSend
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.core.content.IntentCompat
 import fr.echosystem.ui.AccueilContacts
 import fr.echosystem.ui.AccueilEcho
@@ -44,6 +48,7 @@ import fr.echosystem.ui.AccueilNavigateur
 import fr.echosystem.ui.AccueilPay
 import fr.echosystem.ui.AccueilTelephone
 import fr.echosystem.ui.Activite
+import fr.echosystem.ui.BarreDescendue
 import fr.echosystem.ui.EcranAppel
 import fr.echosystem.ui.Route
 import fr.echosystem.ui.dire
@@ -228,6 +233,47 @@ class NavigateurActivity : Activite() {
         fichiers = r
         return runCatching { choix.launch(p.createIntent().putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE)) }.onFailure { fichiers = null; dire("Aucune appli ne sait choisir un fichier.") }.isSuccess
     }
+}
+
+/** La barre de l'écran d'accueil, qu'on vient de toucher. Une fenêtre transparente : l'écran d'accueil reste derrière. */
+class RechercheActivity : Socle() {
+    val app get() = application as Echo
+    val id by lazy { intent.getIntExtra(BarreAccueil.ID, 0) }
+    /** Là où était le widget. */
+    lateinit var place: Rect
+        private set
+    var papier: Bitmap? = null
+        private set
+    @Volatile private var lu = false
+    private val reglages by lazy { getPreferences(MODE_PRIVATE) }
+    /** La hauteur du clavier la dernière fois. */
+    var clavier: Int
+        get() = reglages.getInt("clavier", BarreAccueil.ecran(this).y * 37 / 100)
+        set(n) = reglages.edit().putInt("clavier", n).apply()
+
+    @Composable override fun Ecrans() {
+        var la by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { papier = withContext(Dispatchers.IO) { BarreAccueil.papier(this@RechercheActivity) }; la = true; withFrameNanos { }; lu = true }
+        if (la) BarreDescendue(this)
+    }
+    override fun pret() = lu
+
+    override fun onCreate(b: Bundle?) {
+        place = intent.sourceBounds ?: BarreAccueil.place(this, intent.getIntExtra(BarreAccueil.ID, 0))
+        super.onCreate(b)
+    }
+
+    fun chercher(q: String) {
+        startActivity(Carnet.ouvrir(this, app.carnet.aller(q)))
+        BarreAccueil.rendre(this, id) { finish() }
+    }
+
+    /** Le widget reprend sa place, puis cette fenêtre s'efface sans que rien ne bouge. */
+    fun finir() = BarreAccueil.rendre(this, id) {
+        finish()
+        @Suppress("DEPRECATION") overridePendingTransition(0, 0)
+    }
+    override fun onStop() { super.onStop(); if (!isFinishing) finir() }
 }
 
 class TelephoneActivity : Activite() {

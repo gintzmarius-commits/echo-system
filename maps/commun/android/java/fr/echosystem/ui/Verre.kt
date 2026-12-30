@@ -1,10 +1,16 @@
 package fr.echosystem.ui
 
+import android.graphics.Bitmap
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
+import android.graphics.HardwareRenderer
+import android.graphics.PixelFormat
 import android.graphics.RenderEffect
+import android.graphics.RenderNode
 import android.graphics.RuntimeShader
 import android.graphics.Shader
+import android.hardware.HardwareBuffer
+import android.media.ImageReader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.shape.CircleShape
@@ -226,6 +232,30 @@ internal fun RuntimeShader.eclairer(teinte: Color, flou: Float, fond: Color, nui
     setFloatUniform("fond", fond.red, fond.green, fond.blue)
     setFloatUniform("nuit", if (nuit) 1f else 0f)
     setFloatUniform("doigt", doigt.x, doigt.y, lueur)
+}
+
+/** Une pilule de verre en image, pour ce qu'Android ne laisse pas dessiner en direct : un widget. [derriere] : ce qu'elle a derrière elle. */
+@RequiresApi(33)
+internal fun verreEnImage(l: Int, h: Int, dp: Float, c: Couleurs, derriere: (android.graphics.Canvas) -> Unit): Bitmap {
+    val s = lentille(CADRE, 2)
+    s.setFloatUniform("cadre", 0f, 0f, l.toFloat(), h.toFloat())
+    s.setFloatUniform("rayon", h / 2f)
+    s.eclairer(c.verreChamp, 9 * dp, c.fond, c.nuit, Offset.Zero, 0f, dp)
+    val verre = RenderNode("verre").apply {
+        setPosition(0, 0, l, h)
+        setRenderEffect(RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(s, "content"), flouter(9 * dp * .4f)))
+        setOutline(android.graphics.Outline().apply { setRoundRect(0, 0, l, h, h / 2f) })
+        clipToOutline = true
+        derriere(beginRecording())
+        endRecording()
+    }
+    val racine = RenderNode("racine").apply { setPosition(0, 0, l, h); beginRecording().drawRenderNode(verre); endRecording() }
+    val rendu = HardwareRenderer().apply { isOpaque = false; setContentRoot(racine) }
+    return ImageReader.newInstance(l, h, PixelFormat.RGBA_8888, 1, HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT).use { e ->
+        rendu.setSurface(e.surface)
+        rendu.createRenderRequest().setWaitForPresent(true).syncAndDraw()
+        e.acquireNextImage().use { i -> i.hardwareBuffer!!.use { b -> Bitmap.wrapHardwareBuffer(b, null)!!.copy(Bitmap.Config.ARGB_8888, false) } }.also { rendu.destroy() }
+    }
 }
 
 /** Un flou d'écart-type [e], en pixels. */

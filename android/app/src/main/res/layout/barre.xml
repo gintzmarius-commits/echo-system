@@ -1,0 +1,10 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+    <FrameLayout android:id="@+id/barre" android:layout_width="match_parent" android:layout_height="56dp" android:layout_gravity="center_vertical" android:layout_marginHorizontal="6dp" android:contentDescription="Chercher sur le web">
+        <ImageView android:id="@+id/verre" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/verre_plat" android:importantForAccessibility="no" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="20dp" android:paddingEnd="20dp">
+            <ImageView android:id="@+id/loupe" android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_loupe" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/texte" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp" android:text="Une recherche ou une adresse"
+                android:textSize="17sp" android:textColor="#12151B" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+        </LinearLayout>
+    </FrameLayout>
+</FrameLayout>
