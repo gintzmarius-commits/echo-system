@@ -109,7 +109,7 @@ internal fun ColumnScope.Passages(l: Lieu) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ColumnScope.ListeVoyages(l: List<Voyage>, choisir: (Voyage) -> Unit, plusTard: (() -> Unit)?) {
-    LazyColumn(Modifier.weight(1f, false).heightIn(max = hauteurMax()).arrivee(y = 50.dp)) {
+    LazyColumn(Modifier.weight(1f, false).heightIn(max = hauteurMax() * .72f).arrivee(y = 50.dp)) {
         items(l) { v ->
             Rangee({ choisir(v) }) {
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 11.dp), Arrangement.spacedBy(7.dp)) {
@@ -144,11 +144,11 @@ internal fun ColumnScope.DetailVoyage(v: Voyage, vers: String, retour: () -> Uni
         Texte("${heure(v.depart)} à ${heure(v.arrivee)}", Modifier.padding(start = 6.dp).weight(1f), Style.page, lignes = 1, graisse = FontWeight.Bold)
         Texte(Plan.duree((v.arrivee - v.depart) / 1000.0), style = Style.nom, lignes = 1)
     }
-    LazyColumn(Modifier.weight(1f, false).heightIn(max = hauteurMax()).arrivee(x = 40.dp)) {
+    LazyColumn(Modifier.weight(1f, false).heightIn(max = hauteurMax() * .72f).arrivee(x = 40.dp)) {
         items(v.troncons) { t ->
             val duree = Plan.duree((t.arrivee - t.depart) / 1000.0)
             Rangee({ if (t.trace.size > 1) montrer(t.trace) }) {
-                Texte(heure(t.depart), Modifier.padding(start = 12.dp).width(50.dp), Style.petit, couleurs.doux, 1)
+                Texte(heure(t.depart), Modifier.align(Alignment.Top).padding(start = 12.dp, top = 11.dp).width(50.dp), Style.petit, couleurs.doux, 1)
                 Column(Modifier.weight(1f).padding(end = 12.dp, top = 10.dp, bottom = 10.dp), Arrangement.spacedBy(4.dp)) {
                     if (t.ligne == null) {
                         Texte("Marche jusqu'à ${if (t === v.troncons.last()) vers else t.a}", style = Style.nom, lignes = 2)
@@ -160,7 +160,7 @@ internal fun ColumnScope.DetailVoyage(v: Voyage, vers: String, retour: () -> Uni
                             Texte("vers ${t.vers}", Modifier.weight(1f), Style.petit, couleurs.doux, 1)
                         }
                         Ponctualite(Transports.ponctualite(t.depart, t.prevu, t.direct, t.supprime))
-                        Texte("Descends à ${t.a} à ${heure(t.arrivee)}. ${t.arrets} arrêt${if (t.arrets > 1) "s" else ""}, $duree.", style = Style.petit)
+                        Texte("Descends à ${t.a} à ${heure(t.arrivee)}. ${t.arrets}\u00A0arrêt${if (t.arrets > 1) "s" else ""}, ${duree.replace(' ', '\u00A0')}.", style = Style.petit)
                     }
                 }
             }
