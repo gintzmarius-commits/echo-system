@@ -123,6 +123,8 @@ try:
     attendre("téléphone relié", lambda: api("etat")["connecte"])
     p = attendre("le PC sait où est le téléphone", lambda: (lambda r: "lon" in r and r)(api("tel/position", {})))
     assert abs(p["lon"] - 13.40945) < .002 and abs(p["lat"] - 52.52082) < .002, p
+    ouvrir("MapsActivity")
+    time.sleep(4)
     adb("shell", "input", "keyevent", "HOME")
     time.sleep(25)  # la position d'avant ne compte plus
     aller(13.3947, 52.5170, 0)

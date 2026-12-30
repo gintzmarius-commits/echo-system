@@ -87,7 +87,7 @@ class ActionMessage : BroadcastReceiver() {
         val fil = i.getLongExtra("fil", 0)
         val texte = Notifs.reponse(i)
         val suite = goAsync()
-        thread {
+        val envoi = thread {
             try {
                 if (i.action == "repondre" && texte.isNotEmpty()) boite.envoyer(boite.numeros(fil), texte, fil)
                 boite.lu(fil)
@@ -95,7 +95,9 @@ class ActionMessage : BroadcastReceiver() {
             } catch (e: Exception) { // la réponse n'est pas partie : on le dit à sa place
                 Log.w("Echo", "réponse depuis la notification", e)
                 Notifs.montrer(c, Annonce(fil, "Réponse non envoyée", e.message ?: "Ouvre la discussion pour réessayer.", null))
-            } finally { suite.finish() }
+            }
         }
+        // Un SMS peut mettre plus de dix secondes à partir : Android fermerait l'appli avant la fin.
+        thread { envoi.join(7000); suite.finish() }
     }
 }

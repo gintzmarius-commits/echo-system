@@ -62,6 +62,6 @@ object Position {
         for (s in sources(m)) runCatching { m.requestLocationUpdates(s, 0, 0f, f, Looper.getMainLooper()) }
         fini.await(9, TimeUnit.SECONDS)
         m.removeUpdates(f)
-        return ici ?: derniere(ctx) ?: error("Ton téléphone n'arrive pas à se situer.")
+        return ici ?: derniere(ctx) ?: error("Ton téléphone n'arrive pas à se situer. Ouvre Echo-maps dessus, puis réessaie.")
     }
 }
