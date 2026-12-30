@@ -76,7 +76,15 @@ func main() {
 	fond := flag.Bool("noyau", false, "programme de fond")
 	fil := flag.Int64("fil", 0, "conversation à ouvrir")
 	num := flag.String("num", "", "numéro à qui écrire")
+	rendre := flag.Bool("rendre-bannieres", false, "remet les bannières de Windows, avant la désinstallation")
 	flag.Parse()
+
+	if *rendre {
+		if n, err := nouveauNoyau(); err == nil {
+			n.rendreBannieres(reglagesWindows{})
+		}
+		return
+	}
 
 	if *fond {
 		if f, err := os.Create(filepath.Join(dossier(), "journal.txt")); err == nil && runtime.GOOS == "windows" {

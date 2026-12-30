@@ -18,7 +18,7 @@ func TestGoutte(t *testing.T) {
 	ouvert := make(chan int64, 1)
 	inst, _, _ := pGetModule.Call(0)
 	ordre := make(chan string, 1)
-	v, err := nouvelleVitrine(inst, func(fil int64) { ouvert <- fil }, func(o string) { ordre <- o })
+	v, err := nouvelleVitrine(inst, func(fil int64, _ string) { ouvert <- fil }, func(o string) { ordre <- o })
 	if err != nil {
 		t.Fatal(err)
 	}

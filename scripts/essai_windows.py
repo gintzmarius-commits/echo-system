@@ -1,5 +1,5 @@
 """Essai de la version installée sur un vrai Windows, avec un faux téléphone."""
-import ctypes, pathlib, subprocess, sys, tempfile, time
+import ctypes, ctypes.wintypes, pathlib, subprocess, sys, tempfile, time, winreg
 
 from PIL import ImageGrab
 
@@ -86,6 +86,73 @@ assert goutte(), "la goutte est partie alors que le téléphone sonne encore"
 api("tel/raccrocher", {})
 attendre("elle repart quand il s'arrête", lambda: not goutte())
 
+# Toutes les notifications : celles des autres applis passent aussi en goutte de verre.
+APPLI_TOAST = r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe"
+
+
+def toast(titre):
+    subprocess.run(["powershell", "-NoProfile", "-c", f"""
+[void][Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]
+[void][Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom,ContentType=WindowsRuntime]
+$x = [Windows.Data.Xml.Dom.XmlDocument]::new()
+$x.LoadXml('<toast><visual><binding template="ToastGeneric"><text>{titre}</text><text>Le texte de {titre}</text></binding></visual></toast>')
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{APPLI_TOAST}').Show([Windows.UI.Notifications.ToastNotification]::new($x))"""], check=True)
+
+
+def reglage(chemin, valeur, mettre=None):
+    """Lit un réglage de Windows, ou le change."""
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, chemin) as k:
+        if mettre is not None:
+            winreg.SetValueEx(k, valeur, 0, winreg.REG_SZ, mettre)
+        try:
+            return winreg.QueryValueEx(k, valeur)[0]
+        except OSError:
+            return None
+
+
+banniere = lambda: reglage(r"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings" + "\\" + APPLI_TOAST, "ShowBanner")
+CONSENTEMENT = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\userNotificationListener"
+attendre("le programme sait si les notifications se lisent", lambda: api("etat")["verre"] == "non", 40)
+if reglage(CONSENTEMENT, "Value") == "Deny":  # ce Windows d'essai refuse d'origine : c'est à l'utilisateur d'accepter
+    api("notifs", True)
+    attendre("sans accord, on le demande et on ne touche à rien", lambda: api("etat")["verre"] == "accord")
+    time.sleep(6)
+    capture("win-8-accord")
+    subprocess.run(["taskkill", "/F", "/IM", "SystemSettings.exe"], capture_output=True)
+    toast("Refus")
+    time.sleep(8)
+    assert banniere() is None, banniere()
+    for cle in (CONSENTEMENT, CONSENTEMENT + r"\NonPackaged"):
+        reglage(cle, "Value", "Allow")
+    for p in subprocess.run(["powershell", "-c", "Get-AppxPackage EchoSystem.MainsLibres | Select -Expand PackageFamilyName"], capture_output=True, text=True).stdout.split():
+        reglage(CONSENTEMENT + "\\" + p, "Value", "Allow")
+else:
+    api("notifs", True)
+attendre("les notifications passent en verre", lambda: api("etat")["verre"] == "oui")
+time.sleep(4)
+toast("La première")  # si Windows la montre encore, la suivante est pour nous
+attendre("sa bannière est coupée", lambda: banniere() == 0)
+attendre("rien à l'écran", lambda: not goutte())
+time.sleep(8)
+toast("Une autre appli")
+attendre("sa goutte de verre arrive", goutte)
+time.sleep(1.5)
+capture("win-9-verre")  # la goutte ne se laisse pas photographier : ici, on vérifie que Windows n'a rien montré
+r = ctypes.wintypes.RECT()
+ctypes.windll.user32.GetWindowRect(goutte(), ctypes.byref(r))
+avant = subprocess.run(["tasklist"], capture_output=True).stdout.count(b"powershell.exe")
+ctypes.windll.user32.SetCursorPos((r.left + r.right) // 2 + 40, r.bottom - 60)
+time.sleep(.3)
+for e in (2, 4):
+    ctypes.windll.user32.mouse_event(e, 0, 0, 0, 0)
+    time.sleep(.1)
+attendre("un clic ouvre l'appli", lambda: subprocess.run(["tasklist"], capture_output=True).stdout.count(b"powershell.exe") > avant, 30)
+capture("win-10-ouverte")
+api("notifs", False)
+attendre("la bannière de Windows est remise", lambda: banniere() is None)
+api("notifs", True)
+attendre("puis coupée de nouveau", lambda: banniere() == 0)
+
 for i, app in enumerate(("messages", "contacts", "telephone")):
     assert api("ouvrir", {"app": app}) is True
     time.sleep(10)
@@ -117,6 +184,7 @@ attendre("et les écouteurs marchent encore", lambda: b"echo-mains-libres" in su
 
 subprocess.run(f'"{APPLI}\\desinstaller.exe" /S _?={APPLI}', timeout=60)  # _? sans guillemets, exigé par NSIS
 assert not (APPLI / "echo-system.exe").exists()
+assert banniere() is None, "la désinstallation doit rendre les bannières de Windows"
 assert not subprocess.run(["powershell", "-c", "Get-AppxPackage EchoSystem.MainsLibres"], capture_output=True, text=True).stdout.strip()
 print("ok : désinstallation propre")
 print("TOUT EST BON")

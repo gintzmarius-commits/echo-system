@@ -29,6 +29,8 @@
     <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.NFC_PREFERRED_PAYMENT_INFO" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
+    <!-- Associer l'appli au PC : sans cela, Android ne laisse pas remplacer les bulles des autres applis (Bulles.kt). -->
+    <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 

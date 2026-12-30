@@ -24,6 +24,17 @@ def adb_encore(*a):  # l'émulateur se tait parfois un instant
     return adb(*a)
 
 
+def importance(canal):
+    """4 : Android fait surgir sa bulle ; 3 : non."""
+    t = adb_encore("shell", "dumpsys", "notification", "--noredact").decode(errors="replace").split("Ranking Config")[1].split("Notification listeners")[0]
+    return int(re.search(rf"mId='{canal}'.*?mImportance=(-?\d+)", t)[1])
+
+
+def autre(canal, titre, texte, *plus):
+    adb("shell", f"am start -n fr.echosystem/.EssaiActivity --es autre '{canal}|{titre}|{texte}' " + " ".join(plus))
+
+
+goutte = lambda: b"ty=APPLICATION_OVERLAY" in adb_encore("shell", "dumpsys window windows | grep -A4 fr.echosystem")
 nous = lambda: [n for n in notifs() if n[0] == "fr.echosystem" and n[1].startswith("fil")]
 eux = lambda: [n for n in notifs() if n[0] in (GOOGLE, "com.android.shell") and "group" not in n[1]]
 try:
@@ -104,6 +115,69 @@ try:
     adb("shell", "input", "keyevent", "WAKEUP")
     time.sleep(2)
     capture(SORTIE, "4-verrouille")
+
+    # Toutes les autres applis : leur notification reste, la goutte remplace la bulle d'Android.
+    def a_l_accueil():
+        adb("shell", "wm", "dismiss-keyguard")
+        adb("shell", "input", "keyevent", "HOME")
+        time.sleep(2)
+        return b"launcher" in adb_encore("shell", "dumpsys activity activities | grep -i resumedactivity")
+    attendre("retour à l'écran d'accueil", a_l_accueil)
+    autre("colis", "Avant", "Pas encore associé")
+    time.sleep(3)
+    assert importance("colis") == 4 and not goutte(), "sans l'association, on ne touche à rien"
+    adb("shell", "cmd", "companiondevice", "associate", "0", "fr.echosystem", "02:00:00:44:55:66")
+    time.sleep(8)  # la bulle d'avant s'en va
+    autre("colis", "Colis", "Livré dans la boîte aux lettres")
+    attendre("le canal ne fait plus surgir de bulle", lambda: importance("colis") == 3)
+    time.sleep(8)
+    film = subprocess.Popen(["adb", "shell", "screenrecord", "--bit-rate", "8000000", "--time-limit", "8", "/sdcard/g.mp4"])
+    time.sleep(2)
+    autre("colis", "Colis au point relais", "Il est arrivé, tu as sept jours pour venir le chercher")
+    attendre("la goutte de verre arrive", goutte)
+    time.sleep(1.6)
+    capture(SORTIE, "5-autre")
+    adb("shell", "input", "tap", "500", "220")
+    attendre("la toucher ouvre ce que la notification ouvrait", lambda: b"com.android.settings" in adb_encore("shell", "dumpsys activity activities | grep -i resumedactivity"))
+    time.sleep(1)
+    assert "Colis au point relais" not in adb_encore("shell", "dumpsys", "notification", "--noredact").decode(errors="replace").split("Notification List:")[1].split("\n  \n")[0], "elle devait partir avec l'appui"
+    film.wait()
+    adb("pull", "/sdcard/g.mp4", str(SORTIE / "autre.mp4"))
+    subprocess.run(f"cd {SORTIE} && ffmpeg -loglevel error -i autre.mp4 -vf 'fps=20,scale=270:-1,crop=270:150:0:0,tile=10x8' -frames:v 2 autre-%d.png", shell=True)
+    adb("shell", "input", "keyevent", "HOME")
+    attendre("elle est remontée", lambda: not goutte())
+    adb("shell", "cmd notification post -t 'Mise à jour' majs 'Trois applis sont à jour'")
+    attendre("une notification qui sonne sans bulle a aussi sa goutte", goutte)
+    attendre("puis elle remonte", lambda: not goutte())
+
+    # Les appels gardent l'écran d'Android.
+    autre("appels", "Inès", "Appel entrant", "--ez", "appel", "true")
+    time.sleep(3)
+    assert importance("appels") == 4 and not goutte(), "un appel ne doit pas être touché"
+    time.sleep(6)
+    autre("colis", "Le livreur", "Appel entrant", "--ez", "appel", "true")
+    attendre("un appel sur un canal baissé se voit quand même", goutte)
+    attendre("et son canal est remis", lambda: importance("colis") == 4)
+
+    # Tout remettre.
+    autre("banque", "Banque", "Virement reçu")
+    attendre("un autre canal est baissé", lambda: importance("banque") == 3)
+    time.sleep(8)
+    ouvrir("EchoActivity")
+    time.sleep(3)
+    capture(SORTIE, "6-accueil")
+    for _ in range(4):
+        if any(e[0] == "Remettre les bulles d'Android" for e in elements()):
+            break
+        adb("shell", "input", "swipe", "540", "1900", "540", "700", "300")
+        time.sleep(1.5)
+    toucher("Remettre les bulles d'Android")
+    time.sleep(1.5)
+    capture(SORTIE, "7-remettre")
+    toucher("Remettre")
+    attendre("les bulles d'Android sont remises", lambda: importance("banque") == 4)
+    time.sleep(1)
+    capture(SORTIE, "8-etape")
     print("TOUT EST BON")
 finally:
     print(notifs())

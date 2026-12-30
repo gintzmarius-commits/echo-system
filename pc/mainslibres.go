@@ -29,6 +29,7 @@ func (n *noyau) conduireMainsLibres(ou func() (chemin, manque string)) {
 			}
 			n.dire(mains{Etat: manque})
 			n.suivreCasque(surPC, casque{})
+			n.perdreNotifs()
 		}
 		time.Sleep(30 * time.Second)
 	}
@@ -57,15 +58,24 @@ func (n *noyau) mainsLibresUneFois(chemin, manque string) error {
 			case o := <-n.casqueOrdres:
 				fmt.Fprintln(entree, "casque", o)
 				goto attente
+			case o := <-n.notifsOrdres:
+				fmt.Fprintln(entree, "notifs", o)
+				goto attente
 			case <-n.ordres:
 			case <-fini:
 				return
 			}
 		}
 	}()
-	for l := bufio.NewScanner(sortie); l.Scan(); {
+	l := bufio.NewScanner(sortie)
+	l.Buffer(nil, 4<<20) // une notification porte l'image de son appli
+	for l.Scan() {
 		if strings.HasPrefix(l.Text(), "casque") {
 			n.lireCasque(l.Text())
+			continue
+		}
+		if strings.HasPrefix(l.Text(), "notif") {
+			n.lireNotifs(l.Text())
 			continue
 		}
 		if manque != "" {

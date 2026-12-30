@@ -14,7 +14,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -120,6 +122,7 @@ class EchoActivity : Activite() {
     /** Ce qui manque pour relier le PC en Bluetooth. */
     var bluetooth by mutableStateOf(Bluetooth.Etat.ABSENT)
         private set
+    private val accord = registerForActivityResult(StartIntentSenderForResult()) { if (it.resultCode == RESULT_OK) Ecoute.relire() }
     private val allumer = registerForActivityResult(StartActivityForResult()) { if (it.resultCode == RESULT_OK) relierBluetooth() }
 
     @Composable override fun Accueil() {
@@ -148,6 +151,15 @@ class EchoActivity : Activite() {
             Bluetooth.Etat.A_APPAIRER -> if (Bluetooth.pc(this)?.createBond() == true) dire("Accepte le même code sur ton PC") else lancer(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
             else -> Unit
         }
+    }
+
+    /** La goutte de verre à la place des bulles de toutes les applis, ou les bulles d'Android comme avant. */
+    fun bulles(verre: Boolean) {
+        Bulles.vouloir(this, verre)
+        val pc = Bluetooth.pc(this)
+        if (verre && pc != null && !Bulles.associe(this)) Bulles.associer(this, pc, { accord.launch(IntentSenderRequest.Builder(it).build()) }) { dire("Android n'a pas trouvé ton PC. Allume son Bluetooth, puis réessaie.") }
+        else Ecoute.relire()
+        autorisations++
     }
 }
 

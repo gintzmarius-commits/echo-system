@@ -1,12 +1,9 @@
-Plusieurs casques, des appels qui restent sur le PC, et des notifications de messages tout en verre. À installer sur le PC et sur le téléphone.
+Toutes les notifications en goutte de verre, sur le téléphone et sur le PC. À installer sur les deux.
 
-- « Ajouter un périphérique à l'écosystème » montre tous les casques appairés. Chacun que tu ajoutes a sa bulle dès qu'il est connecté.
-- Hors des bulles, le casque que tu utilises suit le son, comme avant.
-- Glissé dans la bulle du PC ou du téléphone, il y reste, même quand le son sort de l'autre appareil. Glisse-le dehors pour le libérer.
-- La bulle va tout de suite là où tu la lâches. Son icône bat le temps que le casque se connecte.
-- Plusieurs casques sur le PC : le son sort de tous à la fois, si Windows le permet.
-- Les notifications de Google Messages et des autres messageries laissent la place à celles d'Echo-system : une goutte de verre à l'écran, et une entrée dans le volet pour répondre ou marquer comme lu. Il faut l'autorisation « Les messages en goutte de verre ». WhatsApp garde les siennes.
-- Appel lancé du PC : quand le téléphone reprend le son juste après, le PC le redemande.
-- Un passage de casque pouvait rester bloqué trente secondes. C'est corrigé.
-- Un SMS arrivé dans la seconde où tu supprimes sa discussion n'est plus caché.
-- Les derniers appels se mettent de nouveau à jour tout seuls dans Téléphone sur le PC.
+- Sur le téléphone, touche « Toutes les notifications en goutte de verre » dans Echo-system. Android demande d'associer l'appli à ton PC : accepte. Il faut que le PC soit relié en Bluetooth et que les gouttes de verre soient déjà autorisées.
+- Sur le PC, clique sur « Toutes les notifications en verre ». Si Windows demande ton accord, donne-le dans la page qui s'ouvre.
+- WhatsApp, Gmail et toutes les autres applis passent alors en verre. Leurs notifications restent dans le volet du téléphone et dans le centre de notifications de Windows, avec leurs boutons.
+- Une appli qui n'a encore rien envoyé garde l'ancien affichage pour sa première notification. La goutte prend la suite.
+- Les appels et les réveils gardent l'écran d'Android ou de Windows, avec leurs boutons pour répondre. Sur le PC, c'est aussi le cas de toutes les notifications de WhatsApp, Teams, Zoom, Skype, Mobile connecté et Horloge.
+- Toucher une goutte ouvre ce que la notification aurait ouvert. Sur le PC, elle ouvre l'appli.
+- « Remettre les bulles d'Android » et « Remettre les bannières de Windows » rendent tout comme avant. Sur le téléphone, fais-le avant de désinstaller Echo-system. Sur le PC, la désinstallation s'en charge.

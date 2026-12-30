@@ -80,6 +80,7 @@ Section Uninstall
   SetShellVarContext all
   SetRegView 64
   !insertmacro Fermer
+  nsExec::Exec '"$INSTDIR\echo-system.exe" --rendre-bannieres'
   !insertmacro OubliePareFeu
   nsExec::Exec '"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "Get-AppxPackage EchoSystem.MainsLibres -AllUsers | Remove-AppxPackage -AllUsers"'
   Delete "$INSTDIR\echo-system.exe"

@@ -16,3 +16,5 @@ Les appareils se relient en Bluetooth ; le Wi-Fi prend le relais ou accélère l
 Echo-pay range des codes de fidélité et de billets, dans le téléphone seulement. Il refuse les numéros de carte bancaire : son écran « Payer » est une façade, et c'est l'appli de paiement par défaut du téléphone (Google Wallet…) qui répond au terminal.
 
 Android ne donne pas accès aux RCS de Google. Echo-system les lit dans leurs notifications et y répond avec leur bouton « Répondre » ; il ne voit donc ni ceux d'avant son installation, ni ceux envoyés depuis Google Messages. Quand il peut afficher ses gouttes par-dessus les autres applis, ses notifications remplacent celles des messageries.
+
+Pour les autres applis, Echo-system laisse leur notification en place et coupe seulement la bulle d'Android (`Bulles.kt`) ou la bannière de Windows (`pc/notifs.go`), que sa goutte remplace. Chaque réglage changé est noté et peut être rendu. Rien de ces notifications n'est gardé ni envoyé.

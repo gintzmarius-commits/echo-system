@@ -229,7 +229,7 @@ func (p *plume) ecrire(s, police string, taille float64, couleur uint32, l, h in
 type vitrine struct {
 	plume    *plume
 	arrivee  chan avis
-	ouvrir   func(fil int64)
+	ouvrir   func(fil int64, appli string)
 	repondre func(ordre string) // à un appel : raccrocher, repondre, ou rien pour seulement l'ouvrir
 	apres    []avis             // les messages arrivés pendant que le téléphone sonnait
 	inst     uintptr
@@ -238,7 +238,7 @@ type vitrine struct {
 	immobile bool  // pour l'essai : le bureau ne bouge pas, et la goutte se laisse photographier
 }
 
-func nouvelleVitrine(inst uintptr, ouvrir func(int64), repondre func(string)) (*vitrine, error) {
+func nouvelleVitrine(inst uintptr, ouvrir func(int64, string), repondre func(string)) (*vitrine, error) {
 	v := &vitrine{arrivee: make(chan avis, 8), ouvrir: ouvrir, repondre: repondre, inst: inst}
 	pret := make(chan error)
 	go func() {
@@ -301,7 +301,8 @@ func (v *vitrine) declarer() error {
 						if g.appel {
 							v.repondre(map[int]string{0: "raccrocher", 1: "repondre"}[g.bouton(float64(x)/g.ech)])
 						} else {
-							v.ouvrir(g.pages[len(g.pages)-1].fil)
+							p := g.pages[len(g.pages)-1]
+							v.ouvrir(p.fil, p.appli)
 						}
 						g.fermer(false)
 					}
@@ -425,12 +426,15 @@ func (v *vitrine) montrer(m avis) error {
 	return nil
 }
 
-// sonner joue le son des messages de Windows, ou sa sonnerie d'appel, en boucle. Aucun bip s'il n'y en a pas.
+// sonner joue le son des messages de Windows, celui de ses notifications (il les fait taire en même temps que leur bannière), ou sa sonnerie d'appel, en boucle. Aucun bip s'il n'y en a pas.
 func sonner(m avis) {
 	if m.casque {
 		return
 	}
 	alias, mode := "Notification.SMS", uintptr(0x10000|0x1|0x2)
+	if m.appli != "" {
+		alias = "Notification.Default"
+	}
 	if m.appel {
 		alias, mode = "Notification.Looping.Call", mode|0x8
 	}
@@ -484,7 +488,7 @@ func (v *vitrine) remplir(g *goutte, m avis) (err error) {
 	if g.sombre {
 		encre = 0xf1f3f7
 	}
-	p := &page{fil: m.Fil, hTitre: -23, hTexte: -1}
+	p := &page{fil: m.Fil, appli: m.appli, hTitre: -23, hTexte: -1}
 	e := func(x float64) int { return int(x*g.ech + 0.5) }
 	texte := strings.Join(strings.FieldsFunc(m.Texte, unicode.IsSpace), " ")
 	if texte == "" {
