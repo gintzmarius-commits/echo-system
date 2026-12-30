@@ -152,6 +152,8 @@ try:
     capture(SORTIE, "10d-recherche")
     assert not any(e[0] == "Logo" for e in elements()), "la barre du site est encore là"
     retour()
+    if any(e[0] == "Résultat 1 pour marees" for e in elements()):  # le premier n'a fait que ranger le clavier
+        retour()
     voir("Le tour de l'étang*", 40)
 
     # Les régies publicitaires ne sont pas appelées

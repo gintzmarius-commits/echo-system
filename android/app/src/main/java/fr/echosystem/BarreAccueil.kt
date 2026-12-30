@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Point
@@ -105,7 +106,7 @@ class BarreAccueil : AppWidgetProvider() {
             }
             v.setViewVisibility(R.id.barre, if (visible) View.VISIBLE else View.INVISIBLE)
             // modifiable : c'est ainsi que l'écran d'accueil ajoute l'endroit où elle est. L'activité visée, elle, est la nôtre et ne change pas.
-            val i = Intent(c, RechercheActivity::class.java).setData(Uri.parse("barre:$id")).putExtra(ID, id)
+            val i = Intent(c, RechercheActivity::class.java).setData(Uri.parse("barre:$id")).putExtra(ID, id).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
             v.setOnClickPendingIntent(R.id.barre, PendingIntent.getActivity(c, id, i, PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0))
             AppWidgetManager.getInstance(c).updateAppWidget(id, v)
         }
@@ -127,12 +128,12 @@ class BarreAccueil : AppWidgetProvider() {
             garde?.let { (k, b) -> if (k == cle) b.get()?.let { return it } }
             return runCatching {
                 val b = (m.drawable as? BitmapDrawable)?.bitmap ?: return null
-                java.io.File(c.getExternalFilesDir(null), "papier.png").outputStream().use { o -> b.copy(Bitmap.Config.ARGB_8888, false).compress(Bitmap.CompressFormat.PNG, 100, o) }
-                Log.w("Echo", "papier ${b.width}x${b.height} ecran $e voulu ${m.desiredMinimumWidth}x${m.desiredMinimumHeight} max ${android.content.res.Resources.getSystem().run { getIdentifier("config_wallpaperMaxScale", "dimen", "android").let { if (it != 0) runCatching { getFloat(it) }.getOrNull() else null } }}")
                 val k = maxOf(e.x.toFloat() / b.width, e.y.toFloat() / b.height)
+                // Android l'agrandit un peu, pour pouvoir le faire reculer quand une appli s'ouvre
+                val zoom = if (Build.VERSION.SDK_INT >= 31) Resources.getSystem().runCatching { @Suppress("DiscouragedApi") getFloat(getIdentifier("config_wallpaperMaxScale", "dimen", "android")) }.getOrDefault(1f) else 1f
                 // shortcut: plus large que l'écran, il est calé à gauche, comme Android le fait sur la première page. Sur les suivantes, il peut avoir glissé, et rien ne dit de combien.
                 createBitmap(e.x, e.y).also { r ->
-                    Canvas(r).run { translate(0f, (e.y - b.height * k) / 2); scale(k, k); drawBitmap(b, 0f, 0f, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)) }
+                    Canvas(r).run { scale(zoom, zoom, e.x / 2f, e.y / 2f); translate(0f, (e.y - b.height * k) / 2); scale(k, k); drawBitmap(b, 0f, 0f, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)) }
                     garde = cle to SoftReference(r)
                 }
             }.onFailure { Log.w("Echo", "fond d'écran", it) }.getOrNull().also { m.forgetLoadedWallpaper() }

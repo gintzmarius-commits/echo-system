@@ -109,7 +109,7 @@ fun BarreDescendue(a: RechercheActivity) {
             clavier?.show()
             repeat(2) { withFrameNanos { } } // elle est dessinée par-dessus le widget : il peut disparaître
             BarreAccueil.prendre(a, a.id, a.place)
-            launch { descend.animateTo(1f, spring(.7f, 210f, .0005f)) }
+            launch { descend.animateTo(1f, spring(.8f, 230f, .0005f)) }
             delay(170)
             launch { ouvre.animateTo(1f, spring(.74f, 330f, .0005f)) }
             delay(1500)
