@@ -37,8 +37,12 @@ try:
     aller(13.3779, 52.5163)
 
     # Une autre appli montre un point.
-    print("ouverture :", ouvrir("MapsActivity", "-a", "android.intent.action.VIEW", "-d", "geo:52.51705,13.3869"), "ms")
-    voir("Café Einstein", 40)
+    for _ in range(3):  # le réseau de l'émulateur n'est parfois pas prêt à la première demande
+        print("ouverture :", ouvrir("MapsActivity", "-a", "android.intent.action.VIEW", "-d", "geo:52.51705,13.3869"), "ms")
+        time.sleep(12)
+        if any(e[0] == "Café Einstein" for e in elements()):
+            break
+    voir("Café Einstein")
     voir("Itinéraire")
     time.sleep(9)  # l'émulateur dessine la carte lentement
     capture(SORTIE, "1-lieu")

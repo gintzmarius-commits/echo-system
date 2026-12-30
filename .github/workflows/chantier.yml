@@ -28,8 +28,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 35, vers: vues, essai: maps }
-          - { api: 34, vers: vues-36, essai: maps }
+          - { api: 34, vers: vues, essai: notifs }
+          - { api: 34, vers: vues-36, essai: notifs }
+          - { api: 34, vers: vues-34, essai: notifs }
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
