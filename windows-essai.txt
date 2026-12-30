@@ -1,0 +1,74 @@
+ok : pare-feu ouvert au réseau local seulement
+ok : le noyau démarre avec la fenêtre
+ok : le programme mains libres répond
+12/30/2026 20:37:24, Windows 10.0.26100.0
+pose
+
+ok : la lecture d'une autre appli est remarquée
+PC {'p': {'bt': '', 'nom': 'runnervm8z2it'}, 'ev': 'bonjour'}
+CASQUE {'casques': [{'adresse': '80C3BA489310', 'nom': 'ACCENTUM', 'ajoute': False, 'fixe': '', 'ou': 'tel', 'passe': False, 'muet': False, 'manque': 'pc'}, {'adresse': 'A4C6F0112233', 'nom': 'Galaxy Buds4 Pro', 'ajoute': False, 'fixe': '', 'ou': '', 'passe': False, 'muet': False, 'manque': 'pc'}, {'adresse': '001122334455', 'nom': 'JBL T460BT', 'ajoute': False, 'fixe': '', 'ou': '', 'passe': False, 'muet': False, 'manque': 'pc'}], 'faire': 'voir', 'refus': ''}
+ok : téléphone relié
+en « Ne pas déranger » : pas de goutte
+ok : la goutte de verre arrive
+ok : elle repart d'elle-même
+ok : la goutte de l'appel arrive
+ok : elle repart quand il s'arrête
+ok : le programme sait si les notifications se lisent
+ok : sans accord, on le demande et on ne touche à rien
+ok : les notifications passent en verre
+ok : sa bannière est coupée
+ok : rien à l'écran
+ok : sa goutte de verre arrive
+ok : un clic ouvre l'appli
+ok : la bannière de Windows est remise
+ok : puis coupée de nouveau
+{'bureau': WindowsPath('C:/Users/runneradmin/Desktop'), 'documents': WindowsPath('C:/Users/runneradmin/Documents'), 'images': WindowsPath('C:/Users/runneradmin/Pictures'), 'telechargements': WindowsPath('C:/Users/runneradmin/Downloads'), 'musique': WindowsPath('C:/Users/runneradmin/Music'), 'videos': WindowsPath('C:/Users/runneradmin/Videos'), 'disque': WindowsPath('D:/')}
+ok : fichiers des deux côtés, vignettes et corbeille
+réglages Bluetooth : True
+ok : relancer Messages remet la fenêtre devant
+ok : sans son paquet, la raison s'affiche
+ok : et les écouteurs marchent encore
+Traceback (most recent call last):
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\asyncio\windows_events.py", line 462, in finish_socket_func
+    return ov.getresult()
+           ^^^^^^^^^^^^^^
+OSError: [WinError 64] The specified network name is no longer available
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\asyncio\proactor_events.py", line 286, in _loop_reading
+    length = fut.result()
+             ^^^^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\asyncio\windows_events.py", line 803, in _poll
+    value = callback(transferred, key, ov)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\asyncio\windows_events.py", line 466, in finish_socket_func
+    raise ConnectionResetError(*exc.args)
+ConnectionResetError: [WinError 64] The specified network name is no longer available
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\a\echo-system\echo-system\scripts\faux_tel.py", line 298, in <module>
+    asyncio.run(main())
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\asyncio\runners.py", line 195, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\asyncio\runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\asyncio\base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "D:\a\echo-system\echo-system\scripts\faux_tel.py", line 295, in main
+    asyncio.create_task(traiter(await recevoir()))
+                                ^^^^^^^^^^^^^^^^
+  File "D:\a\echo-system\echo-system\scripts\faux_tel.py", line 128, in recevoir
+    b = await ws.recv()
+        ^^^^^^^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages\websockets\asyncio\connection.py", line 323, in recv
+    raise self.close_exc
+websockets.exceptions.ConnectionClosedError: no close frame received or sent
+ok : désinstallation propre
+TOUT EST BON

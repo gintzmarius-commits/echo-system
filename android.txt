@@ -1,0 +1,8 @@
+--------- beginning of system
+12-30 20:42:41.648   559   619 E ActivityManager: Unable to freeze binder for 2519: -11
+--------- beginning of main
+12-30 20:43:00.546  2647  2677 I Echo    : semis fini
+12-30 20:43:07.245   559   619 E ActivityManager: Unable to freeze binder for 3258: -11
+12-30 20:43:26.527  2647  2647 I Echo    : RCS envoyé : Je reponds en RCS
+12-30 20:45:53.057  2647  5732 I Echo    : cartes rangées
+12-30 20:50:29.937   559  1848 E ActivityManager: Unable to freeze binder for 7902: -11

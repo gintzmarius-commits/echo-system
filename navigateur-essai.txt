@@ -1,0 +1,103 @@
+ok : le noyau répond
+capture 01-vide
+2026/12/30 20:42:46 téléphone connecté : Wi-Fi
+ok : téléphone relié
+ok : touché Chercher sur le web
+capture 02-palette
+capture 03-page
+ok : touché Compris
+ok : le bandeau du site se touche au-dessus de la barre
+ok : le PC voit cet onglet
+capture 04-repliee
+fluidité, page : 27 images, médiane 2.3, 95 % 14.6, pire 31.8
+ok : touché Menu
+capture 05-menu
+ok : touché Favoris
+ok : le favori est aussi sur le PC
+capture 06-du-pc
+[('Menu', 103, 2240, 2208, 2273), ('10.0.2.2', 540, 2240, 2213, 2268), ('10.0.2.2', 476, 2241, 2215, 2267), ('non sécurisé', 672, 2241, 2222, 2260), ('Onglets', 977, 2240, 2169, 2311), ('2', 978, 2241, 2222, 2260)]
+ok : touché Menu
+capture 07-cartes
+capture 08-cartes-glissees
+capture 08-revenue
+ok : touché Nouvel onglet
+capture 09-accueil
+ok : touché Pignon
+capture 10-velo
+ok : touché Onglets
+capture 10b-trois
+ok : la carte jetée vers le haut est fermée
+capture 10c-jetee
+ok : touché Onglets du PC
+ok : touché 10.0.2.2
+capture 10d-recherche
+capture 10e-retour
+ok : touché Menu
+ok : touché Recharger
+ok : la pub n'a pas été demandée
+ok : touché Menu
+ok : touché Dans la page
+ok : trouvé dans la page
+capture 11-trouver
+ok : touché Fermer la recherche
+ok : touché Réserver
+capture 12-question
+ok : touché D'accord
+ok : touché Télécharger les horaires
+ok : touché Télécharger
+ok : téléchargé
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 35932)
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/http/server.py", line 451, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/http/server.py", line 439, in handle_one_request
+    method()
+    ~~~~~~^^
+  File "/home/runner/work/echo-system/echo-system/scripts/faux_site.py", line 101, in do_GET
+    self.wfile.write(b"0" * (1 << 19))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+    ~~~~~~~~~~~~~~~~~~^^^
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+ok : touché Télécharger
+ok : son avancée se voit
+capture 12b-arrivage
+ok : la goutte le dit
+capture 12c-arrive
+ok : l'onglet du fichier s'est refermé
+ok : touché Menu
+ok : touché Taille du texte
+ok : touché Plus grand
+capture 12d-lettres
+ok : touché 110 %
+ok : touché Menu
+ok : touché Tes favoris
+capture 12e-favoris
+ok : touché Ouvrir à part
+ok : l'onglet ouvert par la page se referme
+capture 13-faute
+ok : touché Menu
+ok : touché Historique
+capture 14-historique
+capture 15-echo
+/bin/sh: 1: ffmpeg: not found
+/bin/sh: 1: ffmpeg: not found
+/bin/sh: 1: ffmpeg: not found
+/bin/sh: 1: ffmpeg: not found
+/bin/sh: 1: ffmpeg: not found
+/bin/sh: 1: ffmpeg: not found
+TOUT EST BON
+capture fin

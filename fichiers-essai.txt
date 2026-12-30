@@ -1,0 +1,55 @@
+ok : le noyau répond
+2026/12/30 20:43:55 téléphone connecté : Wi-Fi
+ok : téléphone relié
+capture 1-autoriser
+2026/12/30 20:44:03 téléphone déconnecté : Wi-Fi
+2026/12/30 20:44:04 téléphone connecté : Wi-Fi
+ok : fichiers accessibles
+{'nom': 'sdk_gphone64_x86_64', 'lieux': [{'nom': 'Mémoire du téléphone', 'chemin': '/storage/emulated/0', 'genre': 'telephone'}, {'nom': 'Photos', 'chemin': '/storage/emulated/0/DCIM', 'genre': 'images'}, {'nom': 'Images', 'chemin': '/storage/emulated/0/Pictures', 'genre': 'images'}, {'nom': 'Téléchargements', 'chemin': '/storage/emulated/0/Download', 'genre': 'telechargements'}, {'nom': 'Documents', 'chemin': '/storage/emulated/0/Documents', 'genre': 'documents'}, {'nom': 'Musique', 'chemin': '/storage/emulated/0/Music', 'genre': 'musique'}, {'nom': 'Vidéos', 'chemin': '/storage/emulated/0/Movies', 'genre': 'videos'}], 'libre': 4975067136, 'total': 6228115456}
+ok : créer, renommer, copier, lire, supprimer depuis le PC
+ok : la recherche du PC trouve sur le téléphone
+ok : la galerie du téléphone sur le PC
+vingt vignettes en 3.5 s
+ok : du téléphone au PC, 3.4 Mo en 3.0 s
+ok : les photos du PC arrivent dans la galerie du téléphone
+capture 2-accueil
+ok : la place du PC
+capture 3-accueil-pc
+ok : touché Téléchargements
+capture 4-dossier
+ok : touché film.bin
+capture 5-choisi
+ok : touché Vers le PC
+notification film.bin 0 0 false
+ok : envoyé depuis le téléphone
+ok : touché notes.txt
+ok : touché Déplacer
+ok : touché Documents
+capture 6-pc
+ok : touché Poser ici*
+notification notes.txt 0 0 false
+ok : déplacé sur le PC
+ok : touché Révisions.txt
+capture 7-texte-du-pc
+ok : touché Corbeille
+capture 8-corbeille
+ok : touché Été à Sète
+ok : touché Remettre à sa place
+ok : remis à sa place
+ok : les photos sont là
+capture 9-galerie
+fluidité, galerie : 14 images, médiane 5.9, 95 % 71.7, pire 71.7
+capture 10-galerie-bas
+capture 11-photo
+ok : touché Albums
+capture 12-albums
+ok : touché Appareil photo
+capture 13-album
+ok : touché Photos
+ok : touché Voir les photos du PC
+2026/12/30 20:46:24 fichiers, vignette : invalid argument
+ok : les photos du PC sur le téléphone
+capture 14-galerie-pc
+capture 15-echo
+TOUT EST BON
+capture fin

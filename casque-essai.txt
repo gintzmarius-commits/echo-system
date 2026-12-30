@@ -1,0 +1,195 @@
+ok : le casque simulé est allumé
+2026/12/30 20:42:41 écouteurs, PC : connectés [], connus map[030000000000:]
+2026/12/30 20:42:41 mains libres : libre 0 - 
+2026/12/30 20:42:41 mains libres : libre 0 - 
+ok : le noyau répond
+2026/12/30 20:42:52 téléphone connecté : Bluetooth
+2026/12/30 20:42:52 téléphone connecté : Wi-Fi
+2026/12/30 20:42:52 mains libres : libre 0 - 
+2026/12/30 20:42:52 mains libres : libre 0 - 
+2026/12/30 20:42:52 téléphone déconnecté : Wi-Fi
+2026/12/30 20:42:52 téléphone déconnecté : Bluetooth
+2026/12/30 20:42:52 téléphone connecté : Wi-Fi
+2026/12/30 20:42:52 mains libres : libre 0 - 
+ok : téléphone relié
+2026/12/30 20:42:52 téléphone connecté : Bluetooth
+2026/12/30 20:42:53 mains libres : libre 0 - 
+2026/12/30 20:42:53 téléphone connecté : Wi-Fi
+2026/12/30 20:42:53 téléphone déconnecté : Wi-Fi
+2026/12/30 20:42:53 mains libres : libre 0 - 
+2026/12/30 20:42:54 téléphone déconnecté : Wi-Fi
+2026/12/30 20:42:54 téléphone déconnecté : Bluetooth
+2026/12/30 20:42:57 téléphone connecté : Wi-Fi
+2026/12/30 20:42:57 mains libres : libre 0 - 
+2026/12/30 20:43:09 écouteurs, téléphone : connectés ["030000000000"], connus map[030000000000:Galaxy Buds3 Pro]
+2026/12/30 20:43:09 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:tel Passe:false Muet:false Manque:}
+ok : Galaxy Buds3 Pro, appairé, est sur le téléphone
+capture 1-sur-le-telephone
+2026/12/30 20:43:23 écouteurs : une lecture démarre sur le téléphone
+2026/12/30 20:43:31 écouteurs : une lecture démarre sur le PC
+2026/12/30 20:43:31 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:pc Passe:true Muet:false Manque:}
+2026/12/30 20:43:32 téléphone : "écouteurs, 0.0 s : flux fermé"
+2026/12/30 20:43:32 écouteurs, PC : connectés ["030000000000"], connus map[030000000000:]
+2026/12/30 20:43:32 écouteurs : sur le PC
+notification Galaxy Buds3 Pro 0 22645 false
+2026/12/30 20:43:32 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:pc Passe:false Muet:false Manque:}
+2026/12/30 20:43:32 écouteurs, téléphone : connectés [], connus map[030000000000:Galaxy Buds3 Pro]
+ok : la musique du PC fait venir le casque
+2026/12/30 20:43:36 téléphone : "écouteurs, 4.1 s : liaison coupée"
+ok : le téléphone les a vraiment lâchés
+capture 2-sur-le-pc
+2026/12/30 20:43:44 écouteurs : une lecture démarre sur le téléphone
+2026/12/30 20:43:44 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:tel Passe:true Muet:false Manque:}
+2026/12/30 20:43:44 écouteurs, PC : connectés [], connus map[030000000000:]
+2026/12/30 20:43:46 écouteurs, téléphone : connectés ["030000000000"], connus map[030000000000:Galaxy Buds3 Pro]
+2026/12/30 20:43:47 téléphone : "écouteurs, 2.1 s : connectés"
+2026/12/30 20:43:47 écouteurs : sur le téléphone
+2026/12/30 20:43:47 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:tel Passe:false Muet:false Manque:}
+2026/12/30 20:43:47 écouteurs : la lecture qui démarre sur le téléphone ne compte pas, un changement vient de finir
+ok : la musique du téléphone le fait revenir
+capture 3-goutte
+ok : touché Galaxy Buds3 Pro
+2026/12/30 20:43:59 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:pc Passe:true Muet:false Manque:}
+2026/12/30 20:43:59 téléphone : "écouteurs, 0.0 s : flux fermé"
+2026/12/30 20:43:59 écouteurs, téléphone : connectés [], connus map[030000000000:Galaxy Buds3 Pro]
+2026/12/30 20:43:59 écouteurs, PC : connectés ["030000000000"], connus map[030000000000:]
+2026/12/30 20:43:59 écouteurs : une lecture démarre sur le PC
+2026/12/30 20:43:59 écouteurs : sur le PC
+notification Galaxy Buds3 Pro 0 22645 false
+2026/12/30 20:43:59 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:pc Passe:false Muet:false Manque:}
+ok : toucher la bulle les envoie au PC
+2026/12/30 20:44:03 téléphone : "écouteurs, 4.1 s : liaison coupée"
+capture 4-bulle-touchee
+2026/12/30 20:44:07 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:tel Passe:true Muet:false Manque:}
+ok : touché Galaxy Buds3 Pro
+2026/12/30 20:44:07 écouteurs, PC : connectés [], connus map[030000000000:]
+2026/12/30 20:44:09 écouteurs, téléphone : connectés ["030000000000"], connus map[030000000000:Galaxy Buds3 Pro]
+2026/12/30 20:44:09 téléphone : "écouteurs, 1.9 s : connectés"
+2026/12/30 20:44:09 écouteurs : sur le téléphone
+2026/12/30 20:44:09 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:tel Passe:false Muet:false Manque:}
+ok : et la toucher encore les ramène
+2026/12/30 20:44:16 écouteurs : 030000000000 reste sur le PC, l'autre le laisse
+2026/12/30 20:44:16 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe:pc Ou:pc Passe:true Muet:false Manque:}
+2026/12/30 20:44:17 téléphone : "écouteurs, 0.0 s : flux fermé"
+2026/12/30 20:44:17 écouteurs, téléphone : connectés [], connus map[030000000000:Galaxy Buds3 Pro]
+2026/12/30 20:44:17 écouteurs, PC : connectés ["030000000000"], connus map[030000000000:]
+2026/12/30 20:44:17 écouteurs : une lecture démarre sur le PC
+2026/12/30 20:44:17 écouteurs : sur le PC
+notification Galaxy Buds3 Pro 0 22645 false
+2026/12/30 20:44:17 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe:pc Ou:pc Passe:false Muet:false Manque:}
+ok : glissé dans la bulle du PC, il y va
+2026/12/30 20:44:21 téléphone : "écouteurs, 4.1 s : liaison coupée"
+capture 5-garde-sur-le-pc
+2026/12/30 20:44:28 écouteurs : une lecture démarre sur le téléphone
+ok : touché Galaxy Buds3 Pro, gardé sur le PC
+ok : touché Garder sur ce téléphone
+2026/12/30 20:44:42 écouteurs : 030000000000 reste sur le téléphone, l'autre le laisse
+2026/12/30 20:44:42 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe:tel Ou:tel Passe:true Muet:false Manque:}
+2026/12/30 20:44:42 écouteurs, PC : connectés [], connus map[030000000000:]
+2026/12/30 20:44:44 écouteurs, téléphone : connectés ["030000000000"], connus map[030000000000:Galaxy Buds3 Pro]
+2026/12/30 20:44:44 téléphone : "écouteurs, 2.0 s : connectés"
+2026/12/30 20:44:44 écouteurs : sur le téléphone
+2026/12/30 20:44:44 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe:tel Ou:tel Passe:false Muet:false Manque:}
+2026/12/30 20:44:45 écouteurs : la lecture qui démarre sur le téléphone ne compte pas, un changement vient de finir
+ok : gardé sur le téléphone, il y revient
+2026/12/30 20:44:49 écouteurs : une lecture démarre sur le PC
+2026/12/30 20:45:00 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:pc Passe:true Muet:false Manque:}
+2026/12/30 20:45:00 téléphone : "écouteurs, 0.0 s : flux fermé"
+2026/12/30 20:45:00 écouteurs, téléphone : connectés [], connus map[030000000000:Galaxy Buds3 Pro]
+2026/12/30 20:45:00 écouteurs, PC : connectés ["030000000000"], connus map[030000000000:]
+2026/12/30 20:45:00 écouteurs : sur le PC
+notification Galaxy Buds3 Pro 0 22645 false
+2026/12/30 20:45:00 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:pc Passe:false Muet:false Manque:}
+ok : glissé dehors, il va là où sort le son
+2026/12/30 20:45:04 téléphone : "écouteurs, 4.2 s : liaison coupée"
+2026/12/30 20:45:09 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:tel Passe:true Muet:false Manque:}
+ok : touché Galaxy Buds3 Pro
+2026/12/30 20:45:09 écouteurs, PC : connectés [], connus map[030000000000:]
+2026/12/30 20:45:11 écouteurs, téléphone : connectés ["030000000000"], connus map[030000000000:Galaxy Buds3 Pro]
+2026/12/30 20:45:11 téléphone : "écouteurs, 1.9 s : connectés"
+2026/12/30 20:45:11 écouteurs : sur le téléphone
+2026/12/30 20:45:11 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:tel Passe:false Muet:false Manque:}
+ok : et la toucher le ramène
+2026/12/30 20:45:16 écouteurs, PC : connectés ["030000000000"], connus map[030000000000:]
+2026/12/30 20:45:16 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:pc Passe:false Muet:false Manque:}
+2026/12/30 20:45:17 écouteurs : une lecture démarre sur le téléphone
+2026/12/30 20:45:17 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:tel Passe:false Muet:false Manque:}
+2026/12/30 20:45:23 écouteurs : une lecture démarre sur le PC
+2026/12/30 20:45:23 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:pc Passe:true Muet:false Manque:}
+2026/12/30 20:45:24 téléphone : "écouteurs, 0.0 s : flux fermé"
+2026/12/30 20:45:24 écouteurs, téléphone : connectés [], connus map[030000000000:Galaxy Buds3 Pro]
+2026/12/30 20:45:24 écouteurs : sur le PC
+notification Galaxy Buds3 Pro 0 22645 false
+2026/12/30 20:45:24 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:pc Passe:false Muet:false Manque:}
+ok : connecté aux deux, le son revient au PC
+2026/12/30 20:45:28 téléphone : "écouteurs, 4.2 s : liaison coupée"
+ok : le téléphone a lâché la musique
+2026/12/30 20:45:31 écouteurs, PC : connectés [], connus map[030000000000:]
+2026/12/30 20:45:32 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou: Passe:false Muet:false Manque:}
+ok : aucun casque connecté
+capture 6-aucun-casque
+ok : un deuxième casque est allumé
+2026/12/30 20:45:48 écouteurs, téléphone : connectés ["040000000000"], connus map[030000000000:Galaxy Buds3 Pro 040000000000:ACCENTUM]
+ok : ACCENTUM, appairé, est sur le téléphone
+ok : touché Ajouter un périphérique à l'écosystème
+capture 7-ajouter
+2026/12/30 20:46:00 écouteurs : {Adresse:040000000000 Nom:ACCENTUM Ajoute:true Fixe: Ou:tel Passe:false Muet:false Manque:pc}
+ok : touché ACCENTUM
+ok : ajouté
+2026/12/30 20:46:00 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:tel Passe:true Muet:false Manque:}
+2026/12/30 20:46:02 écouteurs, téléphone : connectés ["040000000000" "030000000000"], connus map[030000000000:Galaxy Buds3 Pro 040000000000:ACCENTUM]
+2026/12/30 20:46:02 écouteurs, téléphone : connectés ["030000000000" "040000000000"], connus map[030000000000:Galaxy Buds3 Pro 040000000000:ACCENTUM]
+2026/12/30 20:46:02 téléphone : "écouteurs, 2.1 s : connectés"
+2026/12/30 20:46:02 écouteurs : sur le téléphone
+2026/12/30 20:46:02 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:tel Passe:false Muet:false Manque:}
+ok : les deux casques sont là
+capture 8-deux-casques
+2026/12/30 20:46:14 écouteurs : {Adresse:040000000000 Nom:ACCENTUM Ajoute:true Fixe:tel Ou:tel Passe:false Muet:false Manque:pc}
+ok : chacun son rôle
+capture 8-un-dedans-un-dehors
+ok : touché Toutes les notifications en goutte de verre
+capture 10-associer
+ok : Android a associé l'appli
+capture 11-associee
+TOUT EST BON
+capture 9-fin
+ADRESSE 03:00:00:00:00:00
+CONNECTÉ
+MUSIQUE RELIÉE
+No server for connection 0x0000 on PSM 23
+COUPÉ
+CONNECTÉ
+MUSIQUE RELIÉE
+No server for connection 0x0001 on PSM 23
+COUPÉ
+CONNECTÉ
+MUSIQUE RELIÉE
+No server for connection 0x0002 on PSM 23
+COUPÉ
+CONNECTÉ
+MUSIQUE RELIÉE
+No server for connection 0x0003 on PSM 23
+COUPÉ
+CONNECTÉ
+MUSIQUE RELIÉE
+No server for connection 0x0004 on PSM 23
+COUPÉ
+CONNECTÉ
+MUSIQUE RELIÉE
+No server for connection 0x0005 on PSM 23
+ pause
+prendre
+lacher
+pause
+prendre
+lacher
+pause
+prendre
+lacher
+pause
+prendre
+lacher
+pause
+prendre
+lacher
+

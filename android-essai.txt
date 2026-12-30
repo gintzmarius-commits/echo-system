@@ -1,0 +1,186 @@
+ok : le noyau répond
+ok : contacts, messages et appels créés
+2026/12/30 20:43:06 téléphone connecté : Bluetooth
+2026/12/30 20:43:06 téléphone connecté : Wi-Fi
+ok : téléphone relié
+ok : relié en Bluetooth
+ok : un SMS d'avant la liaison est là
+notification 06 39 98 12 04 71 0 false
+ok : un SMS reçu arrive sur le PC
+notification 06 39 98 12 04 71 0 false
+ok : lire sur le PC vaut lecture sur le téléphone
+envoi : True
+ok : le SMS envoyé du PC est dans le téléphone
+notification Ines RCS -3536955406 0 false
+ok : un RCS reçu arrive sur le PC
+ok : réponse impossible bien expliquée
+notification +10639981204 71 0 false
+notification +10639981204 71 0 false
+ok : le RCS rejoint la conversation des SMS
+ok : la photo du RCS est gardée
+ok : la réponse part par le bouton Répondre
+ok : pas de doublon entre SMS et notifications
+ok : contact modifié depuis le PC, dans le répertoire d'Android
+ok : le nouveau contact est dans la liste
+ok : supprimé du PC, il n'est plus dans la liste
+ok : recherche dans les messages
+ok : le PC lance un appel sur le téléphone et le suit
+ok : raccroché du PC, sans être l'appli d'appel
+2026/12/30 20:43:53 téléphone connecté : Wi-Fi
+2026/12/30 20:43:53 téléphone connecté : Bluetooth
+ok : la liaison revient toute seule
+capture 01-messages
+ok : touché Inès Martin
+capture 02-conversation
+ok : touché Photo
+capture 03-photo-en-grand
+ok : touché Enregistrer dans la galerie
+ok : touché Ajouter une pièce jointe
+capture 04-ajouter
+ok : touché Inès Martin
+capture 05-contact
+ok : touché Modifier
+capture 06-modifier
+ok : touché Nouveau message
+capture 07-nouveau
+ok : touché Lucas Bernard
+capture 08-lien-numero
+capture 10-contacts
+capture 11-recents
+ok : touché Clavier
+ok : touché 4
+ok : touché 6
+ok : touché 3
+ok : touché 7
+capture 12-clavier
+capture 13-echo-system
+capture 20-nuit-echo-system
+capture 21-nuit-messages
+ok : touché Inès Martin
+capture 22-nuit-conversation
+capture 23-nuit-clavier
+capture 60-pay-vide
+ok : une image et un PDF ont donné leur code
+capture 61-pay
+ok : touché Piscine
+ok : touché Boulangerie du port
+capture 62-barres
+ok : touché Piscine
+capture 63-qr
+ok : touché Train pour Montpellier
+capture 64-aztec
+ok : touché Ajouter une carte
+capture 65-ajouter
+ok : touché Taper le numéro
+ok : touché Nom
+ok : touché Numéro sous le code-barres
+ok : touché Enregistrer
+capture 66-carte-bancaire-refusee
+ok : touché Couleur 3
+capture 67-nouvelle
+ok : touché Enregistrer
+capture 68-enregistree
+ok : touché Supprimer la carte
+ok : touché Supprimer
+ok : touché Payer
+capture 69-payer-ici
+capture 69-payer-coupe
+capture 69-payer-introuvable
+capture 69-payer-pret
+ok : touché Changer le nom et la couleur
+ok : touché Couleur 2
+capture 72-payer-couleur
+ok : touché Ajouter ou changer de carte
+capture 73-sans-wallet
+ok : touché Payer
+capture 70-nuit-pay
+ok : touché Médiathèque
+capture 71-nuit-code
+notification Inès Martin 0 0 true
+ok : l'appel sonne
+capture 30-notification-appel
+notification  0 0 true
+capture 31-en-appel
+ok : touché Micro
+ok : touché Clavier
+capture 32-clavier-en-appel
+ok : touché Raccrocher
+capture 33-apres
+notification Lucas Bernard 0 2002 true
+capture 34-ecran-eteint
+ok : touché Refuser
+notification  0 0 true
+ok : touché 0
+ok : touché 6
+ok : touché 3
+ok : touché 9
+ok : touché 9
+ok : touché 8
+ok : touché 1
+ok : touché 2
+ok : touché 0
+ok : touché 5
+ok : touché Appeler
+capture 35-appel-sortant
+notification Maman 0 0 true
+capture 36-deuxieme-appel
+ok : touché Répondre
+notification  0 0 true
+capture 37-deux-appels
+ok : touché Raccrocher
+ok : touché Raccrocher
+2026/12/30 20:50:20 téléphone déconnecté : Wi-Fi
+2026/12/30 20:50:20 téléphone déconnecté : Bluetooth
+2026/12/30 20:50:22 téléphone connecté : Wi-Fi
+MessagesActivity : 1782 ms à froid, 550 ms ensuite
+2026/12/30 20:50:30 téléphone déconnecté : Wi-Fi
+2026/12/30 20:50:31 téléphone connecté : Wi-Fi
+TelephoneActivity : 1766 ms à froid, 576 ms ensuite
+2026/12/30 20:50:39 téléphone déconnecté : Wi-Fi
+2026/12/30 20:50:40 téléphone connecté : Wi-Fi
+ContactsActivity : 1803 ms à froid, 851 ms ensuite
+défilement de la liste : 54 images, médiane 1.8, 95 % 15.2, pire 49.8
+ok : touché Inès Martin
+ouvrir une conversation : 14 images, médiane 0.2, 95 % 20.2, pire 20.2
+défilement de la conversation : 54 images, médiane 0.8, 95 % 4.0, pire 33.1
+notification Maman 0 0 true
+ok : le PC voit le téléphone sonner
+notification  0 0 true
+ok : décroché depuis le PC
+ok : micro coupé et haut-parleur mis depuis le PC
+capture 38-appel-pris-du-pc
+ok : raccroché depuis le PC
+ok : l'appel est dans le journal du PC
+ok : le PC appelle
+capture 39-appel-du-pc-vu-du-telephone
+ok : raccroché
+ok : touché Appeler
+ok : le téléphone appelle
+ok : touché Raccrocher
+ok : raccroché
+ok : chaque appel reste sur l'appareil qui le mène
+ok : la liaison revient d'elle-même
+127.0.0.1 - - [30/Dec/2026 20:51:59] "POST / HTTP/1.1" 200 -
+MMS : True (4775 Ko au départ, [832] Ko chez l'opérateur)
+ok : la photo envoyée est dans la conversation
+ok : touché Lucas Bernard
+capture 41-piece-jointe
+ok : touché Envoyer
+127.0.0.1 - - [30/Dec/2026 20:52:13] "POST / HTTP/1.1" 200 -
+ok : la photo envoyée du téléphone est chez l'opérateur
+capture 42-photo-envoyee
+ok : touché Retour
+ok : touché Ines RCS
+capture 43-options
+ok : touché Supprimer
+capture 44-supprimer
+ok : touché Supprimer de ce téléphone
+capture 45-supprimee
+ok : touché Lucas Bernard
+ok : touché Supprimer
+ok : touché Supprimer aussi sur*
+ok : supprimée du téléphone, elle disparaît aussi du PC
+notification 06 39 98 12 04 71 0 false
+ok : elle revient avec un nouveau message
+TOUT EST BON
+capture 99-fin

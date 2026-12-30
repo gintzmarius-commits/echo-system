@@ -1,0 +1,9 @@
+--------- beginning of main
+12-30 20:44:21.900  3062  3062 I Echo    : bulles : com.google.android.apps.messaging bugle_misc_channel passe à 3
+12-30 20:44:21.901  3062  3062 I Echo    : bulles : com.google.android.apps.messaging bugle_default_channel passe à 3
+12-30 20:44:21.902  3062  3062 I Echo    : bulles : fr.echosystem colis passe à 3
+12-30 20:45:06.575  3062  3062 I Echo    : bulles : fr.echosystem colis passe à 4
+12-30 20:45:08.224  3062  3062 I Echo    : bulles : fr.echosystem banque passe à 3
+12-30 20:45:35.900  3062  3062 I Echo    : bulles : com.google.android.apps.messaging bugle_default_channel passe à 4
+12-30 20:45:35.901  3062  3062 I Echo    : bulles : fr.echosystem banque passe à 4
+12-30 20:45:35.903  3062  3062 I Echo    : bulles : com.google.android.apps.messaging bugle_misc_channel passe à 4
