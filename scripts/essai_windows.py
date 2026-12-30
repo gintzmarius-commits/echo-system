@@ -1,39 +1,23 @@
-import asyncio, json, os, subprocess, sys, time, urllib.request
-import websockets
-os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=9222 " + os.environ.get("PLUS", "")
+import json, os, pathlib, subprocess, sys, time, urllib.request
 from PIL import ImageGrab
-from pc import api, attendre
-import pathlib
+from pc import URL, api, attendre, jeton
 S = pathlib.Path("captures"); S.mkdir(exist_ok=True)
 A = pathlib.Path(r"C:\Program Files\Echo-system")
 with open(r"C:\Windows\System32\drivers\etc\hosts", "a") as h: h.write("\n127.0.0.1 tiles.versatiles.org\n")
-subprocess.run("taskkill /F /IM echo-system.exe", shell=True)
-time.sleep(2)
-subprocess.Popen([A / "echo-system.exe"])
-attendre("noyau", lambda: api("etat")["pc"])
-time.sleep(8)
-api("ouvrir", {"app": "maps"})
-time.sleep(12)
-l = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json"))
-print([x["url"] for x in l])
-p = next(x for x in l if "maps.html" in x["url"])
-async def f():
-    async with websockets.connect(p["webSocketDebuggerUrl"], max_size=None) as w:
-        n = 0
-        async def dire(m, **k):
-            nonlocal n; n += 1
-            await w.send(json.dumps({"id": n, "method": m, "params": k}))
-        await dire("Runtime.enable"); await dire("Log.enable"); await dire("Page.enable"); await dire("Page.reload")
-        fin = time.time() + 10
-        while time.time() < fin:
-            try: m = json.loads(await asyncio.wait_for(w.recv(), 1))
-            except asyncio.TimeoutError: continue
-            if m.get("method") in ("Runtime.exceptionThrown", "Log.entryAdded", "Runtime.consoleAPICalled"): print(json.dumps(m)[:900])
-        await dire("Runtime.evaluate", expression="(async()=>JSON.stringify({mjs:(await fetch('carte/maplibre-gl.mjs')).headers.get('content-type'),js:(await fetch('maps.js')).headers.get('content-type'),gl:!!document.createElement('canvas').getContext('webgl2'),rapides:document.querySelectorAll('.rapide').length,ic:document.querySelectorAll('.ic').length}))()", awaitPromise=True, returnByValue=True)
-        k = n
-        while True:
-            m = json.loads(await asyncio.wait_for(w.recv(), 10))
-            if m.get("id") == k: print("ETAT", json.dumps(m["result"])[:600]); break
-asyncio.run(f())
-ImageGrab.grab().save(S / "diag.png")
+for e in (".mjs", ".js", ".json", ".css"):
+    print(e, subprocess.run(["reg", "query", "HKCR\\" + e, "/v", "Content Type"], capture_output=True, text=True).stdout.split("REG_SZ")[-1].strip())
+def tour(nom, drapeaux):
+    subprocess.run("taskkill /F /IM maps.exe & taskkill /F /IM echo-system.exe & taskkill /F /IM msedgewebview2.exe", shell=True, capture_output=True)
+    subprocess.run(["reg", "add", r"HKLM\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments", "/v", "*", "/d", drapeaux, "/f"], capture_output=True)
+    time.sleep(3)
+    subprocess.Popen([A / "echo-system.exe"])
+    attendre("noyau", lambda: api("etat")["pc"])
+    time.sleep(8)
+    q = urllib.request.Request(URL + "/carte/maplibre-gl.js", headers={"Cookie": "echo=" + jeton()})
+    print("type :", urllib.request.urlopen(q).headers["Content-Type"])
+    api("ouvrir", {"app": "maps"})
+    time.sleep(14)
+    ImageGrab.grab().save(S / f"{nom}.png")
+tour("sans-gl", "--disable-features=x")
+tour("avec-gl", "--enable-unsafe-swiftshader")
 print("TOUT EST BON")
