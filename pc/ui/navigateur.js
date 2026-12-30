@@ -51,9 +51,10 @@ function icon(p) {
 /* ---- Le store */
 
 const store = $("#store"), page = $("main"), champ = $("#chercher input"), propositions = $("#chercher ul"), actions = $("#actions");
-let ouvert = null; // "chercher", "actions", ou rien
+let ouvert = null, bas = 0; // "chercher", "actions", ou rien ; où le bas du store en est
 function descendre(h) {
-  ordre("trace", { url: "store " + h }); // TRACE
+  if (h === bas) return;
+  bas = h;
   ordre("store", { h });
   page.style.translate = `0 ${h}px`; // l'accueil descend comme une page
 }
@@ -82,7 +83,7 @@ function montrerActions(titre, lignes) {
   actions.querySelector("button").focus({ focusVisible: false });
 }
 addEventListener("pointerdown", (e) => { if (ouvert && !store.contains(e.target)) { fermerStore(); if (e.target.closest("#plus, #nouveau, [aria-current=true]")) e.target.closest("button").addEventListener("click", (c) => c.stopImmediatePropagation(), { capture: true, once: true }); } }, true);
-addEventListener("blur", () => setTimeout(() => document.hasFocus() || fermerStore(), 60)); // on a cliqué dans la page
+addEventListener("blur", () => setTimeout(() => document.hasFocus() || fermerStore(), 120)); // on a cliqué dans la page
 addEventListener("keydown", (e) => { if (e.key === "Escape" && ouvert) { e.preventDefault(); fermerStore(); } }, true);
 
 /* ---- Les onglets : une rangée. Celui qu'on regarde est large et porte l'adresse. */
@@ -388,6 +389,4 @@ ecouter("navigateur", {
   nav(e) { etat = { ...etat, favoris: e.favoris, lointain: e.lointain, moteur: e.moteur || etat.moteur }; if (!$("#accueil").hidden) montrerAccueil(); montrer(); },
   "nav-ouvrir": (u) => { const a = versAdresse(u); if (a) nouveau(a); },
 });
-for (const n of ["blur", "focus", "error", "unhandledrejection"]) addEventListener(n, (e) => ordre("trace", { url: `${n} ${document.hasFocus()} ${ouvert} ${e.message ?? e.reason ?? ""}` })); // TRACE
-addEventListener("keydown", (e) => ordre("trace", { url: "touche " + e.key + " " + ouvert }), true); // TRACE
 ordre("pret");

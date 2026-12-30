@@ -160,6 +160,7 @@ type fenetreWeb struct {
 	devant    *onglet // celui dont la page est devant : l'ancien, le temps que le nouveau se dessine
 	suivant   int
 	store     float64      // de combien la page est descendue, en points de l'interface
+	ouvert    bool    // l'interface montre quelque chose dessous, et a le clavier
 	course    atomic.Int32 // la dernière descente demandée
 	enRoute   atomic.Bool
 	reduite   bool
@@ -287,14 +288,14 @@ func (f *fenetreWeb) relever() {
 			o.cacher()
 		}
 	}
-	if f.devant != avant && f.store == 0 {
+	if f.devant != avant && !f.ouvert {
 		f.clavier()
 	}
 }
 
 // clavier le donne à ce qu'on regarde : la page, ou notre interface.
 func (f *fenetreWeb) clavier() {
-	if f.store == 0 && f.devant != nil && f.devant.ctl != nil {
+	if !f.ouvert && f.devant != nil && f.devant.ctl != nil {
 		f.devant.ctl.appeler(12, 0)
 	} else if f.uiCtl != nil {
 		f.uiCtl.appeler(12, 0)
@@ -560,7 +561,6 @@ func (f *fenetreWeb) preparer(o *onglet) {
 		if k := a.entier(3); k != 0 && k != 2 { // enfoncée seulement
 			return
 		}
-		log.Print("touche dans la page ", a.entier(4)) // TRACE
 		if t := raccourci(a.entier(4)); t != "" {
 			a.appeler(8, 1)
 			f.envoyer(map[string]any{"m": "touche", "t": t})
@@ -673,9 +673,6 @@ func (f *fenetreWeb) recevoir(b string) {
 	if json.Unmarshal([]byte(b), &p) != nil {
 		return
 	}
-	if p.M == "trace" { // TRACE
-		log.Print("trace ", p.URL) // TRACE
-	} // TRACE
 	o := f.onglet(p.ID)
 	if o == nil {
 		o = f.ici
@@ -692,12 +689,12 @@ func (f *fenetreWeb) recevoir(b string) {
 			f.ouvrir(p.URL, p.Oui, nil)
 		}
 	case "store": // l'interface a quelque chose à montrer sous la rangée, haut comme ça ; 0 : plus rien
-		f.descendre(max(0, min(p.H, 2000)))
-		if p.H > 0 {
-			f.uiCtl.appeler(12, 0) // le clavier vient à nous
-		} else if f.ici.aVoir() && f.ici.ctl != nil {
-			f.ici.ctl.appeler(12, 0)
+		change := (p.H > 0) != f.ouvert
+		f.ouvert = p.H > 0
+		if change {
+			f.clavier()
 		}
+		f.descendre(max(0, min(p.H, 2000)))
 	case "traqueurs":
 		f.traqueurs = p.Oui
 		for _, o := range f.onglets {
