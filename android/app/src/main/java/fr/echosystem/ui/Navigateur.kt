@@ -674,7 +674,7 @@ private fun Pilule(d: Decor, t: Toile, o: Onglet, k: Carrousel, dessus: Boolean,
                 if (k.v > .3f && v.y < 600f || v.y < -900f && -v.y > abs(v.x)) k.ouvrir(-v.y / course, elanP, k.p + elanP * .1f)
                 else {
                     val i = debut.roundToInt()
-                    val part = abs(x) > taille.width * .28f || abs(v.x) > 900f && v.x * x > 0
+                    val part = abs(x) > taille.width * .2f || abs(v.x) > 600f && v.x * x > 0
                     k.fermer(t.onglets[(if (!part) i else if (x < 0) i + 1 else i - 1).coerceIn(0, t.onglets.lastIndex)], -v.y / course, elanP)
                 }
             }

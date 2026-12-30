@@ -166,7 +166,7 @@ function recevoirFichiers(l) {
   if (panneau.quoi === "fichiers" && ouvert === "panneau") listerFichiers();
 }
 const actes = (t) => ({
-  cours: [["Moins", "Mettre en pause", "pause"], ["Croix", "Annuler", "annuler"]], pause: [["Reprendre", "Reprendre", "reprendre"], ["Croix", "Annuler", "annuler"]],
+  cours: [["PausePleine", "Mettre en pause", "pause"], ["Croix", "Annuler", "annuler"]], pause: [["LirePlein", "Reprendre", "reprendre"], ["Croix", "Annuler", "annuler"]],
   fini: [["Dossier", "Voir dans Fichiers", null], ["Croix", "Retirer de la liste", "retirer"]], rate: [["Croix", "Retirer de la liste", "retirer"]],
 })[t.etat];
 function listerFichiers() {
