@@ -231,7 +231,7 @@ class Toile(private val a: NavigateurActivity) {
         CookieManager.getInstance().removeAllCookies(null)
         WebStorage.getInstance().deleteAllData()
         onglets.forEach { it.vue?.clearCache(true); it.etat = null }
-        (dossierIcones.listFiles().orEmpty() + dossierImages.listFiles().orEmpty()).forEach(File::delete)
+        listOf(dossierIcones, dossierImages).forEach { d -> d.listFiles()?.forEach(File::delete) }
     }
 
     /** Ce qu'on a tapé, ou une adresse. */
