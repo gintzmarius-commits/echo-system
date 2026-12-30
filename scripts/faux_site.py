@@ -92,14 +92,14 @@ document.title = "Avis " + await Notification.requestPermission(); }, 900)</scri
                 self.send_header("Content-Length", "0")
                 return self.end_headers()
             c, t = b"<!doctype html><title>Prive</title>Entre donc", "text/html; charset=utf-8"
-        elif n == "carte.zip":  # quatre secondes à venir
+        elif n == "carte.zip":  # douze secondes à venir
             self.send_response(200)
             self.send_header("Content-Type", "application/zip")
             self.send_header("Content-Length", str(8 << 20))
             self.end_headers()
             for _ in range(16):
                 self.wfile.write(b"0" * (1 << 19))
-                time.sleep(.25)
+                time.sleep(.75)
             return
         elif n == "horaires.pdf":
             c, t = b"%PDF-1.4\n" + b"0" * 40000, "application/pdf"

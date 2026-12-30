@@ -79,7 +79,7 @@ try:
     print("fluidité, page :", fluidite(lambda: [adb("shell", "input", "swipe", "540", "1700", "540", "700", "160") for _ in range(4)]))
     adb("shell", "input", "swipe", "540", "900", "540", "1500", "250")
     toucher("Menu")
-    voir("Continuer sur ton PC")
+    voir("Sur ton PC")
     capture(SORTIE, "05-menu")
     toucher("Favoris")
     attendre("le favori est aussi sur le PC", lambda: [f["titre"] for f in nav("etat")["favoris"]] == ["La Criée"])
@@ -94,7 +94,7 @@ try:
     time.sleep(5)
     print(elements()[-6:])
     toucher("Menu")
-    voir("Continuer sur ton PC")
+    voir("Sur ton PC")
     retour()
 
     # Les onglets : un carrousel. La page devient une carte ; on fait glisser vers la droite ; vers le haut, on ferme.

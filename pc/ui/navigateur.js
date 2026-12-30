@@ -138,6 +138,7 @@ function demande(p) {
     quitter: { icone: "Info", titre: "Quitter cette page ?", texte: "Ce que tu y as écrit sera perdu.", oui: "Quitter", non: "Rester" },
     droit: { icone: DROITS[p.quoi] ?? "Bouclier", titre: `Autoriser ${hote} ?`, texte: `Ce site veut utiliser ${p.quoi}.`, oui: "Autoriser", non: "Refuser" },
     compte: { icone: "Cle", titre: `${hote} demande un compte`, texte: "Ce que tu écris ici part seulement à ce site.", champs: [{ placeholder: "Nom" }, { placeholder: "Mot de passe", type: "password" }], oui: "Entrer" },
+    fermer: { icone: "Enregistrer", titre: "Un téléchargement est en route", texte: "Il s'arrêtera si tu fermes Navigateur.", oui: "Fermer quand même", non: "Rester", danger: true },
     appli: { icone: "Ailleurs", titre: `Ouvrir ${p.quoi} ?`, texte: `${hote} veut ouvrir ${p.quoi}.`, oui: "Ouvrir" },
   }[p.sorte], (oui, texte = "", secret = "") => { question = 0; ordre("repondre", { n: p.n, oui: !!oui, texte, secret, quoi: oui === null ? "ecartee" : "" }); });
 }

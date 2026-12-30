@@ -101,7 +101,7 @@ func (f *fenetreWeb) demander(o *onglet, q map[string]any, g func(reponse)) {
 	f.numero++
 	n := f.numero
 	f.questions[n] = reponse{onglet: o, repondre: g}
-	q["m"], q["n"], q["id"] = "demande", n, o.id
+	q["m"], q["n"] = "demande", n
 	f.envoyer(q)
 }
 
@@ -260,6 +260,7 @@ type telechargement struct {
 	Lieu   string `json:"lieu"` // son dossier
 	chemin string
 	op     *com
+	onglet *onglet
 }
 
 func (f *fenetreWeb) recevoirFichier(o *onglet, a *com) {
@@ -269,7 +270,7 @@ func (f *fenetreWeb) recevoirFichier(o *onglet, a *com) {
 	}
 	a.appeler(9, 1) // sans la fenêtre d'Edge
 	f.numero++
-	t := &telechargement{ID: f.numero, Hote: hoteDe(op.texte(9)), Etat: "cours", chemin: a.texte(6), op: op}
+	t := &telechargement{ID: f.numero, Hote: hoteDe(op.texte(9)), Etat: "cours", chemin: a.texte(6), op: op, onglet: o}
 	t.Lieu, t.Nom = filepath.Split(t.chemin)
 	if t.Hote == "" { // fabriqué par la page elle-même
 		t.Hote = hoteDe(o.vue.texte(4))
@@ -316,11 +317,12 @@ func (f *fenetreWeb) direTelechargements() {
 					t.Etat = "rate"
 					if r == 28 || t.op.entier(21) != 0 && r != 26 {
 						t.Etat = "pause"
+						continue
 					}
+					f.finir(t)
 				case 2:
 					t.Etat, t.Raison = "fini", ""
-					t.op.appeler(2)
-					t.op = nil
+					f.finir(t)
 				default:
 					t.Etat, t.Raison = "cours", ""
 				}
@@ -332,6 +334,19 @@ func (f *fenetreWeb) direTelechargements() {
 			f.envoyer(map[string]any{"m": "telechargements", "l": l})
 		})
 	})
+}
+
+// telecharge : un téléchargement vient de cet onglet, ou d'un seul s'il est nil. Il s'arrêterait avec sa page.
+func (f *fenetreWeb) telecharge(o *onglet) bool {
+	return slices.ContainsFunc(f.telechargements, func(t *telechargement) bool { return t.op != nil && (o == nil || t.onglet == o) })
+}
+
+func (f *fenetreWeb) finir(t *telechargement) {
+	t.op.appeler(2)
+	t.op = nil
+	if o := t.onglet; o.ferme && !f.telecharge(o) { // sa page n'attendait plus que lui
+		o.detruire()
+	}
 }
 
 func (f *fenetreWeb) agirFichier(id int, quoi string) {
@@ -354,6 +369,7 @@ func (f *fenetreWeb) agirFichier(id int, quoi string) {
 	case "retirer":
 		if t.op != nil {
 			t.op.appeler(18)
+			f.finir(t)
 		}
 		f.telechargements = slices.Delete(f.telechargements, i, i+1)
 	}
@@ -657,10 +673,14 @@ func (f *fenetreWeb) preparerMenu() {
 	f.creerDansNotreProfil(m.hwnd, suite)
 }
 
-// Ce que le menu d'Edge propose et que le nôtre garde, avec son icône. Le reste (capture, partage, code QR…) n'y est pas.
-var gardees = map[string]string{"back": "Retour", "forward": "Suivant", "reload": "RondPoint", "saveAs": "Enregistrer", "print": "Imprimer", "cut": "Couper", "copy": "Copier", "paste": "Papier", "pasteAndMatchStyle": "Papier",
-	"selectAll": "Choisi", "undo": "DemiTour", "redo": "Reprendre", "copyLinkLocation": "Copier", "saveLinkAs": "Enregistrer", "saveImageAs": "Enregistrer", "copyImage": "Image", "copyImageLocation": "Copier", "saveMediaAs": "Enregistrer",
-	"inspectElement": "Texte", "pictureInPicture": "Deux", "spellCheckSuggestion": "Crayon", "addToDictionary": "Crayon"}
+// Ce que le menu d'Edge propose et que le nôtre garde : l'icône, et le texte s'il ne dépend pas de la page. Le reste (capture, partage, code QR…) n'y est pas.
+var gardees = map[string][2]string{
+	"back": {"Retour", "Page précédente"}, "forward": {"Suivant", "Page suivante"}, "reload": {"RondPoint", "Actualiser"}, "saveAs": {"Enregistrer", "Enregistrer la page"}, "print": {"Imprimer", "Imprimer"},
+	"cut": {"Couper", "Couper"}, "copy": {"Copier", "Copier"}, "paste": {"Papier", "Coller"}, "pasteAndMatchStyle": {"Papier", "Coller le texte seul"}, "selectAll": {"Choisi", "Tout choisir"},
+	"undo": {"DemiTour", "Annuler"}, "redo": {"RondPoint", "Rétablir"}, "copyLinkLocation": {"Copier", "Copier le lien"}, "saveLinkAs": {"Enregistrer", "Enregistrer ce qu'il ouvre"},
+	"saveImageAs": {"Enregistrer", "Enregistrer l'image"}, "copyImage": {"Image", "Copier l'image"}, "copyImageLocation": {"Lien", "Copier l'adresse de l'image"}, "saveMediaAs": {"Enregistrer", "Enregistrer"},
+	"pictureInPicture": {"Deux", "Garder la vidéo par-dessus"}, "inspectElement": {"Texte", "Inspecter"}, "spellCheckSuggestion": {"Crayon", ""}, "addToDictionary": {"Crayon", "Ajouter au dictionnaire"},
+}
 
 func (f *fenetreWeb) clicDroit(o *onglet, a *com) {
 	if f.petit.vue == nil || o != f.ici {
@@ -687,11 +707,11 @@ func (f *fenetreWeb) clicDroit(o *onglet, a *com) {
 		if lignes.appeler(4, uintptr(i), uintptr(unsafe.Pointer(&x))); x == nil {
 			continue
 		}
-		ic, garde := gardees[x.texte(3)]
+		g, garde := gardees[x.texte(3)]
 		if x.entier(8) == 3 { // une séparation
 			trait = len(l) > 0
 		} else if n := x.entier(5); garde && x.entier(8) == 0 {
-			l = append(l, ligneMenu{Ic: ic, Texte: strings.ReplaceAll(x.texte(4), "&", ""), Eteint: x.entier(10) == 0, Trait: trait, faire: func() { a.appeler(6, uintptr(n)); fini() }})
+			l = append(l, ligneMenu{Ic: g[0], Texte: cmp.Or(g[1], strings.ReplaceAll(x.texte(4), "&", "")), Eteint: x.entier(10) == 0, Trait: trait, faire: func() { a.appeler(6, uintptr(n)); fini() }})
 			trait = false
 		}
 		x.appeler(2)
