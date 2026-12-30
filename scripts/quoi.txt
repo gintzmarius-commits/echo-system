@@ -1,1 +1,1 @@
-essai_mesure_windows
+essai_navigateur_windows

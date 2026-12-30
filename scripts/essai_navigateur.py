@@ -20,6 +20,20 @@ def taper(texte):
         time.sleep(1)
 
 
+class Ralenti(Film):
+    """Filme avec des animations dix fois plus lentes : ce téléphone simulé a le temps d'en dessiner chaque étape."""
+
+    def __enter__(self):
+        adb("shell", "settings", "put", "global", "animator_duration_scale", "10")
+        time.sleep(1)
+        super().__enter__()
+
+    def __exit__(self, *a):
+        super().__exit__(*a)
+        adb("shell", "settings", "put", "global", "animator_duration_scale", "1")
+        time.sleep(1)
+
+
 def nav(m, **p):
     r = api("nav/" + m, p)
     if isinstance(r, dict) and "erreur" in r:
@@ -83,20 +97,25 @@ try:
     voir("Continuer sur ton PC")
     retour()
 
-    # Les onglets
-    with Film(SORTIE, "grille"):
-        toucher("Onglets")
-        voir("Onglet La Criée")
-        time.sleep(1)
-        capture(SORTIE, "07-grille")
-        toucher("Onglet La Criée")
-        time.sleep(2)
+    # Les onglets : un carrousel. La page devient une carte ; on fait glisser vers la droite ; vers le haut, on ferme.
+    onglets = voir("Onglets")
+    with Ralenti(SORTIE, "ouvre"):
+        adb("shell", "input", "tap", str(onglets[1]), str(onglets[2]))
+        time.sleep(8)
+    voir("Onglet La Criée")
+    capture(SORTIE, "07-cartes")
+    adb("shell", "input", "swipe", "400", "1100", "760", "1100", "260")
+    time.sleep(1.5)
+    capture(SORTIE, "08-cartes-glissees")
+    with Ralenti(SORTIE, "ferme"):
+        adb("shell", "input", "tap", "600", "1100")
+        time.sleep(8)
     voir("Les bateaux rentrent*")
     capture(SORTIE, "08-revenue")
     n = voir("10.0.2.2")
-    with Film(SORTIE, "glisse"):
-        adb("shell", "input", "swipe", "760", str(n[2]), "240", str(n[2]), "420")
-        time.sleep(2)
+    with Ralenti(SORTIE, "glisse"):
+        adb("shell", "input", "swipe", "760", str(n[2]), "380", str(n[2]), "420")
+        time.sleep(7)
     voir("Ce soir, Jupiter*")
     with Film(SORTIE, "tire"):
         adb("shell", "input", "swipe", "540", str(n[2]), "540", "1200", "500")
@@ -109,6 +128,36 @@ try:
     voir("Le tour de l'étang*", 40)
     time.sleep(2)
     capture(SORTIE, "10-velo")
+    toucher("Onglets")
+    voir("Onglet Pignon")
+    time.sleep(1)
+    capture(SORTIE, "10b-trois")
+    with Ralenti(SORTIE, "jette"):
+        adb("shell", "input", "swipe", "600", "1200", "600", "560", "250")
+        time.sleep(12)
+    attendre("la carte jetée vers le haut est fermée", lambda: not any(e[0] == "Onglet Pignon" for e in elements()))
+    capture(SORTIE, "10c-jetee")
+    toucher("Onglets du PC")
+    toucher("Pignon")
+    voir("Le tour de l'étang*", 40)
+
+    # Des résultats de recherche : la barre du site a disparu, la nôtre montre les mots et les modifie
+    toucher("10.0.2.2")
+    time.sleep(2)
+    taper("10.0.2.2:8099/search?q=marees")
+    adb("shell", "input", "keyevent", "ENTER")
+    voir("Résultat 1 pour marees", 40)
+    capture(SORTIE, "10d-recherche")
+    assert not any(e[0] == "Logo" for e in elements()), "la barre du site est encore là"
+    retour()
+    voir("Le tour de l'étang*", 40)
+
+    # Les régies publicitaires ne sont pas appelées
+    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-n", "fr.echosystem/.NavigateurActivity", "-d", SITE + "/regie")
+    attendre("la pub n'a pas été demandée", lambda: any(o["titre"] == "Pub vide" for o in nav("etat")["lointain"]))
+    retour()
+    adb("shell", "am", "start", "-W", "-n", "fr.echosystem/.NavigateurActivity")
+    voir("Le tour de l'étang*", 40)
 
     # Ce que demandent les pages
     toucher("Menu")
@@ -149,10 +198,10 @@ try:
     ouvrir("EchoActivity")
     voir("Navigateur")
     capture(SORTIE, "15-echo")
-    for n in ("repli", "grille", "glisse", "tire"):
-        subprocess.run(f"cd {SORTIE} && ffmpeg -loglevel error -i {n}.mp4 -vf 'fps=10,scale=216:-1,tile=9x4' -frames:v 1 film-{n}.png", shell=True)
+    for n in ("repli", "ouvre", "ferme", "glisse", "tire", "jette"):
+        subprocess.run(f"cd {SORTIE} && ffmpeg -loglevel error -i {n}.mp4 -vf 'fps=30,mpdecimate=hi=1500:lo=600:frac=.02,scale=216:-1,tile=9x4' -fps_mode vfr -frames:v 1 film-{n}.png", shell=True)
     print("TOUT EST BON")
 finally:
-    subprocess.run(f"adb logcat -d -v time | grep -E 'AndroidRuntime|Echo |chromium' | tail -80 > {SORTIE}/logcat.txt", shell=True)
+    subprocess.run(f"adb logcat -d -v time | grep -vE 'InitDefault|uid 2000|main entry|Shutting down|boot image|profiling' | grep -E 'E.AndroidRuntime|Echo |chromium|DEBUG|libc ' | tail -140 > {SORTIE}/logcat.txt", shell=True)
     capture(SORTIE, "fin")
     noyau.kill()

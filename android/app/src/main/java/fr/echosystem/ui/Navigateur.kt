@@ -1,15 +1,17 @@
 package fr.echosystem.ui
 
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
@@ -27,7 +29,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,11 +44,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -58,22 +54,26 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -84,13 +84,9 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.CompositingStrategy
@@ -104,12 +100,16 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -135,11 +135,18 @@ import fr.echosystem.PageWeb
 import fr.echosystem.Reglages
 import fr.echosystem.Toile
 import fr.echosystem.hoteDe
+import fr.echosystem.motsDe
 import fr.echosystem.sansAccent
 import fr.echosystem.versAdresse
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -176,9 +183,99 @@ private fun faute(o: Onglet) = hoteDe(o.url).let { h ->
     }
 }
 
+// ---- Le carrousel
+
+private val RANGE = spring<Float>(.84f, 300f, .0005f)
+
+/** Le décalage d'une carte par rapport au milieu de l'écran. [r] : son rang, compté depuis celle qui est devant. [v] : 0, les pages sont côte à côte ; 1, les cartes s'empilent vers la gauche. */
+private fun decalage(r: Float, v: Float, l: Float, ecart: Float) = lerp(r * (l + ecart), l * (.05f + if (r <= 0f) .92f * (exp(.55f * r) - 1f) else .66f * r), v)
+private fun echelle(r: Float, v: Float) = lerp(1f, .72f * (1f - .055f * (-r).coerceIn(0f, 4f)), v)
+private const val HAUSSE = .035f
+
+/** Les onglets, comme les applis ouvertes d'un téléphone : celui qu'on regarde devant, les autres empilés derrière. On les fait glisser vers la droite. */
+@Stable
+private class Carrousel(private val t: Toile, private val portee: CoroutineScope) {
+    /** 0 : une page prend tout l'écran. 1 : les cartes. */
+    var v by mutableFloatStateOf(0f)
+    /** Le rang de la carte de devant. Entre deux : on glisse. */
+    var p by mutableFloatStateOf(0f)
+    /** Les autres cartes sont là. Sinon il n'y a que la page, et rien à calculer. */
+    var ouvert by mutableStateOf(false)
+        private set
+    /** On s'y arrête. */
+    var pose by mutableStateOf(false)
+        private set
+    private var course: Job? = null
+    private var vide: Onglet? = null
+    private val dernier get() = t.onglets.lastIndex.toFloat()
+
+    /** Le doigt attrape la page, ou les cartes. */
+    fun prendre() {
+        course?.cancel()
+        if (ouvert) return
+        t.photographier()
+        t.cartes = true
+        p = t.onglets.indexOf(t.ici).toFloat()
+        ouvert = true
+    }
+    /** Au bout, ça résiste. */
+    fun glisser(x: Float) { p = if (x < 0f) x * .3f else if (x > dernier) dernier + (x - dernier) * .3f else x }
+    /** Après le dernier onglet, une page neuve. */
+    fun apres() { if (vide == null && t.onglets.last().url.isNotEmpty()) vide = Onglet("").also { t.onglets += it } }
+
+    private fun aller(v1: Float, p1: Float, elanV: Float, elanP: Float, fin: () -> Unit) {
+        course?.cancel()
+        course = portee.launch {
+            coroutineScope {
+                launch { animate(v, v1, elanV, RANGE) { x, _ -> v = x } }
+                launch { animate(p, p1, elanP, spring(.9f, 240f, .0005f)) { x, _ -> p = x } }
+            }
+            fin()
+        }
+    }
+    fun ouvrir(elanV: Float = 0f, elanP: Float = 0f, vers: Float? = null) {
+        prendre()
+        pose = true
+        oublierVide(null)
+        aller(1f, (vers ?: p).roundToInt().toFloat().coerceIn(0f, dernier), elanV, elanP) {}
+    }
+    fun fermer(o: Onglet = t.ici, elanV: Float = 0f, elanP: Float = 0f) {
+        prendre()
+        pose = false
+        oublierVide(o)
+        t.choisir(o) // sa page se réveille pendant que sa carte grandit
+        aller(0f, t.onglets.indexOf(o).toFloat(), elanV, elanP) { ouvert = false; t.cartes = false }
+    }
+    private fun oublierVide(garde: Onglet?) { vide?.let { if (it !== garde) t.onglets.remove(it) }; vide = null }
+
+    /** La carte sous le doigt : celle de devant si plusieurs s'y trouvent. */
+    fun sous(d: Offset, s: IntSize): Onglet? = t.onglets.withIndex().lastOrNull { (i, _) ->
+        val r = i - p
+        r > -5f && abs(d.x - s.width / 2f - decalage(r, 1f, s.width.toFloat(), 0f)) < s.width * echelle(r, 1f) / 2 && abs(d.y - s.height * (.5f - HAUSSE)) < s.height * echelle(r, 1f) / 2
+    }?.value
+
+    /** La carte part vers le haut, et les autres prennent sa place. */
+    fun jeter(o: Onglet, h: Float, elan: Float = 0f) {
+        portee.launch {
+            animate(o.leve, h * 1.1f, elan.coerceAtLeast(h * 2f), spring(1f, 240f, 1f)) { x, _ -> if (x < h * .95f) o.leve = x else throw Parti() }
+        }.invokeOnCompletion {
+            val i = t.onglets.indexOf(o)
+            if (i < 0) return@invokeOnCompletion
+            t.fermer(o)
+            if (t.onglets.all { it.url.isEmpty() && it.vue == null }) fermer(t.onglets.last())
+            else if (pose) aller(1f, (p.roundToInt() - if (i < p.roundToInt()) 1 else 0).toFloat().coerceIn(0f, dernier), 0f, 0f) {}
+        }
+    }
+    fun reposer(o: Onglet, elan: Float) { portee.launch { animate(o.leve, 0f, elan, spring(.72f, 420f, .5f)) { x, _ -> o.leve = x } } }
+    /** On fait défiler les cartes : l'élan décide où elles s'arrêtent. */
+    fun lancer(elan: Float) = aller(1f, (p + elan * .17f).roundToInt().toFloat().coerceIn(0f, dernier), 0f, elan) {}
+
+    private class Parti : CancellationException()
+}
+
 /**
  * Le navigateur : une page qui prend tout l'écran, et une barre de verre posée dessus. Elle se ramasse en goutte quand on lit.
- * On glisse sur elle pour changer d'onglet ; on la tire vers le haut, et la page rentre dans la grille.
+ * On glisse sur elle pour changer d'onglet ; on la tire vers le haut, et la page devient une carte parmi les autres.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -190,80 +287,83 @@ fun AccueilNavigateur() {
     val portee = rememberCoroutineScope()
     val dp = LocalDensity.current
     var palette by remember { mutableStateOf(false) }
+    /** La palette couvre la pilule de la barre, du départ au retour. */
+    var paletteLa by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var trouver by remember { mutableStateOf(false) }
+    var duPC by remember { mutableStateOf(false) }
     var replie by remember { mutableStateOf(false) }
-    val repli = animateFloatAsState(if (replie) 1f else 0f, spring(.72f, 380f, .0005f), label = "repli")
-    /** 0 : la page. 1 : la grille des onglets. */
-    val vitrine = remember { Animatable(0f) }
-    var grille by remember { mutableStateOf(false) }
-    val glisse = remember { Animatable(0f) }
+    val repli = animateFloatAsState(if (replie) 1f else 0f, spring(.78f, 380f, .0005f), label = "repli")
+    val k = remember { Carrousel(t, portee) }
     var taille by remember { mutableStateOf(IntSize.Zero) }
-    var racine: LayoutCoordinates? by remember { mutableStateOf(null, neverEqualPolicy()) }
-    val cartes = remember { HashMap<Long, LayoutCoordinates>() }
     val maison = o.url.isEmpty() && o.vue == null
     val clavier = WindowInsets.isImeVisible
     val haut = WindowInsets.statusBars.getTop(dp)
+    val bas = WindowInsets.navigationBars.getBottom(dp)
     val favoris by t.carnet.favoris.collectAsState()
+    val lointains by t.carnet.lointains.collectAsState()
+    /** La page est finie : elle monte un peu, pour que la barre n'en cache pas le bas. */
+    var auBout by remember { mutableStateOf(false) }
 
-    t.defile = { dy, enHaut ->
-        if (enHaut) replie = false
-        else if (abs(dy) < taille.height / 2 && !clavier && !trouver) { if (dy > 9) replie = true else if (dy < -14) replie = false } // un grand saut n'est pas un doigt
+    SideEffect { t.cachee = bas + with(dp) { PLACE.roundToPx() } }
+    t.defile = { dy, enHaut, enBas ->
+        auBout = enBas && !enHaut
+        if (enHaut || enBas) replie = false
+        else if (abs(dy) < taille.height / 2 && !clavier && !trouver && !k.ouvert) { if (dy > 9) replie = true else if (dy < -14) replie = false } // un grand saut n'est pas un doigt
     }
-    LaunchedEffect(o) { replie = false; trouver = false }
+    LaunchedEffect(o) { replie = false; trouver = false; auBout = false }
 
-    fun versGrille() {
-        grille = true
-        portee.launch { withFrameNanos { }; withFrameNanos { }; vitrine.animateTo(1f, REBOND); t.photographier() }
-    }
-    fun versPage(x: Onglet? = null) {
-        if (x != null && x !== t.ici) t.choisir(x)
-        portee.launch { withFrameNanos { }; vitrine.animateTo(0f, spring(.8f, 340f, .0005f)); grille = false }
-    }
-    fun ouvrir(url: String) { t.nouveau(url); if (grille) versPage() }
+    fun ouvrir(url: String) { t.nouveau(url); if (k.ouvert) k.fermer() }
     fun envoyer(url: String, titre: String) = portee.tenter(a) {
         a.envoyer(PageWeb(url, titre))
         a.annoncer(Annonce(0, titre.ifBlank { hoteDe(url) }, "Ouverte sur ${Reglages.pc(a)?.nom ?: "ton PC"}", null, image = t.icone(url)))
     }
 
-    /** La page est plus près de sa carte que de l'écran : la barre devient celle de la grille. */
-    val dessus by remember { derivedStateOf { vitrine.value > .5f } }
+    /** La page est plus près de sa carte que de l'écran : la barre devient celle du carrousel. */
+    val dessus by remember { derivedStateOf { k.v > .5f } }
+    /** Elle a quitté le haut de l'écran. */
+    val partie by remember { derivedStateOf { k.v > .05f } }
+    val decouverte by remember { derivedStateOf { k.v > .2f } }
     // l'heure et la batterie se lisent sur la couleur de la page
-    val teinte = if (maison || o.faute.isNotEmpty()) c.fond else o.couleur ?: c.fond
-    val claire = (if (dessus) c.fond else teinte).luminance() > .4f
+    val claire = (if (partie || maison || o.faute.isNotEmpty()) c.fond else o.couleur ?: c.fond).luminance() > .4f
     LaunchedEffect(claire, c.nuit) { WindowCompat.getInsetsController(a.window, a.window.decorView).isAppearanceLightStatusBars = claire }
 
     Retour(t.peutReculer(o)) { t.reculer() }
     Retour(trouver) { trouver = false }
-    Retour(grille) { versPage() }
+    Retour(k.pose) { k.fermer() }
 
     // sur une page sombre, le verre et ce qu'on y lit passent en mode nuit, et l'inverse
-    val sombre = if (maison || dessus || o.faute.isNotEmpty()) c.nuit else o.fond.luminance() < .3f
+    val sombre = if (maison || decouverte || o.faute.isNotEmpty()) c.nuit else (o.pied ?: o.fond).luminance() < .3f
+    /** Le bas de l'écran : ce que le verre de la barre a derrière lui. Toujours le même calque : une page web dessinée ailleurs d'un coup reste blanche un moment. */
+    val dessous = rememberDecor(LocalFond.current)
+    val calque = rememberGraphicsLayer()
     Ecran({ d ->
-        if (maison || dessus) Voile()
-        o.takeIf { !grille && it.avance < 1f && !maison }?.let { Avancee(it, haut) }
+        if (maison && !k.ouvert) Voile()
+        if (!k.ouvert && !maison) key(o.id) { Avancee(o, haut) }
 
         // la barre
-        val cachee = animateFloatAsState(if (clavier || t.plein != null || trouver) 1f else 0f, spring(.85f, 420f), label = "barre")
+        val cachee = animateFloatAsState(if (clavier && !paletteLa || t.plein != null || trouver) 1f else 0f, spring(.85f, 420f), label = "barre")
+        val seul = animateFloatAsState(if (palette) 1f else 0f, spring(.8f, 420f), label = "seule")
         Teinte(0, false, sombre) { Row(
             Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = cachee.value * 160.dp.toPx() + repli.value * 6.dp.toPx() + PRESQUE }.arrivee(y = 120.dp).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().height(54.dp),
             Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
         ) {
-            fun Modifier.rentre(sens: Float) = graphicsLayer { translationX = sens * 62.dp.toPx() * repli.value + PRESQUE; val k = (1f - repli.value).coerceIn(0f, 1.1f); scaleX = k; scaleY = k } // réduits à rien, ils ne se touchent plus
-            if (dessus) BoutonVerre(d, Icones.Poubelle, "Tout fermer", Modifier.rentre(1f), 54.dp) { a.toutFermer = true }
-            else BoutonVerre(d, Icones.Lignes, "Menu", Modifier.rentre(1f), 54.dp) { menu = true }
-            Pilule(d, t, o, dessus, repli = { repli.value }, taille = taille, glisse = glisse, vitrine = vitrine, Modifier.weight(1f),
-                grille = { grille = true }, versGrille = ::versGrille, versPage = { versPage() }, deplier = { replie = false },
-            ) { if (dessus) { t.nouveau(); versPage() } else if (replie) replie = false else palette = true }
+            val v = if (FLOU) dessous else d
+            fun Modifier.rentre(sens: Float) = graphicsLayer { val r = maxOf(repli.value, seul.value); translationX = sens * 62.dp.toPx() * r + PRESQUE; val e = (1f - r).coerceIn(0f, 1.1f); scaleX = e; scaleY = e } // réduits à rien, ils ne se touchent plus
+            if (dessus) BoutonVerre(v, Icones.Poubelle, "Tout fermer", Modifier.rentre(1f), 54.dp) { a.toutFermer = true }
+            else BoutonVerre(v, Icones.Lignes, "Menu", Modifier.rentre(1f), 54.dp) { menu = true }
+            if (paletteLa) Box(Modifier.weight(1f))
+            else Pilule(v, t, o, k, dessus, { repli.value }, taille, Modifier.weight(1f), { replie = false }) { if (dessus) { t.nouveau(); k.fermer() } else if (replie) replie = false else { paletteLa = true; palette = true } }
+            if (dessus && EchoService.connecte && lointains.isNotEmpty()) BoutonVerre(v, Icones.Ordinateur, "Onglets du PC", Modifier.arrivee(echelle = 0f), 54.dp) { duPC = true }
             val g = rememberGoutte()
-            Box(Modifier.rentre(-1f).fluide(g) { if (dessus) versPage() else versGrille() }.size(54.dp).verre(d, flou = 2.dp, goutte = g).semantics { contentDescription = if (dessus) "Revenir à la page" else "Onglets" }, Alignment.Center) {
+            Box(Modifier.rentre(-1f).fluide(g) { if (dessus) k.fermer() else k.ouvrir() }.size(54.dp).verre(v, flou = 2.dp, goutte = g).semantics { contentDescription = if (dessus) "Revenir à la page" else "Onglets" }, Alignment.Center) {
                 if (dessus) Icone(Icones.Valider, null, taille = 25.dp)
                 else Box(Modifier.size(24.dp).border(2.dp, couleurs.texte, RoundedCornerShape(8.dp)), Alignment.Center) { Texte("${t.onglets.size}", style = Style.mini, graisse = FontWeight.Bold, taille = if (t.onglets.size > 9) 10.sp else 12.5.sp, lignes = 1) }
             }
         } }
 
         if (trouver) Teinte(0, false, (o.couleur ?: c.fond).luminance() < .3f) { Trouver(d, o) { trouver = false } }
-        Palette(d, t, palette, { palette = false }) { u -> replie = false; val x = t.onglets.firstOrNull { it.url == u && it !== o }; if (x != null) t.choisir(x) else t.aller(u) }
+        if (paletteLa) Palette(d, t, palette, { palette = false }, { paletteLa = false }) { u -> replie = false; val x = t.onglets.firstOrNull { it.url == u && it !== o }; if (x != null) t.choisir(x) else t.aller(u) }
 
         Feuille(d, menu, { menu = false }) {
             val page = !maison
@@ -279,52 +379,49 @@ fun AccueilNavigateur() {
                 Choix(Icones.Partager, "Partager") { menu = false; a.partager(o.url, o.titre) }
                 Choix(Icones.Chercher, "Chercher dans la page") { menu = false; replie = false; trouver = true }
                 Choix(if (o.bureau) Icones.Telephone else Icones.Appareils, if (o.bureau) "Version pour téléphone" else "Version pour ordinateur") { menu = false; t.bureau() }
+                val libre = t.libre(o.url)
+                Choix(Icones.Bouclier, if (libre) "Bloquer les pubs sur ce site" else "Laisser passer les pubs ici", if (libre) "" else "Si la page s'affiche mal") { menu = false; t.liberer(o.url, !libre) }
             }
             Choix(Icones.Horloge, "Historique") { menu = false; a.pile.ouvrir(Route.Historique) }
             Choix(Icones.Enregistrer, "Téléchargements") { menu = false; a.startActivity(FichiersActivity.telechargements(a)) }
             if (!a.parDefaut) Choix(Icones.Site, "Ouvrir tous les liens ici", "Navigateur devient celui de ton téléphone", VIOLET) { menu = false; a.devenirDefaut() }
         }
         Feuille(d, a.toutFermer, { a.toutFermer = false }) {
-            Question("Fermer les ${t.onglets.size} onglets ?", "Tu retrouveras leurs pages dans l'historique.", "Fermer", { a.toutFermer = false }, true) { t.toutFermer(); versPage() }
+            Question("Fermer les ${t.onglets.size} onglets ?", "Tu retrouveras leurs pages dans l'historique.", "Fermer", { a.toutFermer = false }, true) { t.toutFermer(); k.fermer() }
+        }
+        Feuille(d, duPC, { duPC = false }) {
+            Texte("Sur ${Reglages.pc(a)?.nom ?: "ton PC"}", Modifier.padding(12.dp), Style.page, lignes = 1)
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { lointains.take(40).forEach { p -> LignePage(t, p, false) { duPC = false; ouvrir(p.url) } } }
         }
         Demandes(d, t, { ouvrir(it) }) { u, n -> envoyer(u, n) }
-    }, ambiance = if (maison || grille) VIOLET else null) {
-        if (grille) Vitrine(t, { vitrine.value }, cartes, { versPage(it) }, ::ouvrir)
-
-        val couleurPage = if (maison) Color.Transparent else teinte
+    }, ambiance = if (maison || k.ouvert) VIOLET else null) {
+        val hauteur = with(dp) { bas + (PLACE + 26.dp).roundToPx() }
         Box(
-            Modifier.fillMaxSize().onSizeChanged { taille = it }.onGloballyPositioned { racine = it }.graphicsLayer {
-                val p = vitrine.value
-                translationX = glisse.value + PRESQUE
-                // la page rentre dans sa carte, ou en sort
-                if (grille && p != 0f) {
-                    val r = cartes[o.id]?.takeIf { it.isAttached }?.let { racine?.takeIf { r -> r.isAttached }?.localBoundingBoxOf(it, false) } ?: Rect(Offset(size.width * .29f, size.height * .3f), Size(size.width * .42f, size.width * .42f * FORME))
-                    val k = lerp(1f, r.width / size.width, p)
-                    transformOrigin = TransformOrigin(0f, 0f)
-                    scaleX = k
-                    scaleY = k
-                    val debut = if (maison) 0f else haut * p.coerceIn(0f, 1f)
-                    translationX = r.left * p
-                    translationY = (r.top - (if (maison) 0f else haut * r.width / size.width)) * p
-                    val fin = lerp(size.height, debut + r.height / (r.width / size.width), p.coerceIn(0f, 1f))
-                    shape = Decoupe(RoundRect(0f, debut, size.width, fin, CornerRadius(24.dp.toPx() * p.coerceIn(0f, 1f) / k)))
-                    clip = true
-                    // une fois rangée, c'est son image qu'on voit dans la carte : elle suit la grille
-                    alpha = if (p == 1f && !vitrine.isRunning && (o.image != null || maison)) 0f else 1f
-                }
+            Modifier.fillMaxSize().onSizeChanged { taille = it }.drawWithContent {
+                if (!FLOU) return@drawWithContent drawContent()
+                // la page est dessinée telle quelle ; son bas l'est une fois de plus, à part, pour les trois pièces de verre
+                calque.record { this@drawWithContent.drawContent() }
+                drawLayer(calque)
+                val y = size.height - hauteur
+                dessous.calque.compositingStrategy = CompositingStrategy.Offscreen
+                dessous.calque.record(IntSize(size.width.toInt(), hauteur)) { translate(0f, -y) { drawLayer(calque) } }
             },
         ) {
-            if (maison) Maison(t, favoris.filter { !it.ote }, { t.aller(it) })
-            else Page(t, o, couleurPage, replie, palette, haut)
-        }
-        // l'onglet d'à côté, pendant qu'on glisse sur la barre
-        if (glisse.value != 0f) {
-            val v = t.onglets.getOrNull(t.onglets.indexOf(o) + if (glisse.value < 0f) 1 else -1)
-            Box(Modifier.fillMaxSize().graphicsLayer { translationX = glisse.value + (if (glisse.value < 0f) 1 else -1) * (size.width + 20.dp.toPx()) }.background(v?.couleur ?: c.fond)) {
-                if (v?.image != null) Image(v.image!!, null, Modifier.padding(top = with(dp) { haut.toDp() }).fillMaxSize(), alignment = Alignment.TopCenter, contentScale = ContentScale.FillWidth)
-                else Box(Modifier.align(Alignment.Center)) { if (v == null) Icone(Icones.Plus, null, couleur = c.doux, taille = 44.dp) else Site(t, v.url, 72.dp, b = v.icone) }
+            val devant by remember { derivedStateOf { k.p.roundToInt() } }
+            t.onglets.forEachIndexed { i, x ->
+                if (x === o || k.ouvert && i in devant - 4..devant + 2) key(x.id) {
+                    Carte(t, x, k, i) {
+                        when {
+                            x.url.isEmpty() && x.vue == null -> Maison(t, favoris.filter { !it.ote }) { t.aller(it) }
+                            x === o -> Page(t, x, palette, k.ouvert, haut) { auBout }
+                            else -> Vue(t, x)
+                        }
+                    }
+                }
             }
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(with(dp) { hauteur.toDp() }).onGloballyPositioned { dessous.place = it })
         }
+        if (k.ouvert) Box(Modifier.fillMaxSize().cartes(k))
     }
 
     t.plein?.let { (vue, sortir) ->
@@ -339,68 +436,163 @@ fun AccueilNavigateur() {
     }
 }
 
-/** La page du site. Elle s'arrête au-dessus de la barre, pour que rien n'y soit caché ; dessous, son reflet donne au verre de quoi se courber. */
+/** Les gestes du carrousel : glisser fait défiler, vers le haut ferme, toucher ouvre. */
+private fun Modifier.cartes(k: Carrousel) = pointerInput(k) {
+    val pas = size.width * .5f
+    awaitEachGesture {
+        val doigt = awaitFirstDown(false)
+        doigt.consume()
+        if (!k.pose) return@awaitEachGesture
+        k.prendre()
+        val debut = k.p
+        val carte = k.sous(doigt.position, size)
+        val vite = VelocityTracker()
+        var sens = 0 // 1 : à l'horizontale ; 2 : à la verticale
+        var x = 0f
+        var y = 0f
+        while (true) {
+            val e = awaitPointerEvent().changes.firstOrNull { it.id == doigt.id } ?: break
+            vite.addPointerInputChange(e)
+            val q = e.positionChange()
+            x += q.x
+            y += q.y
+            if (sens == 0 && maxOf(abs(x), abs(y)) > viewConfiguration.touchSlop) { sens = if (abs(x) > abs(y) || carte == null) 1 else 2; if (sens == 1) x = 0f else y = 0f }
+            e.consume()
+            if (sens == 1) k.glisser(debut - x / pas)
+            if (sens == 2) carte!!.leve = if (y < 0f) -y else -y * .25f
+            if (!e.pressed) break
+        }
+        val v = vite.calculateVelocity()
+        when (sens) {
+            0 -> k.fermer(carte ?: return@awaitEachGesture k.fermer())
+            1 -> k.lancer(-v.x / pas)
+            else -> if (carte!!.leve > size.height * .16f && v.y < 300f || v.y < -800f) k.jeter(carte, size.height.toFloat(), -v.y) else k.reposer(carte, -v.y)
+        }
+    }
+}
+
+/** Un onglet : une page qui prend tout l'écran, ou sa carte avec son nom au-dessus. Son contenu est toujours à la taille de l'écran ; c'est la carte entière qui rétrécit. */
+@Composable
+private fun Carte(t: Toile, o: Onglet, k: Carrousel, i: Int, contenu: @Composable BoxScope.() -> Unit) {
+    val rang = animateFloatAsState(i.toFloat(), spring(.9f, 240f, .0005f), label = "rang")
+    val c = couleurs
+    val devant = o === t.ici
+    Box(Modifier.fillMaxSize().graphicsLayer {
+        translationX = PRESQUE
+        if (k.ouvert) {
+            val r = rang.value - k.p
+            translationX = decalage(r, k.v, size.width, 20.dp.toPx()) + PRESQUE
+            translationY = -HAUSSE * size.height * k.v - o.leve
+            val e = echelle(r, k.v)
+            scaleX = e
+            scaleY = e
+        }
+    }.then(if (!k.ouvert) Modifier else Modifier.semantics(true) {
+        contentDescription = "Onglet ${o.nom}"
+        onClick { k.fermer(o); true }
+        customActions = listOf(CustomAccessibilityAction("Fermer") { k.jeter(o, 1f); true })
+    })) {
+        if (k.ouvert) Row(
+            Modifier.graphicsLayer { translationY = -50.dp.toPx(); alpha = k.v.coerceIn(0f, 1f) }.padding(start = 20.dp, end = 20.dp).height(38.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+        ) {
+            Site(t, o.url, 34.dp, b = o.icone)
+            Texte(o.nom, Modifier.graphicsLayer { alpha = (1f + (rang.value - k.p) * 1.6f).coerceIn(0f, 1f) }, Style.nom, graisse = FontWeight.SemiBold, taille = 21.sp, lignes = 1) // sous une autre carte, il ne reste que l'icône
+        }
+        Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                val v = if (k.ouvert) k.v.coerceIn(0f, 1f) else 0f
+                if (v > 0f) {
+                    shape = RoundedCornerShape(COIN.toPx() * v)
+                    clip = true
+                    shadowElevation = 18.dp.toPx() * v
+                    ambientShadowColor = c.ombre.copy(alpha = .5f)
+                    spotShadowColor = c.ombre.copy(alpha = .6f)
+                }
+            }.drawWithContent {
+                drawContent()
+                val fonce = if (k.ouvert) (k.p - rang.value).coerceIn(0f, 3f) * .055f * k.v.coerceIn(0f, 1f) else 0f
+                if (fonce > 0f) drawRect(Color(0xFF0B0D11), alpha = fonce) // plus loin, un peu moins de lumière
+            },
+            content = contenu,
+        )
+        // une fois les cartes en place, celle-ci se fait photographier : son image la remplacera quand une autre passera devant
+        if (devant) {
+            var ici: LayoutCoordinates? by remember { mutableStateOf(null, neverEqualPolicy()) }
+            Box(Modifier.fillMaxSize().onGloballyPositioned { ici = it })
+            val coin = with(LocalDensity.current) { COIN.toPx() }
+            LaunchedEffect(k.pose) {
+                if (!k.pose) return@LaunchedEffect
+                snapshotFlow { k.v > .999f && k.v < 1.001f && abs(rang.value - k.p) < .001f && o.leve == 0f }.first { it }
+                withFrameNanos { }
+                withFrameNanos { }
+                val b = ici?.takeIf { it.isAttached }?.boundsInWindow() ?: return@LaunchedEffect
+                t.photographier(android.graphics.Rect(b.left.roundToInt(), b.top.roundToInt(), b.right.roundToInt(), b.bottom.roundToInt()), coin / ici!!.size.width)
+            }
+        }
+    }
+}
+private val COIN = 34.dp
+
+/** La page d'un onglet qui n'est pas devant : ce qu'on en a vu la dernière fois. */
+@Composable
+private fun Vue(t: Toile, o: Onglet) {
+    val i = o.image
+    LaunchedEffect(o) { t.retrouver(o) }
+    if (i != null) Image(i, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+    else Box(Modifier.fillMaxSize().background(o.couleur ?: couleurs.carte), Alignment.Center) { Site(t, o.url, 96.dp, b = o.icone) }
+}
+
+/** La page du site, jusqu'en bas de l'écran. Si elle a elle-même posé quelque chose en bas, elle s'arrête au-dessus de la barre, sur un fond de la même couleur. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Page(t: Toile, o: Onglet, teinte: Color, replie: Boolean, palette: Boolean, haut: Int) {
+private fun BoxScope.Page(t: Toile, o: Onglet, palette: Boolean, rangee: Boolean, haut: Int, auBout: () -> Boolean) {
     val dp = LocalDensity.current
     val bas = WindowInsets.navigationBars.getBottom(dp)
     val ime = WindowInsets.imeAnimationTarget.getBottom(dp)
-    val trouble = remember(dp) { if (FLOU) flouter(with(dp) { 9.dp.toPx() }).asComposeRenderEffect() else null }
-    val libre = when { ime > bas && !palette -> ime; replie -> 0; else -> bas + with(dp) { PLACE.roundToPx() } }
-    val calque = rememberGraphicsLayer()
-    val reflet = rememberGraphicsLayer()
-    val fond = if (o.faute.isEmpty()) o.fond else couleurs.fond
-    Box(
-        Modifier.fillMaxSize().drawWithContent {
-            drawRect(teinte)
-            if (!FLOU) return@drawWithContent drawContent()
-            // un seul dessin de la page, montré trois fois : à sa place, en reflet, et sous le verre
-            calque.compositingStrategy = CompositingStrategy.Offscreen
-            calque.record { this@drawWithContent.drawContent() }
-            drawLayer(calque)
-            if (libre > 0) {
-                // la page se reflète dessous comme dans l'eau : on devine ses couleurs, on n'y lit rien
-                val y = size.height - libre
-                reflet.renderEffect = trouble
-                reflet.record(IntSize(size.width.toInt(), libre)) { drawRect(fond); translate(0f, -y) { scale(1f, -1f, Offset(0f, y)) { drawLayer(calque) } } }
-                clipRect(top = y) { translate(0f, y) { drawLayer(reflet) } }
-                drawRect(Brush.verticalGradient(listOf(fond.copy(alpha = .1f), fond.copy(alpha = .8f)), y, size.height), Offset(0f, y), Size(size.width, libre.toFloat()))
-            }
-        },
-    ) {
-        val f = o.faute.takeIf(String::isNotEmpty)?.let { faute(o) }
+    val place = bas + with(dp) { PLACE.roundToPx() }
+    val libre = when { ime > bas && !palette -> ime; o.pied != null -> place; else -> 0 }
+    val teinte = animateColorAsState(o.couleur ?: o.fond, spring(1f, 500f), label = "teinte")
+    val monte = animateFloatAsState(if (auBout() && libre == 0) place.toFloat() else 0f, spring(1f, 420f), label = "monte")
+    val f = o.faute.takeIf(String::isNotEmpty)?.let { faute(o) }
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(o.pied ?: o.fond); drawRect(teinte.value, size = Size(size.width, haut.toFloat())) }) {
         val marges = with(dp) { PaddingValues(top = haut.toDp(), bottom = libre.toDp()) }
         // la page garde sa place d'un onglet à l'autre : on change seulement la vue qu'elle contient
-        AndroidView({ FrameLayout(it) }, Modifier.fillMaxSize().padding(marges).graphicsLayer { alpha = if (f != null) 0f else 1f }, update = { cadre ->
+        AndroidView({ FrameLayout(it) }, Modifier.fillMaxSize().padding(marges).clipToBounds().graphicsLayer { translationY = PRESQUE - monte.value; alpha = if (f != null) 0f else 1f }, update = { cadre ->
             val v = o.vue
+            cadre.importantForAccessibility = if (rangee) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO // une carte se lit par son nom
             if (cadre.getChildAt(0) !== v) {
                 cadre.removeAllViews()
                 if (v != null) { (v.parent as? ViewGroup)?.removeView(v); cadre.addView(v) }
             }
-        })
+        }, onRelease = { it.removeAllViews() })
         val i = o.image
-        if (o.attend && i != null) Image(i, null, Modifier.fillMaxSize().padding(top = with(dp) { haut.toDp() }), alignment = Alignment.TopCenter, contentScale = ContentScale.FillWidth)
+        if (o.attend && i != null) Image(i, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
         if (f != null) Box(Modifier.fillMaxSize().background(couleurs.fond)) { Invitation(f.icone, f.titre, f.texte, "Réessayer") { t.recharger() } }
     }
 }
 
-/** Le trait de lumière d'une page qui arrive, sous l'heure. */
+/** Le trait de lumière d'une page qui arrive, sous l'heure. Il va jusqu'au bout avant de disparaître. */
 @Composable
 private fun BoxScope.Avancee(o: Onglet, haut: Int) {
-    val k = animateFloatAsState(o.avance.coerceAtLeast(.08f), spring(1f, 120f), label = "avance")
-    Box(Modifier.align(Alignment.TopStart).padding(top = with(LocalDensity.current) { haut.toDp() }).fillMaxWidth().height(3.dp).graphicsLayer { transformOrigin = TransformOrigin(0f, .5f); scaleX = k.value }.background(Brush.horizontalGradient(listOf(VIOLET, Color(0xFFC48CFF))), CircleShape))
+    val k = remember { Animatable(0f) }
+    val la = remember { Animatable(0f) }
+    LaunchedEffect(o.avance) {
+        if (o.avance < 1f) {
+            if (k.value >= .999f) k.snapTo(0f)
+            la.snapTo(1f)
+            k.animateTo(maxOf(o.avance, .12f), spring(1f, 90f))
+        } else if (la.value > 0f) {
+            k.animateTo(1f, spring(1f, 700f))
+            la.animateTo(0f, spring(1f, 900f))
+        }
+    }
+    Box(Modifier.align(Alignment.TopStart).padding(top = with(LocalDensity.current) { haut.toDp() }).fillMaxWidth().height(3.dp).graphicsLayer { transformOrigin = TransformOrigin(0f, 0f); scaleX = k.value; scaleY = la.value }.background(Brush.horizontalGradient(listOf(VIOLET, Color(0xFFC48CFF))), CircleShape))
 }
 
-/** Le milieu de la barre : le nom du site. Touchée, elle s'ouvre ; glissée, elle change d'onglet ; tirée vers le haut, elle range la page. */
+/** Le milieu de la barre : le nom du site. Touchée, elle s'ouvre ; glissée, elle change d'onglet ; tirée vers le haut, elle range la page parmi les cartes. */
 @Composable
-private fun Pilule(
-    d: Decor, t: Toile, o: Onglet, dessus: Boolean, repli: () -> Float, taille: IntSize, glisse: Animatable<Float, *>, vitrine: Animatable<Float, *>, modifier: Modifier,
-    grille: () -> Unit, versGrille: () -> Unit, versPage: () -> Unit, deplier: () -> Unit, clic: () -> Unit,
-) {
+private fun Pilule(d: Decor, t: Toile, o: Onglet, k: Carrousel, dessus: Boolean, repli: () -> Float, taille: IntSize, modifier: Modifier, deplier: () -> Unit, clic: () -> Unit) {
     val g = rememberGoutte()
-    val portee = rememberCoroutineScope()
-    val rangee by rememberUpdatedState(dessus)
     Box(
         modifier.fillMaxHeight().layout { m, c ->
             // en goutte : juste le nom du site
@@ -409,12 +601,16 @@ private fun Pilule(
             val h = lerp(54.dp.toPx(), 34.dp.toPx(), r).roundToInt()
             val p = m.measure(c.copy(l, l, h, h))
             layout(c.maxWidth, c.maxHeight) { p.place((c.maxWidth - l) / 2, c.maxHeight - h) }
-        }.fluide(g, clic = clic).pointerInput(o, taille) {
+        }.fluide(g, clic = clic).pointerInput(taille) {
             awaitEachGesture {
                 val doigt = awaitFirstDown(false)
-                if (rangee) return@awaitEachGesture
+                if (k.pose || taille.width == 0) return@awaitEachGesture
                 val vite = VelocityTracker()
-                var sens = 0 // 1 : à l'horizontale ; 2 : vers le haut ; 3 : vers le bas
+                val course = taille.height * .45f // ce que le doigt monte pour ranger la page
+                var tire = false
+                var descend = false
+                var debut = 0f
+                var depart = 0f
                 var x = 0f
                 var y = 0f
                 while (true) {
@@ -423,40 +619,40 @@ private fun Pilule(
                     val q = e.positionChange()
                     x += q.x
                     y += q.y
-                    if (sens == 0 && (abs(x) > viewConfiguration.touchSlop || abs(y) > viewConfiguration.touchSlop)) {
-                        sens = if (abs(x) > abs(y)) 1 else if (y < 0) 2 else 3
-                        if (sens == 1) t.photographier()
-                        if (sens == 2) grille()
+                    if (!tire && !descend && maxOf(abs(x), abs(y)) > viewConfiguration.touchSlop) {
+                        if (y > abs(x)) descend = true
+                        else { tire = true; k.prendre(); debut = k.p; depart = k.v; x = 0f; y = 0f }
                     }
-                    if (sens != 0) e.consume()
-                    val i = t.onglets.indexOf(o)
-                    if (sens == 1) portee.launch { glisse.snapTo(if (x > 0 && i == 0) x * .25f else x * 1.15f) }
-                    if (sens == 2) portee.launch { vitrine.snapTo((-y / (size.height * 5f)).coerceIn(0f, 1f)) }
+                    if (tire || descend) e.consume()
+                    if (tire) {
+                        k.v = (depart - y / course).coerceIn(0f, 1.15f)
+                        val p = debut - x / (taille.width * lerp(1f, .5f, k.v.coerceAtMost(1f)))
+                        if (p > t.onglets.lastIndex) k.apres()
+                        k.glisser(p)
+                    }
                     if (!e.pressed) break
                 }
                 val v = vite.calculateVelocity()
-                if (sens == 1) portee.launch {
-                    val i = t.onglets.indexOf(o)
-                    val s = if (x < 0) 1 else -1
-                    val part = (abs(x) > taille.width * .28f || abs(v.x) > 900f && v.x * x > 0) && (s > 0 || i > 0) && !(s > 0 && i == t.onglets.lastIndex && o.url.isEmpty())
-                    if (part) {
-                        glisse.animateTo(-s * (taille.width + 20.dp.toPx()), spring(1f, 500f, 1f), v.x)
-                        t.onglets.getOrNull(i + s)?.let(t::choisir) ?: t.nouveau()
-                        glisse.snapTo(0f)
-                    } else glisse.animateTo(0f, spring(.7f, 400f, .5f), v.x)
+                if (descend) deplier()
+                if (!tire) return@awaitEachGesture
+                val elanP = -v.x / taille.width
+                if (k.v > .3f && v.y < 600f || v.y < -900f && -v.y > abs(v.x)) k.ouvrir(-v.y / course, elanP, k.p + elanP * .1f)
+                else {
+                    val i = debut.roundToInt()
+                    val part = abs(x) > taille.width * .28f || abs(v.x) > 900f && v.x * x > 0
+                    k.fermer(t.onglets[(if (!part) i else if (x < 0) i + 1 else i - 1).coerceIn(0, t.onglets.lastIndex)], -v.y / course, elanP)
                 }
-                if (sens == 2) { if (-y > size.height * 1.4f || v.y < -700f) versGrille() else versPage() }
-                if (sens == 3) deplier()
             }
         }.verre(d, teinte = couleurs.verreChamp, flou = 3.6.dp, goutte = g).clipToBounds(),
         Alignment.Center,
     ) {
         val clair = o.url.startsWith("http:")
-        val nom = when { dessus -> "Nouvel onglet"; o.url.isEmpty() -> "Chercher sur le web"; else -> hoteDe(o.url) }
+        val mots = motsDe(o.url)
+        val nom = when { dessus -> "Nouvel onglet"; o.url.isEmpty() -> "Chercher sur le web"; else -> mots ?: hoteDe(o.url) }
         key(nom) {
             Row(Modifier.arrivee(y = 30.dp).padding(horizontal = 14.dp).semantics(true) { contentDescription = nom }, Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
                 if (dessus) Icone(Icones.Plus, null, taille = 21.dp)
-                else if (o.url.isEmpty()) Icone(Icones.Chercher, null, couleur = couleurs.doux, taille = 19.dp)
+                else if (o.url.isEmpty() || mots != null) Icone(Icones.Chercher, null, couleur = couleurs.doux, taille = 19.dp)
                 else Site(t, o.url, 21.dp, b = o.icone)
                 Texte(nom, Modifier.weight(1f, false), if (repli() > .5f) Style.petit else Style.nom, if (o.url.isEmpty() && !dessus) couleurs.doux else couleurs.texte, 1)
                 if (clair && !dessus && repli() < .5f) Texte("non sécurisé", style = Style.mini, couleur = couleurs.rouge, lignes = 1)
@@ -486,16 +682,14 @@ private fun idees(t: Toile, q: String, pc: String): List<Idee> {
 
 /** La barre s'ouvre en une grande pièce de verre : la case en bas, près du pouce, et les idées au-dessus. */
 @Composable
-private fun BoxScope.Palette(d: Decor, t: Toile, ouverte: Boolean, fermer: () -> Unit, aller: (String) -> Unit) {
+private fun BoxScope.Palette(d: Decor, t: Toile, ouverte: Boolean, fermer: () -> Unit, rangee: () -> Unit, aller: (String) -> Unit) {
     val a = LocalActivite.current as NavigateurActivity
     val p = remember { Animatable(0f) }
-    var la by remember { mutableStateOf(false) }
-    LaunchedEffect(ouverte) { if (ouverte) { la = true; p.animateTo(1f, spring(.68f, 330f, .0005f)) } else if (la) { p.animateTo(0f, spring(1f, 800f, .002f)); la = false } }
-    if (!la) return
+    LaunchedEffect(ouverte) { if (ouverte) p.animateTo(1f, spring(.68f, 330f, .0005f)) else { p.animateTo(0f, spring(1f, 800f, .002f)); rangee() } }
     val c = couleurs
     val clavier = LocalSoftwareKeyboardController.current
     val foyer = remember { FocusRequester() }
-    var s by remember { mutableStateOf(TextFieldValue(t.ici.url, TextRange(0, t.ici.url.length))) }
+    var s by remember { val u = motsDe(t.ici.url) ?: t.ici.url; mutableStateOf(TextFieldValue(u, TextRange(0, u.length))) }
     var touche by remember { mutableStateOf(false) }
     val q = if (touche) s.text else ""
     val pc = Reglages.pc(a)?.nom ?: "ton PC"
@@ -572,16 +766,17 @@ private fun Titre(texte: String, modifier: Modifier = Modifier, bout: @Composabl
 /** Des pages, dans une carte de verre. */
 @Composable
 private fun ListePages(t: Toile, l: List<PageWeb>, dates: Boolean, clic: (String) -> Unit) = Column(Modifier.padding(horizontal = 14.dp).fillMaxWidth().carte().padding(6.dp)) {
-    for (p in l) key(p.url) {
-        Rangee({ clic(p.url) }) {
-            Site(t, p.url, 36.dp, Modifier.padding(start = 10.dp, end = 13.dp, top = 10.dp, bottom = 10.dp), texte = p.icone)
-            Column(Modifier.weight(1f)) {
-                Texte(p.nom, style = Style.nom, lignes = 1)
-                Texte(p.hote, style = Style.mini, couleur = couleurs.doux, lignes = 1)
-            }
-            if (dates) Texte(quand(p.date), Modifier.padding(horizontal = 12.dp), Style.mini, couleurs.doux, 1)
-        }
+    for (p in l) key(p.url) { LignePage(t, p, dates) { clic(p.url) } }
+}
+
+@Composable
+private fun LignePage(t: Toile, p: PageWeb, dates: Boolean, clic: () -> Unit) = Rangee(clic) {
+    Site(t, p.url, 36.dp, Modifier.padding(start = 10.dp, end = 13.dp, top = 10.dp, bottom = 10.dp), texte = p.icone)
+    Column(Modifier.weight(1f)) {
+        Texte(p.nom, style = Style.nom, lignes = 1)
+        Texte(p.hote, style = Style.mini, couleur = couleurs.doux, lignes = 1)
     }
+    if (dates) Texte(quand(p.date), Modifier.padding(horizontal = 12.dp), Style.mini, couleurs.doux, 1)
 }
 
 @Composable
@@ -589,7 +784,10 @@ private fun Maison(t: Toile, favoris: List<PageWeb>, aller: (String) -> Unit) {
     val a = LocalActivite.current as NavigateurActivity
     val lointains by t.carnet.lointains.collectAsState()
     val la = if (EchoService.connecte) lointains else emptyList()
-    val recentes = remember(t.onglets.size) { t.carnet.proposer("", 6) }
+    val recentes = remember { t.carnet.proposer("", 6) }
+    val fond = LocalFond.current
+    val neutre = couleurs.fond
+    Box(Modifier.fillMaxSize().drawBehind { if (FLOU && fond != null) drawLayer(fond.calque) else drawRect(neutre) })
     if (favoris.isEmpty() && la.isEmpty() && recentes.isEmpty()) Box(Modifier.fillMaxSize()) { Invitation(Icones.Site, "On va où ?", "Tape une adresse ou une recherche en bas. Les pages que tu marques d'une étoile se rangeront ici, et sur ton PC.") }
     else LazyColumn(Modifier.fillMaxSize(), contentPadding = margesPage(92.dp)) {
         item { Texte("Navigateur", Modifier.padding(start = 24.dp, top = 22.dp, bottom = 12.dp), Style.titre) }
@@ -611,36 +809,6 @@ private fun Maison(t: Toile, favoris: List<PageWeb>, aller: (String) -> Unit) {
             Titre("Récemment") { Texte("Tout voir", Modifier.touche { a.pile.ouvrir(Route.Historique) }.padding(8.dp), Style.petit, couleurs.lien, graisse = FontWeight.SemiBold) }
             ListePages(t, recentes, true, aller)
         }
-    }
-}
-
-private const val FORME = 1.32f
-
-/** Tous les onglets, et ceux du PC. La page en cours vole de l'écran à sa carte : elle n'est donc pas dessinée ici tant qu'elle bouge. */
-@Composable
-private fun Vitrine(t: Toile, ouverte: () -> Float, cartes: HashMap<Long, LayoutCoordinates>, choisir: (Onglet) -> Unit, ouvrir: (String) -> Unit) {
-    val a = LocalActivite.current as NavigateurActivity
-    val lointains by t.carnet.lointains.collectAsState()
-    val la = if (EchoService.connecte) lointains else emptyList()
-    val etat = rememberLazyGridState(maxOf(0, t.onglets.indexOf(t.ici) + 1))
-    LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize().graphicsLayer { val k = lerp(.92f, 1f, ouverte()); scaleX = k; scaleY = k }, etat, margesPage(92.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item(span = { GridItemSpan(2) }) { Texte(if (t.onglets.size > 1) "${t.onglets.size} onglets" else "Onglets", Modifier.padding(start = 24.dp, top = 22.dp, bottom = 4.dp), Style.titre) }
-        items(t.onglets, { it.id }) { o ->
-            val gauche = t.onglets.indexOf(o) % 2 == 0
-            Column(Modifier.animateItem(null, spring(.78f, 380f, androidx.compose.ui.unit.IntOffset(1, 1)), null).padding(start = if (gauche) 14.dp else 0.dp, end = if (gauche) 0.dp else 14.dp).touche(enfonce = .96f) { choisir(o) }.semantics(true) { contentDescription = "Onglet ${o.nom}" }) {
-                Box(Modifier.fillMaxWidth().aspectRatio(1 / FORME).onGloballyPositioned { cartes[o.id] = it }.clip(RoundedCornerShape(24.dp)).background(couleurs.carte)) {
-                    val i = o.image
-                    if (i != null) Image(i, null, Modifier.fillMaxSize(), alignment = Alignment.TopCenter, contentScale = ContentScale.FillWidth)
-                    else Box(Modifier.align(Alignment.Center)) { Site(t, o.url, 54.dp, b = o.icone) }
-                }
-                Row(Modifier.padding(start = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Site(t, o.url, 19.dp, b = o.icone)
-                    Texte(o.nom, Modifier.weight(1f).padding(start = 8.dp), Style.petit, graisse = if (o === t.ici) FontWeight.SemiBold else null, lignes = 1)
-                    Box(Modifier.touche { t.fermer(o) }.size(40.dp), Alignment.Center) { Icone(Icones.Croix, "Fermer ${o.nom}", couleur = couleurs.doux, taille = 17.dp) }
-                }
-            }
-        }
-        if (la.isNotEmpty()) item(span = { GridItemSpan(2) }) { Column { Titre("Sur ${Reglages.pc(a)?.nom ?: "ton PC"}"); ListePages(t, la.take(12), false, ouvrir) } }
     }
 }
 

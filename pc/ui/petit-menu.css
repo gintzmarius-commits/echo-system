@@ -1,0 +1,10 @@
+/* Le menu du clic droit de Navigateur : une petite fenêtre à lui (navigateur_demandes_windows.go), que Windows arrondit et ombre. */
+body { background: light-dark(#fff, #1e232a); }
+#lignes { width: max-content; min-width: 230px; max-width: 360px; padding: 6px; }
+button { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 38px; padding: 0 18px 0 12px; border-radius: 13px; text-align: left; font-size: 14.5px; font-weight: 540; }
+button .ic { width: 18px; height: 18px; color: var(--doux); }
+button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button:is(:hover, :focus):enabled { background: color-mix(in srgb, var(--texte) 8%, transparent); outline: none; }
+button:disabled { opacity: .38; cursor: default; }
+.danger, .danger .ic { color: var(--rouge); }
+hr { border: 0; height: 1px; margin: 5px 12px; background: var(--arete); }
