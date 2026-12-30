@@ -136,6 +136,14 @@ func (n *noyau) transferer(ctx context.Context, t transfert, ici rangement) (*av
 		delete(n.transferts, av.ID)
 		n.mu.Unlock()
 	}()
+	// le téléphone apprend les nouvelles dans l'ordre : la dernière doit rester la dernière
+	nouvelles := make(chan json.RawMessage, 8)
+	defer close(nouvelles)
+	go func() {
+		for p := range nouvelles {
+			n.appeler(context.Background(), "transfert", p)
+		}
+	}()
 	var dit time.Time
 	dire := func(force bool) {
 		if !force && time.Since(dit) < 200*time.Millisecond {
@@ -144,7 +152,14 @@ func (n *noyau) transferer(ctx context.Context, t transfert, ici rangement) (*av
 		dit = time.Now()
 		n.diffuser("transfert", av)
 		if p, err := json.Marshal(av); err == nil {
-			go n.appeler(context.Background(), "transfert", p)
+			if av.Fini {
+				nouvelles <- p
+				return
+			}
+			select {
+			case nouvelles <- p:
+			default: // il n'arrive pas à suivre : une prochaine lui dira tout
+			}
 		}
 	}
 	err := func() error {

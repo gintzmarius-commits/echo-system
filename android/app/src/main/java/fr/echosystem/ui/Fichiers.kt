@@ -69,6 +69,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import fr.echosystem.EchoService
 import fr.echosystem.Element
 import fr.echosystem.Fichiers
@@ -281,7 +282,7 @@ fun AccueilFichiers() {
                         Row(Modifier.fillMaxWidth()) {
                             for ((i, nom, f) in rang) Column(Modifier.weight(1f).touche(clic = f).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box(Modifier.size(50.dp).background(couleurs.lien.copy(alpha = .13f), RoundedCornerShape(17.dp)), Alignment.Center) { Icone(i, null, couleur = couleurs.lien, taille = 23.dp) }
-                                Texte(nom, Modifier.padding(top = 7.dp), Style.mini, lignes = 1)
+                                Texte(nom, Modifier.padding(top = 7.dp), Style.mini, lignes = 1, taille = 11.5.sp)
                             }
                             repeat(4 - rang.size) { Box(Modifier.weight(1f)) }
                         }
