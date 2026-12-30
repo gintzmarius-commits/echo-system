@@ -16,6 +16,7 @@ import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -69,20 +70,19 @@ class BarreAccueil : AppWidgetProvider() {
         /** On l'a touchée : elle était [r]. Elle disparaît de l'écran d'accueil, puisqu'une autre descend à sa place. */
         fun prendre(c: Context, id: Int, r: Rect) = peintre.execute {
             montrer(c, id, false)
-            if (r != place(c, id)) {
-                places(c).edit().putString("$id", "${r.left} ${r.top} ${r.right} ${r.bottom} ${largeur(c, id)}").apply()
-                peindre(c, id, false)
-            }
+            places(c).edit().putString("$id", "${r.left} ${r.top} ${r.right} ${r.bottom} ${largeur(c, id)}").apply()
+            peindre(c, id, false)
         }
         fun rendre(c: Context, id: Int, fait: () -> Unit) = peintre.execute { montrer(c, id, true); Handler(Looper.getMainLooper()).postDelayed(fait, 90) } // le temps que l'écran d'accueil la redessine
 
         private fun montrer(c: Context, id: Int, oui: Boolean) =
             AppWidgetManager.getInstance(c).partiallyUpdateAppWidget(id, RemoteViews(c.packageName, R.layout.barre).apply { setViewVisibility(R.id.barre, if (oui) View.VISIBLE else View.INVISIBLE) })
 
-        /** Le fond d'écran a changé, et le verre avec lui. */
+        fun repeindre(c: Context) = peintre.execute { ids(c).forEach { peindre(c, it) } }
+        /** Quand le fond d'écran change, le verre change avec lui. */
         fun suivre(c: Context) {
-            if (Build.VERSION.SDK_INT >= 27) runCatching { WallpaperManager.getInstance(c).addOnColorsChangedListener({ _, _ -> peintre.execute { ids(c).forEach { peindre(c, it) } } }, Handler(Looper.getMainLooper())) }
-            peintre.execute { ids(c).forEach { peindre(c, it) } }
+            if (Build.VERSION.SDK_INT >= 27) runCatching { WallpaperManager.getInstance(c).addOnColorsChangedListener({ _, _ -> repeindre(c) }, Handler(Looper.getMainLooper())) }
+            repeindre(c)
         }
 
         /** Vrai si l'écran d'accueil accepte qu'on la lui propose, et qu'elle n'y est pas déjà. */
@@ -114,11 +114,14 @@ class BarreAccueil : AppWidgetProvider() {
 
         private var garde: Pair<String, SoftReference<Bitmap>>? = null
 
-        /** Le fond d'écran tel que l'écran le montre. Null s'il est animé, ou si on n'a pas l'accès à tous les fichiers : sans lui, Android le cache aux applis. */
+        /** Android traite le fond d'écran comme une photo privée, et depuis la version 13 il le cache aussi à qui n'a pas l'accès à tous les fichiers. */
+        fun permis(c: Context) = c.permis(Fichiers.PHOTOS[0]) && (Build.VERSION.SDK_INT < 33 || Environment.isExternalStorageManager())
+
+        /** Le fond d'écran tel que l'écran le montre. Null s'il est animé, ou si on n'a pas le droit de le voir. */
         @Synchronized
         fun papier(c: Context): Bitmap? {
             val m = WallpaperManager.getInstance(c)
-            if (m.wallpaperInfo != null || !Fichiers.permis(c)) return null
+            if (m.wallpaperInfo != null || !permis(c)) return null
             val e = ecran(c)
             val cle = "${m.getWallpaperId(WallpaperManager.FLAG_SYSTEM)} $e"
             garde?.let { (k, b) -> if (k == cle) b.get()?.let { return it } }

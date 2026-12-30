@@ -774,14 +774,14 @@ internal fun Idees(l: List<Idee>, partir: (String) -> Unit) = l.asReversed().for
 
 /** La case où l'on tape une recherche ou une adresse. */
 @Composable
-internal fun Case(s: TextFieldValue, foyer: FocusRequester, modifier: Modifier, changer: (TextFieldValue) -> Unit, partir: (String) -> Unit) {
+internal fun Case(s: TextFieldValue, foyer: FocusRequester, modifier: Modifier, changer: (TextFieldValue) -> Unit, partir: (String) -> Unit, invite: Color = couleurs.doux) {
     val c = couleurs
     Row(modifier.fillMaxWidth().height(56.dp).padding(start = 20.dp, end = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        Icone(Icones.Chercher, null, couleur = c.doux, taille = 20.dp)
+        Icone(Icones.Chercher, null, couleur = invite, taille = 20.dp)
         BasicTextField(
             s, changer, Modifier.weight(1f).focusRequester(foyer), textStyle = Style.nom.copy(color = c.texte), singleLine = true, cursorBrush = SolidColor(c.lien),
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go), keyboardActions = KeyboardActions { if (s.text.isNotBlank()) partir(s.text) },
-            decorationBox = { champ -> Box(contentAlignment = Alignment.CenterStart) { if (s.text.isEmpty()) Texte("Une recherche ou une adresse", style = Style.nom, couleur = c.doux, lignes = 1); champ() } },
+            decorationBox = { champ -> Box(contentAlignment = Alignment.CenterStart) { if (s.text.isEmpty()) Texte("Une recherche ou une adresse", style = Style.nom, couleur = invite, lignes = 1); champ() } },
         )
         if (s.text.isNotEmpty()) Box(Modifier.touche { changer(TextFieldValue("")) }.size(44.dp), Alignment.Center) { Icone(Icones.Croix, "Effacer", couleur = c.doux, taille = 19.dp) }
     }

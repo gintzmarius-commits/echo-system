@@ -276,7 +276,23 @@ class RechercheActivity : Socle() {
         finish()
         @Suppress("DEPRECATION") overridePendingTransition(0, 0)
     }
-    override fun onStop() { super.onStop(); if (!isFinishing) finir() }
+
+    /** 1 : Android demande si on peut voir les photos. 2 : on est dans ses réglages, pour les fichiers. */
+    private var etape = 0
+    private var parti = false
+    /** Le droit de voir le fond d'écran, pour que le verre le montre. */
+    fun voirLeFond() {
+        etape = 1
+        avec(*Fichiers.PHOTOS) { if (Build.VERSION.SDK_INT >= 33 && !Environment.isExternalStorageManager()) { etape = 2; lancer(Fichiers.reglages(this)) } }
+    }
+    override fun onResume() {
+        super.onResume()
+        if (etape == 1 || etape == 2 && parti) { etape = 0; BarreAccueil.repeindre(this); finir() }
+    }
+    override fun onStop() {
+        super.onStop()
+        if (etape == 2) { parti = true; BarreAccueil.rendre(this, id) { } } else if (!isFinishing) finir()
+    }
 }
 
 class TelephoneActivity : Activite() {

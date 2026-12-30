@@ -1,5 +1,8 @@
 package fr.echosystem.ui
 
+import android.app.WallpaperColors
+import android.app.WallpaperManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -60,8 +63,10 @@ private fun lerp(a: Float, b: Float, k: Float) = a + (b - a) * k
 fun BarreDescendue(a: RechercheActivity) {
     val papier = remember { a.papier?.asImageBitmap() }
     val nuit = remember { a.papier?.let { BarreAccueil.sombre(it, a.place) } }
-    val haute = remember { a.papier?.let { BarreAccueil.sombre(it, android.graphics.Rect(0, 0, it.width, 90)) } }
-    if (haute != null) LaunchedEffect(Unit) { WindowCompat.getInsetsController(a.window, a.window.decorView).isAppearanceLightStatusBars = !haute } // l'heure garde la couleur qu'elle a sur l'écran d'accueil
+    LaunchedEffect(Unit) { // l'heure garde la couleur qu'elle a sur l'écran d'accueil
+        WindowCompat.getInsetsController(a.window, a.window.decorView).isAppearanceLightStatusBars =
+            Build.VERSION.SDK_INT >= 31 && WallpaperManager.getInstance(a).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.run { colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0 } == true
+    }
     Theme(nuit ?: couleurs.nuit) {
         val c = couleurs
         val dp = LocalDensity.current
@@ -76,6 +81,7 @@ fun BarreDescendue(a: RechercheActivity) {
         var s by remember { mutableStateOf(TextFieldValue()) }
         var l by remember { mutableStateOf(emptyList<Idee>()) }
         val carnet = a.app.carnet
+        val permis = remember { BarreAccueil.permis(a) }
         LaunchedEffect(s.text) { l = withContext(Dispatchers.Default) { idees(carnet, carnet.onglets, s.text, Reglages.pc(a)?.nom ?: "ton PC") } }
 
         // le clavier : on vise tout de suite la hauteur qu'il avait la dernière fois, sans attendre qu'il soit là
@@ -130,8 +136,11 @@ fun BarreDescendue(a: RechercheActivity) {
                 RoundRect(lerp(a.place.left - marge, 0f, k).coerceAtLeast(0f), lerp(z.height - h, 0f, ouvre.value).coerceAtLeast(0f), lerp(a.place.right - marge, z.width, k).coerceAtMost(z.width), z.height, CornerRadius(lerp(28f, 30f, ouvre.value) * density))
             }).pointerInput(Unit) { detectTapGestures { } }.animateContentSize(spring(.8f, 420f)),
         ) {
-            Column(Modifier.graphicsLayer { translationY = 40.dp.toPx() * (1f - ouvre.value) }.padding(horizontal = 6.dp).padding(top = 6.dp)) { Idees(l, ::partir) }
-            Case(s, foyer, Modifier.graphicsLayer { translationX = (a.place.left - 12.dp.toPx()) * (1f - descend.value) }, { s = it }, ::partir)
+            Column(Modifier.padding(horizontal = 6.dp).padding(top = 6.dp)) {
+                if (FLOU && !permis) Choix(Icones.Goutte, "Voir ton fond d'écran dans le verre", "Android demande ton accord", c.lien) { part = true; a.voirLeFond() }
+                Idees(l, ::partir)
+            }
+            Case(s, foyer, Modifier.graphicsLayer { translationX = (a.place.left - 12.dp.toPx()) * (1f - descend.value) }, { s = it }, ::partir, androidx.compose.ui.graphics.lerp(c.texte, c.doux, ouvre.value.coerceIn(0f, 1f)))
         }
     }
 }
