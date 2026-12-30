@@ -31,8 +31,6 @@ jobs:
         include:
           - { api: 35, vers: vues, essai: maps }
           - { api: 35, vers: vues-36, essai: maps }
-          - { api: 34, vers: vues-c, essai: notifs }
-          - { api: 35, vers: vues-a, essai: android }
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

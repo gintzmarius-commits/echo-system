@@ -252,7 +252,7 @@ internal class Planisphere(private val a: MapsActivity, private val reperes: Map
         val pas = .0016 // autour d'un seul point, on garde le quartier
         val bords = LatLngBounds.from((l.maxOf { it.lat }).coerceIn(milieu.lat + pas, 85.0), maxOf(l.maxOf { it.lon }, milieu.lon + pas), l.minOf { it.lat }.coerceIn(-85.0, milieu.lat - pas), minOf(l.minOf { it.lon }, milieu.lon - pas))
         val h = vue.height
-        c.animateCamera(CameraUpdateFactory.newLatLngBounds(bords, 0.0, 0.0, (44 * dp).toInt(), minOf(150 * dp, h * .2f).toInt(), (44 * dp).toInt(), (h * .5f).toInt()), 900)
+        c.animateCamera(CameraUpdateFactory.newLatLngBounds(bords, 0.0, 0.0, (44 * dp).toInt(), minOf(150 * dp, h * .2f).toInt(), (44 * dp).toInt(), (h * .54f).toInt()), 900)
     }
 
     fun auNord() { carte?.animateCamera(CameraUpdateFactory.bearingTo(0.0), 600) }
