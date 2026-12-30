@@ -86,6 +86,27 @@ def planche():
     return png, json.dumps({n: {"x": 0, "y": 0, "width": c, "height": c, "pixelRatio": 2, "sdf": True} for n in noms}).encode()
 
 
+def carreau(chemin):
+    """Certains carreaux d'essai taisent leur résolution, facultative dans la norme mais exigée par le moteur d'Android : on l'écrit."""
+    b, o, i = gzip.decompress(CARTE.read(chemin)), b"", 0
+
+    def entier(i):
+        v = pas = 0
+        while True:
+            v |= (b[i] & 127) << pas
+            pas, i = pas + 7, i + 1
+            if b[i - 1] < 128:
+                return v, i
+
+    def ecrire(v):
+        return bytes([v & 127 | 128]) + ecrire(v >> 7) if v > 127 else bytes([v])
+    while i < len(b):  # une suite de calques : 0x1a, longueur, contenu
+        n, j = entier(i + 1)
+        o += b"\x1a" + ecrire(n + 3) + b"\x28\x80\x20" + b[j:j + n]  # si elle y est déjà, la dernière écrite l'emporte
+        i = j + n
+    return gzip.compress(o)
+
+
 PNG, ICONES = planche()
 
 
@@ -104,11 +125,11 @@ class Service(http.server.BaseHTTPRequestHandler):
         q, m = urllib.parse.parse_qs(u.query), urllib.parse.unquote(u.path).strip("/").split("/")
         try:
             if m[:2] == ["tiles", "osm-vector"]:
-                return self.repondre(CARTE.read("/".join(m[2:])), "application/x-protobuf", Content_Encoding="gzip")
+                return self.repondre(carreau("/".join(m[2:])), "application/x-protobuf", Content_Encoding="gzip")
             if m[:2] == ["assets", "glyphs"]:
                 return self.repondre(CARTE.read("/".join(m[2:])), "application/x-protobuf", Content_Encoding="gzip")
         except KeyError:
-            return self.repondre(b"", code=204 if m[0] == "tiles" else 404)
+            return self.repondre(b"", code=204) if m[0] == "tiles" else self.repondre(b"", "application/x-protobuf")  # le vrai service a toutes les lettres
         if m[:2] == ["assets", "sprites"]:
             return self.repondre(*((PNG, "image/png") if m[-1].endswith("png") else (ICONES,)))
         print("carte :", self.path, self.headers.get("User-Agent"), flush=True)

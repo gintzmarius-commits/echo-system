@@ -357,7 +357,8 @@ fun AccueilMaps() {
                     key(e.etape) { Icone(e.etape.dessin, null, Modifier.arrivee(x = 40.dp), Color.White, 46.dp) }
                     Column {
                         if (!e.arrive) Texte(Plan.distance(e.dans), style = Style.titre, couleur = Color.White, lignes = 1)
-                        Texte(e.etape.dit, style = Style.nom, couleur = Color.White, lignes = 3)
+                        // la dernière manœuvre dit « Vous êtes arrivé » : trop tôt tant qu'on roule
+                        Texte(if (e.arrive || e.etape.m > 0) e.etape.dit else (vue as? Vue.Chemin)?.vers?.nom ?: "Arrivée", style = Style.nom, couleur = Color.White, lignes = 3)
                     }
                 }
             }

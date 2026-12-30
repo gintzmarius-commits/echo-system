@@ -92,6 +92,8 @@ try:
     time.sleep(2)
 
     # Autour de soi, et la carte de nuit.
+    adb("shell", "input", "swipe", "900", "330", "200", "330", "400")
+    time.sleep(1)
     toucher("Pharmacies")
     voir("Pharmacie Dorotheen")
     time.sleep(2)

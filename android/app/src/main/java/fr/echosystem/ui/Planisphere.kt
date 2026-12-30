@@ -155,6 +155,7 @@ internal class Planisphere(private val a: Activite, private val reperes: Map<Str
         vue.onCreate(null)
         vue.getMapAsync { c ->
             carte = c
+            vue.contentDescription = "Carte"
             c.addOnMapClickListener { p -> trouver(c, p); true }
             c.addOnMapLongClickListener { p -> tenir(p.point()); true }
             c.addOnCameraMoveListener { cap = c.cameraPosition.bearing.toFloat() }
