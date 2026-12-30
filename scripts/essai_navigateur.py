@@ -79,7 +79,7 @@ try:
     print("fluidité, page :", fluidite(lambda: [adb("shell", "input", "swipe", "540", "1700", "540", "700", "160") for _ in range(4)]))
     adb("shell", "input", "swipe", "540", "900", "540", "1500", "250")
     toucher("Menu")
-    voir("Continuer sur ton PC")
+    voir("Sur ton PC")
     capture(SORTIE, "05-menu")
     toucher("Favoris")
     attendre("le favori est aussi sur le PC", lambda: [f["titre"] for f in nav("etat")["favoris"]] == ["La Criée"])
@@ -94,7 +94,7 @@ try:
     time.sleep(5)
     print(elements()[-6:])
     toucher("Menu")
-    voir("Continuer sur ton PC")
+    voir("Sur ton PC")
     retour()
 
     # Les onglets : un carrousel. La page devient une carte ; on fait glisser vers la droite ; vers le haut, on ferme.
@@ -161,7 +161,7 @@ try:
 
     # Ce que demandent les pages
     toucher("Menu")
-    toucher("Chercher dans la page")
+    toucher("Dans la page")
     time.sleep(1)
     taper("vent")
     attendre("trouvé dans la page", lambda: any(e[0].endswith("sur 8") for e in elements()))
@@ -181,6 +181,30 @@ try:
     toucher("Télécharger les horaires")
     toucher("Télécharger")
     attendre("téléchargé", lambda: subprocess.run(["adb", "shell", "ls /storage/emulated/0/Download/horaires.pdf"], capture_output=True).returncode == 0)
+    # Un fichier plus long à venir : la barre de verre montre où il en est, puis une goutte dit qu'il est là. Aucune notification d'Android.
+    avant = len(nav("etat")["lointain"])
+    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-n", "fr.echosystem/.NavigateurActivity", "-d", SITE + "/carte.zip")
+    voir("Télécharger ce fichier ?", 30)
+    toucher("Télécharger")
+    attendre("son avancée se voit", lambda: any(e[0].startswith("10.0.2.2, ") for e in elements()), 15)
+    capture(SORTIE, "12b-arrivage")
+    assert "com.android.providers.downloads" not in subprocess.run(["adb", "shell", "dumpsys notification --noredact | grep NotificationRecord"], capture_output=True, text=True).stdout
+    attendre("la goutte le dit", lambda: any(e[0] == "Téléchargé" for e in elements()), 40)
+    capture(SORTIE, "12c-arrive")
+    attendre("l'onglet du fichier s'est refermé", lambda: len(nav("etat")["lointain"]) == avant)
+    # Le reste du menu
+    adb("shell", "am", "start", "-W", "-n", "fr.echosystem/.NavigateurActivity")
+    toucher("Menu")
+    toucher("Taille du texte")
+    toucher("Plus grand")
+    voir("110 %")
+    capture(SORTIE, "12d-lettres")
+    toucher("110 %")
+    retour()
+    toucher("Menu")
+    toucher("Tes favoris")
+    capture(SORTIE, "12e-favoris")
+    retour()
     toucher("Ouvrir à part")
     voir("Le tour de l'étang*", 40)
     retour()

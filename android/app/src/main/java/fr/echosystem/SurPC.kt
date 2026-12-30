@@ -55,7 +55,7 @@ object SurPC {
     /** La liaison vient de se couper : plus rien ne répondra. */
     fun couper() {
         attentes.values.forEach { it.completeExceptionally(IllegalStateException("La liaison avec ton PC s'est coupée.")) }
-        transferts.value = emptyMap()
+        transferts.update { l -> l.filterValues { it.de != "pc" && it.vers != "pc" } }
     }
 
     /** Copie d'un appareil à l'autre. Se termine quand tout est arrivé. */
@@ -68,10 +68,14 @@ object SurPC {
         transferts.update { if (t.fini) it - t.id else it + (t.id to t) }
         if (!t.fini || t.vers != "tel" || t.erreur.isNotEmpty() || t.chemin.isEmpty()) return
         val f = File(t.chemin)
-        val e = if (f.exists()) decrire(f) else return
-        val image = if (t.n == 1 && !e.dossier) runCatching { Fichiers.vignette(ctx, f, 256) }.getOrNull() else null
-        val ouvrir = Intent(ctx, FichiersActivity::class.java).setAction(FichiersActivity.MONTRER).putExtra("chemin", t.chemin).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        (ctx.applicationContext as Echo).boite.montrer(Annonce(0, if (t.n > 1) "${t.n} fichiers reçus" else e.nom, "Arrivé de ton PC", null, image = image) { ctx.startActivity(ouvrir) })
+        if (f.exists()) arrive(ctx, f, if (t.n > 1) "${t.n} fichiers reçus" else f.name, "Arrivé de ton PC", t.n == 1 && !f.isDirectory)
+    }
+
+    /** Une goutte de verre annonce un fichier ; la toucher le montre dans Fichiers. */
+    fun arrive(ctx: Context, f: File, nom: String, texte: String, seul: Boolean = true) {
+        val image = if (seul) runCatching { Fichiers.vignette(ctx, f, 256) }.getOrNull() else null
+        val ouvrir = Intent(ctx, FichiersActivity::class.java).setAction(FichiersActivity.MONTRER).putExtra("chemin", f.path).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        (ctx.applicationContext as Echo).boite.montrer(Annonce(0, nom, texte, null, image = image) { ctx.startActivity(ouvrir) })
     }
 
     /** Un fichier du PC, vu par Medias. */

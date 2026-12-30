@@ -1,5 +1,5 @@
 """Navigateur for Windows, installé sur un vrai Windows, avec trois petits sites inventés et un faux téléphone."""
-import ctypes, ctypes.wintypes, os, pathlib, shutil, subprocess, sys, time, winreg
+import base64, ctypes, ctypes.wintypes, hashlib, http.server, json, os, pathlib, shutil, ssl, subprocess, sys, threading, time, winreg
 
 from PIL import ImageGrab
 
@@ -44,6 +44,16 @@ def nav(m, **p):
     r = api("nav/" + m, p)
     assert not isinstance(r, dict) or "erreur" not in r, (m, r)
     return r
+
+
+def cliquer(dx=100, dy=0, droit=False):
+    """Au milieu de la fenêtre, à peu près."""
+    r = ctypes.wintypes.RECT()
+    u.GetWindowRect(fenetre(), ctypes.byref(r))
+    u.SetCursorPos((r.left + r.right) // 2 + dx, (r.top + r.bottom) // 2 + dy)
+    for e in (8, 16) if droit else (2, 4):
+        u.mouse_event(e, 0, 0, 0, 0)
+        time.sleep(.1)
 
 
 session = lambda: [o["titre"] for o in nav("etat")["session"]]
@@ -101,18 +111,89 @@ try:
     nav("ouvrir", url=SITE + "/ailleurs")
     attendre("ouverte par le noyau", lambda: "Ailleurs" in session(), 30)
     time.sleep(2)
-    r = ctypes.wintypes.RECT()
-    u.GetWindowRect(fenetre(), ctypes.byref(r))
-    u.SetCursorPos((r.left + r.right) // 2 + 100, (r.top + r.bottom) // 2)
-    for e in (2, 4):
-        u.mouse_event(e, 0, 0, 0, 0)
-        time.sleep(.1)
+    cliquer()
     attendre("un lien vers une autre fenêtre ouvre un onglet", lambda: session()[-2:] == ["Ailleurs", "Pignon"], 30)
     capture("9b-ailleurs")
+    touches(CTRL, "W")
+    # le clic droit : notre menu, avec les lignes d'un lien
+    cliquer(droit=True)
+    capture("clic-droit")
+    touches(0x28)
+    touches(ENTREE)
+    attendre("« Ouvrir dans un nouvel onglet »", lambda: session()[-2:] == ["Ailleurs", "Pignon"], 30)
+    cliquer(droit=True)
+    time.sleep(1.5)
+    touches(ECHAP)
+    touches(CTRL, 0x22)  # l'onglet du lien
     touches(CTRL, "W")
     touches(CTRL, "W")
     attendre("fermés", lambda: session() == ["La Criée", "Observatoire"], 30)
     touches(CTRL, "1")
+    # chercher dans la page
+    touches(CTRL, "F")
+    time.sleep(.6)
+    ecrire("quai")
+    capture("trouver")
+    touches(ECHAP)
+    # ce que demandent les pages
+    nav("ouvrir", url=SITE + "/questions")
+    time.sleep(4)
+    capture("question-choix")
+    touches(ENTREE)
+    attendre("oui", lambda: "Bateau pris" in session(), 20)
+    time.sleep(1.5)
+    ecrire("Lina")
+    capture("question-saisie")
+    touches(ENTREE)
+    attendre("un texte", lambda: "Bonjour Lina" in session(), 20)
+    capture("question-droit")
+    touches(ENTREE)
+    attendre("une autorisation", lambda: "Avis granted" in session(), 20)
+    nav("ouvrir", url=SITE + "/prive")
+    time.sleep(4)
+    ecrire("marin")
+    touches(TAB)
+    ecrire("bleu")
+    capture("question-compte")
+    touches(ENTREE)
+    attendre("un compte", lambda: "Prive" in session(), 20)
+    touches(CTRL, "W")
+    touches(CTRL, "W")
+    # un certificat que personne ne garantit
+    subprocess.run([r"C:\Program Files\Git\usr\bin\openssl.exe", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "cle.pem", "-out", "cert.pem", "-subj", "/CN=localhost"], check=True, capture_output=True, env={**os.environ, "MSYS_NO_PATHCONV": "1"})
+    faux = http.server.ThreadingHTTPServer(("127.0.0.1", 8443), faux_site.Site)
+    c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    c.load_cert_chain("cert.pem", "cle.pem")
+    faux.socket = c.wrap_socket(faux.socket, server_side=True)
+    threading.Thread(target=faux.serve_forever, daemon=True).start()
+    nav("ouvrir", url="https://localhost:8443/mer")
+    time.sleep(4)
+    capture("certificat")
+    touches(CTRL, "W")
+    # un téléchargement
+    ici = pathlib.Path.home() / "Downloads" / "carte.zip"
+    ici.unlink(missing_ok=True)
+    nav("ouvrir", url=SITE + "/carte.zip")
+    time.sleep(1.8)
+    capture("telechargement")
+    touches(CTRL, "J")
+    capture("telechargements")
+    u.PostMessageW(fenetre(), 0x10, 0, 0)  # fermer maintenant l'arrêterait : on nous le demande
+    capture("fermer-quand-meme")
+    touches(ECHAP)
+    touches(CTRL, "J")
+    attendre("le fichier est là", lambda: ici.exists() and ici.stat().st_size == 8 << 20, 30)
+    assert session() == ["La Criée", "Observatoire"], session()
+    capture("telecharge")
+    touches(ECHAP)
+    # une extension, rangée comme si on l'avait ajoutée : elle change le titre des pages
+    cle = hashlib.sha512(b"essai").digest() * 4
+    ext = dossier() / "extensions" / "".join(chr(97 + x) for b in hashlib.sha256(cle).digest()[:16] for x in (b >> 4, b & 15))
+    ext.mkdir(parents=True)
+    (ext / "manifest.json").write_text(json.dumps({"manifest_version": 3, "name": "Majuscules", "description": "Met les titres en capitales.", "version": "1.0", "key": base64.b64encode(cle).decode(),
+                                                   "content_scripts": [{"matches": ["http://*/*"], "js": ["a.js"]}], "options_page": "o.html"}))
+    (ext / "a.js").write_text("document.title = document.title.toUpperCase()")
+    (ext / "o.html").write_text("<title>Reglages</title>Les réglages de Majuscules")
     # le téléphone et le PC
     nav("envoyer", url=SITE + "/mer", titre="La Criée")
     attendre("la page part sur le téléphone", lambda: "/mer" in (SORTIE / "nav-tel.txt").read_text())
@@ -123,8 +204,20 @@ try:
     subprocess.Popen([APPLI / "navigateur.exe"])
     attendre("la fenêtre revient", fenetre)
     time.sleep(6)
-    assert session() == ["La Criée", "Observatoire"], session()
+    assert [t.title() for t in session()] == ["La Criée", "Observatoire"], session()
     capture("10-retrouve")
+    touches(0x74)  # F5
+    attendre("l'extension est à l'œuvre", lambda: "OBSERVATOIRE" in session(), 30)
+    r = ctypes.wintypes.RECT()
+    u.GetWindowRect(fenetre(), ctypes.byref(r))
+    u.SetCursorPos(r.right - 36, r.top + 60)
+    for e in (2, 4):
+        u.mouse_event(e, 0, 0, 0, 0)
+    capture("menu")
+    touches(TAB)  # Extensions
+    touches(ENTREE)
+    capture("extensions")
+    touches(ECHAP)
     # Windows le propose comme navigateur par défaut
     with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"Software\RegisteredApplications") as k:
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, winreg.QueryValueEx(k, "Echo-navigateur")[0] + r"\URLAssociations") as a:

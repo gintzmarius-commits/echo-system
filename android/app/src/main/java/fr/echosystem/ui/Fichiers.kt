@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.echosystem.Arrivages
 import fr.echosystem.EchoService
 import fr.echosystem.Element
 import fr.echosystem.Fichiers
@@ -572,8 +573,8 @@ fun BoxScope.BarreTransferts(d: Decor, l: List<Transfert>) {
         }
         Column(Modifier.weight(1f, false).padding(horizontal = 12.dp)) {
             Texte(t.nom, style = Style.petit, graisse = FontWeight.SemiBold, lignes = 1)
-            Texte("${if (t.vers == "pc") "Vers ton PC" else "Depuis ton PC"}, ${poids(t.fait)} sur ${poids(t.total)}", style = Style.mini, couleur = couleurs.doux, lignes = 1)
+            Texte("${if (t.vers == "pc") "Vers ton PC" else if (t.de == "pc") "Depuis ton PC" else t.vers}, ${poids(t.fait)}${if (t.total > 0) " sur ${poids(t.total)}" else ""}${if (l.size > 1) ", ${l.size - 1} après" else ""}", style = Style.mini, couleur = couleurs.doux, lignes = 1)
         }
-        Icone(Icones.Croix, "Annuler", Modifier.touche { portee.tenter(a) { geste(a, "pc", "annuler", JSONObject().put("id", t.id)) } }.padding(16.dp), couleurs.doux, 20.dp)
+        Icone(Icones.Croix, "Annuler", Modifier.touche { if (t.de == "web") Arrivages.annuler(a, t) else portee.tenter(a) { geste(a, "pc", "annuler", JSONObject().put("id", t.id)) } }.padding(16.dp), couleurs.doux, 20.dp)
     }
 }

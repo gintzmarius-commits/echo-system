@@ -271,6 +271,7 @@ func (n *noyau) routesNavigation(mux *http.ServeMux) {
 			repondreJSON(w, v, err)
 		})
 	}
+	n.routesExtensions(route)
 	verrou := func(f func()) { n.nav.mu.Lock(); f(); n.nav.mu.Unlock() }
 	route("etat", func(pageOuverte, json.RawMessage) (e any, _ error) { verrou(func() { e = n.nav.etat() }); return })
 	route("visite", func(p pageOuverte, _ json.RawMessage) (any, error) {
