@@ -1,5 +1,6 @@
 Unicode true
 !include MUI2.nsh
+!include LogicLib.nsh
 Name "Echo-system"
 OutFile "..\out\Echo-system-Installation.exe"
 InstallDir "$PROGRAMFILES64\Echo-system"
@@ -42,22 +43,28 @@ Section
   SetRegView 64
   !insertmacro Fermer
   SetOutPath "$INSTDIR"
+  ${If} ${FileExists} "$INSTDIR\maps.exe" ; jusqu'à la 0.11, Echo-maps était dans la suite : c'est maintenant une appli à part (maps/pc)
+    Delete "$INSTDIR\maps.exe"
+    Delete "$SMPROGRAMS\Echo-maps.lnk"
+    Delete "$DESKTOP\Echo-maps.lnk"
+    ${If} ${FileExists} "$PROGRAMFILES64\Echo-maps\echo-maps.exe" ; déjà installée : ses raccourcis portent le même nom
+      CreateShortcut "$SMPROGRAMS\Echo-maps.lnk" "$PROGRAMFILES64\Echo-maps\echo-maps.exe"
+      CreateShortcut "$DESKTOP\Echo-maps.lnk" "$PROGRAMFILES64\Echo-maps\echo-maps.exe"
+    ${EndIf}
+  ${EndIf}
   File "..\out\echo-system.exe"
   File "..\out\messages.exe"
   File "..\out\contacts.exe"
   File "..\out\telephone.exe"
-  File "..\out\maps.exe"
   WriteUninstaller "$INSTDIR\desinstaller.exe"
   CreateShortcut "$SMPROGRAMS\Echo-system.lnk" "$INSTDIR\echo-system.exe"
   CreateShortcut "$SMPROGRAMS\Messages for Windows.lnk" "$INSTDIR\messages.exe"
   CreateShortcut "$SMPROGRAMS\Contacts for Windows.lnk" "$INSTDIR\contacts.exe"
   CreateShortcut "$SMPROGRAMS\Téléphone for Windows.lnk" "$INSTDIR\telephone.exe"
-  CreateShortcut "$SMPROGRAMS\Echo-maps.lnk" "$INSTDIR\maps.exe"
   CreateShortcut "$DESKTOP\Echo-system.lnk" "$INSTDIR\echo-system.exe"
   CreateShortcut "$DESKTOP\Messages for Windows.lnk" "$INSTDIR\messages.exe"
   CreateShortcut "$DESKTOP\Contacts for Windows.lnk" "$INSTDIR\contacts.exe"
   CreateShortcut "$DESKTOP\Téléphone for Windows.lnk" "$INSTDIR\telephone.exe"
-  CreateShortcut "$DESKTOP\Echo-maps.lnk" "$INSTDIR\maps.exe"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "Echo-system" '"$INSTDIR\echo-system.exe" --noyau'
   WriteRegStr HKLM "${CLE}" "DisplayName" "Echo-system"
   WriteRegStr HKLM "${CLE}" "DisplayVersion" "${VERSION}"
@@ -91,7 +98,6 @@ Section Uninstall
   Delete "$INSTDIR\messages.exe"
   Delete "$INSTDIR\contacts.exe"
   Delete "$INSTDIR\telephone.exe"
-  Delete "$INSTDIR\maps.exe"
   Delete "$INSTDIR\echo-mains-libres.exe"
   Delete "$INSTDIR\pose.txt"
   Delete "$INSTDIR\desinstaller.exe"
@@ -100,12 +106,10 @@ Section Uninstall
   Delete "$SMPROGRAMS\Messages for Windows.lnk"
   Delete "$SMPROGRAMS\Contacts for Windows.lnk"
   Delete "$SMPROGRAMS\Téléphone for Windows.lnk"
-  Delete "$SMPROGRAMS\Echo-maps.lnk"
   Delete "$DESKTOP\Echo-system.lnk"
   Delete "$DESKTOP\Messages for Windows.lnk"
   Delete "$DESKTOP\Contacts for Windows.lnk"
   Delete "$DESKTOP\Téléphone for Windows.lnk"
-  Delete "$DESKTOP\Echo-maps.lnk"
   DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "Echo-system"
   DeleteRegKey HKLM "${CLE}"
 SectionEnd

@@ -72,9 +72,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import fr.echosystem.Cartes
 import fr.echosystem.Fiche
 import fr.echosystem.Ligne
-import fr.echosystem.MapsActivity
 import fr.echosystem.Medias
 import fr.echosystem.Personne
 import fr.echosystem.Piece
@@ -313,7 +313,7 @@ fun PageContact(connu: Long, num: String) {
                 }
             }
             if (f.mails.isNotEmpty()) Carte { f.mails.forEachIndexed { i, m -> Donnee(if (i == 0) Icones.Mail else null, m.valeur, etiquetteMail(m), { a.lancer(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", m.valeur, null))) }, copier(m.valeur)) } }
-            if (f.adresses.isNotEmpty()) Carte { f.adresses.forEachIndexed { i, x -> Donnee(if (i == 0) Icones.Lieu else null, x.valeur, etiquetteAdresse(x), { a.startActivity(MapsActivity.ouvrir(a, "geo:0,0?q=" + Uri.encode(x.valeur))) }, copier(x.valeur)) } }
+            if (f.adresses.isNotEmpty()) Carte { f.adresses.forEachIndexed { i, x -> Donnee(if (i == 0) Icones.Lieu else null, x.valeur, etiquetteAdresse(x), { a.lancer(Cartes.montrer(a, "geo:0,0?q=" + Uri.encode(x.valeur))) }, copier(x.valeur)) } }
             if (f.anniversaire.isNotEmpty()) Carte { Donnee(Icones.Gateau, joliDate(f.anniversaire), "Anniversaire", {}, copier(f.anniversaire)) }
             if (f.note.isNotEmpty()) Carte { Donnee(Icones.Note, f.note, "Note", {}, copier(f.note)) }
             if (f.existe && f.modifiable) Carte { Choix(Icones.Poubelle, "Supprimer le contact", couleur = couleurs.rouge) { a.avec(*Activite.CONTACTS) { enlever = true } } }

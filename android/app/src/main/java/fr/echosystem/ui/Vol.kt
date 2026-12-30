@@ -1,6 +1,7 @@
 package fr.echosystem.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +16,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -65,4 +67,13 @@ fun rememberVol(ancre: Density.(Size) -> Rect): Vol {
     val e = LocalEntree.current
     val pile = LocalActivite.current.pile
     return remember(e) { Vol(e, pile, ancre) }
+}
+
+/** Une photo qui peut s'envoler vers la page suivante. Pendant ce temps, sa place reste vide : une seule photo à l'écran. */
+@Composable
+fun Modifier.envolable(vol: Any): Modifier {
+    val pile = LocalActivite.current.pile
+    val moi = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    DisposableEffect(vol) { onDispose { if (pile.photos[vol] === moi[0]) pile.photos.remove(vol) } }
+    return onGloballyPositioned { moi[0] = it; pile.photos[vol] = it }.graphicsLayer { alpha = if (pile.entrees.any { it.vol == vol && it.enVol }) 0f else 1f }
 }

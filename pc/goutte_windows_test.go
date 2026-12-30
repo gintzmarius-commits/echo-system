@@ -46,7 +46,7 @@ func TestGoutte(t *testing.T) {
 		return bytes.Clone(e.px)
 	}
 	fenetre := func() uintptr {
-		f, _, _ := pFindWindow.Call(uintptr(unsafe.Pointer(u16("EchoGoutte"))), 0)
+		f, _, _ := user32.NewProc("FindWindowW").Call(uintptr(unsafe.Pointer(u16("EchoGoutte"))), 0)
 		return f
 	}
 

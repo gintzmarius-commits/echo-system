@@ -1,6 +1,6 @@
-"""Joue les quatre services de la carte pour les essais automatiques, sans rien demander aux vrais : les carreaux, la recherche, les itinéraires et les fiches des lieux.
+"""Joue tous les services de la carte pour les essais automatiques, sans rien demander aux vrais : les carreaux, la recherche, les itinéraires, les fiches des lieux, les transports et les points relais.
 Le centre de Berlin vient des données d'essai de VersaTiles (© les contributeurs d'OpenStreetMap, ODbL), les lettres de Noto Sans (OFL)."""
-import gzip, http.server, json, math, pathlib, sys, urllib.parse, zipfile
+import datetime, gzip, http.server, json, math, pathlib, sys, urllib.parse, zipfile
 
 CARTE = zipfile.ZipFile(pathlib.Path(__file__).parent / "carte" / "berlin.zip")
 LIEUX = [  # nom, clé, valeur, rue, numéro, longitude, latitude, renseignements
@@ -68,6 +68,53 @@ def itineraire(d):
     return {"trip": {"status": 0, "units": "kilometers", "language": "fr-FR", "summary": s, "legs": [{"maneuvers": etapes, "summary": s, "shape": trace(pts)}]}}
 
 
+def quand(minutes, base=None):
+    """Une heure à partir de maintenant, comme l'écrit Transitous."""
+    return ((base or datetime.datetime.now(datetime.timezone.utc)) + datetime.timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+ARRETS = [("de_1", "Unter den Linden", 13.38880, 52.51704, ["BUS"]), ("de_2", "Unter den Linden", 13.38900, 52.51720, ["BUS"]), ("de_3", "Bahnhof Friedrichstraße", 13.38690, 52.52030, ["BUS", "REGIONAL_RAIL"]), ("de_4", "Karl-Liebknecht-Straße", 13.40530, 52.52000, ["TRAM"])]
+BUS = {"mode": "BUS", "displayName": "100", "routeShortName": "100", "routeColor": "95276E", "routeTextColor": "FFFFFF", "headsign": "Alexanderplatz"}
+TRAM = {"mode": "TRAM", "displayName": "M4", "routeShortName": "M4", "routeColor": "FFD500", "routeTextColor": "FFFFFF", "headsign": "Hackescher Markt"}
+TRAIN = {"mode": "REGIONAL_RAIL", "displayName": "TER 876543", "headsign": "876543", "tripTo": {"name": "Potsdam"}}
+
+
+def passages():
+    def un(ligne, prevu, retard=0, direct=True, **plus):
+        return {"realTime": direct, "cancelled": False, "tripCancelled": False, "pickupDropoffType": "NORMAL", **ligne, "place": {"name": "x", "lat": 0, "lon": 0, "departure": quand(prevu + retard + .3), "scheduledDeparture": quand(prevu + .3)}, **plus}
+    return {"stopTimes": [un(BUS, 3), un(TRAM, 2, 4), un(TRAIN, 11, direct=False), un(BUS, 14, tripCancelled=True, pickupDropoffType="NOT_ALLOWED"), un(BUS, 20, pickupDropoffType="NOT_ALLOWED"), un(BUS, 23), un(TRAM, 95)]}
+
+
+def voyages(q):
+    def lieu(k):
+        lat, lon = q[k][0].split(",")
+        return float(lon), float(lat)
+    a, b, debut = lieu("fromPlace"), lieu("toPlace"), 60 if "pageCursor" in q else 0
+
+    def morceau(de, vers, depart, duree, points, retard=0, **ligne):
+        return {"mode": "WALK", "from": {"name": de}, "to": {"name": vers}, "startTime": quand(depart), "endTime": quand(depart + duree), "scheduledStartTime": quand(depart - retard), "realTime": bool(ligne),
+                "distance": sum(metres(x, y) for x, y in zip(points, points[1:])), "legGeometry": {"points": trace(points), "precision": 6, "length": len(points)}, **ligne}
+    l = []
+    for n, (depart, retard) in enumerate(((2, 0), (12, 3), (22, 0))):
+        d = debut + depart
+        legs = [morceau("START", "Unter den Linden", d, 5, [a, ROUTE[2]]), morceau("Unter den Linden", "Karl-Liebknecht-Straße", d + 6, 9, ROUTE[2:6], retard, intermediateStops=[{}, {}, {}], **BUS)]
+        if n != 1:
+            legs.append(morceau("Karl-Liebknecht-Straße", "Alexanderplatz", d + 18, 4, ROUTE[5:8], intermediateStops=[], **TRAM))
+        fin = d + (22 if n != 1 else 15)
+        legs.append(morceau(legs[-1]["to"]["name"], "END", fin, 3, [ROUTE[7 if n != 1 else 5], b]))
+        l.append({"startTime": quand(d), "endTime": quand(fin + 3), "duration": 0, "transfers": len(legs) - 3, "id": "x", "legs": legs})
+    return {"itineraries": l, "direct": [], "nextPageCursor": "LATER|1", "previousPageCursor": ""}
+
+
+POSTE = {"results": [{"libelle_du_site": "BERLIN MITTE", "adresse": "12 UNTER DEN LINDEN", "code_postal": "10117", "localite": "BERLIN", "latitude": 52.51690, "longitude": 13.38400, "caracteristique_du_site": "Bureau de Poste"}]}
+SEMAINE = {j: [{"start": 480, "end": 1200}] for j in ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday")}
+MONDIAL = {"items": [
+    {"name": "FR1", "type": ["pok", "pop"], "location": {"longitude": 13.39200, "latitude": 52.51790}, "location_description_1": "TABAC DU PORT", "location_247": False, "opening_hours": None, "address": {"line1": "3 FRIEDRICHSTRASSE"}, "address_details": {"city": "BERLIN", "post_code": "10117"}, "operating_hours_extended": {"customer": SEMAINE}},
+    {"name": "FR2", "type": ["parcel_locker"], "location": {"longitude": 13.39700, "latitude": 52.51850}, "location_description_1": None, "location_247": True, "opening_hours": "24/7", "address": {"line1": "Am Lustgarten 1"}, "address_details": {"city": "Berlin", "post_code": "10178"}, "operating_hours_extended": {"customer": None}}]}
+CASIERS = {"elements": [{"type": "node", "id": 7, "lat": 52.51850, "lon": 13.39700, "tags": {"amenity": "parcel_locker", "brand": "Mondial Relay"}}, {"type": "node", "id": 1001, "lat": 52.51960, "lon": 13.38800, "tags": {"amenity": "parcel_locker", "brand": "Amazon Locker", "name": "Amazon Locker - Plume"}},
+                        {"type": "node", "id": 1002, "lat": 52.51600, "lon": 13.39100, "tags": {"post_office": "post_partner", "post_office:brand": "Vinted Go", "name": "Fleurs Linden", "shop": "florist"}}]}
+
+
 def carreau(chemin):
     """Certains carreaux d'essai taisent leur résolution, facultative dans la norme mais exigée par le moteur d'Android : on l'écrit."""
     b, o, i = gzip.decompress(CARTE.read(chemin)), b"", 0
@@ -110,6 +157,9 @@ class Service(http.server.BaseHTTPRequestHandler):
         except KeyError:
             return self.repondre(b"", code=204) if m[0] == "tiles" else self.repondre(b"", "application/x-protobuf")  # le vrai service a toutes les lettres
         print("carte :", self.path, self.headers.get("User-Agent"), flush=True)
+        autres = {"reverse-geocode": lambda: [{"type": "STOP", "id": i, "name": n, "lon": x, "lat": y, "modes": v} for i, n, x, y, v in ARRETS], "stoptimes": passages, "plan": lambda: voyages(q), "lines": lambda: POSTE, "points": lambda: MONDIAL}
+        if m[-1] in autres:
+            return self.repondre(json.dumps(autres[m[-1]]()).encode())
         if m[-1] in ("api", "reverse"):
             return self.repondre(json.dumps(chercher(q)).encode())
         self.repondre(b"{}", code=404)
@@ -119,6 +169,8 @@ class Service(http.server.BaseHTTPRequestHandler):
         print("carte :", self.path, d[:200], self.headers.get("User-Agent"), flush=True)
         if self.path.endswith("/route"):
             return self.repondre(json.dumps(itineraire(json.loads(d))).encode())
+        if "around" in urllib.parse.unquote(d):
+            return self.repondre(json.dumps(CASIERS).encode())
         n = int(urllib.parse.parse_qs(d)["data"][0].split("(")[1].split(")")[0])
         self.repondre(json.dumps({"elements": [{"type": "node", "id": n, "tags": LIEUX[n - 1000][7]}]}).encode())
 

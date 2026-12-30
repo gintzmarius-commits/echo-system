@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 
+	"echo-maps/commun"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
@@ -64,7 +65,7 @@ func (reglagesWindows) ecrire(appli string, v int) error {
 func ouvrirAppli(appli string) {
 	if err := windows.ShellExecute(0, u16("open"), u16(`shell:AppsFolder\`+appli), nil, nil, windows.SW_SHOWNORMAL); err != nil {
 		log.Printf("ouvrir %s : %v", appli, err)
-		if err := ouvrirLien("ms-actioncenter:"); err != nil {
+		if err := commun.OuvrirLien("ms-actioncenter:"); err != nil {
 			log.Print(err)
 		}
 	}

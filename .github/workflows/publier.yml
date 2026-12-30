@@ -11,8 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: L'APK porte bien notre signature
-        run: $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs publication/Echo-system.apk | tee /dev/stderr | grep -q 23a696225374ef0e832a86a5f38d5a3e041e501cbb46ea10aab3d865ea7de594
+      - name: Les APK portent bien notre signature
+        run: for a in system maps; do $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs publication/Echo-$a.apk | tee /dev/stderr | grep -q 23a696225374ef0e832a86a5f38d5a3e041e501cbb46ea10aab3d865ea7de594 || exit 1; done
       # Le fichier exact que l'utilisateur recevra, installé par-dessus celui qu'il a déjà.
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release download --pattern Echo-system.apk --output ancien.apk
@@ -24,7 +24,7 @@ jobs:
           arch: x86_64
           profile: pixel_7
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: mkdir -p captures; python3 -u scripts/essai_maj.py ancien.apk publication/Echo-system.apk 2>&1 | tee captures/essai.txt; grep -q 'TOUT EST BON' captures/essai.txt
+          script: mkdir -p captures; python3 -u scripts/essai_maj.py ancien.apk publication/Echo-system.apk publication/Echo-maps.apk 2>&1 | tee captures/essai.txt; grep -q 'TOUT EST BON' captures/essai.txt
       - if: always()
         run: |
           cd captures && git init -q -b captures-maj && git add -A
@@ -33,4 +33,4 @@ jobs:
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           V=$(cat VERSION)
-          gh release create "v$V" --target "$(cat publication/commit.txt)" --title "Echo-system $V" --notes-file NOUVEAUTES.md publication/Echo-system-Installation.exe publication/Echo-system.apk
+          gh release create "v$V" --target "$(cat publication/commit.txt)" --title "Echo-system $V" --notes-file NOUVEAUTES.md publication/Echo-{system,maps}-Installation.exe publication/Echo-{system,maps}.apk

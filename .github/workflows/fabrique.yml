@@ -26,8 +26,8 @@ jobs:
         with: { name: mains-libres, path: out }
       - uses: actions/setup-go@v5
         with: { go-version-file: pc/go.mod, cache-dependency-path: pc/go.sum }
-      - run: cd pc && go vet . && GOOS=windows go vet . && go test -race ./...
-      - run: sudo apt-get update -q && sudo apt-get install -yq nsis && pc/fabriquer.sh
+      - run: for d in maps/pc pc; do (cd $d && go vet ./... && GOOS=windows go vet ./... && go test -race ./...) || exit 1; done
+      - run: sudo apt-get update -q && sudo apt-get install -yq nsis && pc/fabriquer.sh && maps/pc/fabriquer.sh
       - uses: actions/upload-artifact@v4
         with: { name: pc, path: out/*.exe }
 
@@ -44,6 +44,8 @@ jobs:
           mkdir out
           cp android/app/build/outputs/apk/essai/app-essai.apk out/essai.apk
           cp android/app/build/outputs/apk/release/app-release.apk out/Echo-system.apk
+          cp maps/android/build/outputs/apk/essai/maps-essai.apk out/essai-maps.apk
+          cp maps/android/build/outputs/apk/release/maps-release.apk out/Echo-maps.apk
           cp $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/lib/apksigner.jar out/
       - uses: actions/upload-artifact@v4
         with: { name: android, path: out/* }
@@ -78,7 +80,7 @@ jobs:
           profile: pixel_7
           # « swiftshader_indirect » dessine mal les noms et les repères de la carte
           emulator-options: -no-window -gpu ${{ matrix.essai == 'maps' && 'swangle_indirect' || 'swiftshader_indirect' }} -noaudio -no-boot-anim -camera-back none ${{ matrix.essai == 'casque' && '-packet-streamer-endpoint default' || '' }}
-          script: python3 -u scripts/essai_${{ matrix.essai }}.py essai.apk 2>&1 | tee captures.txt; mkdir -p captures; mv captures.txt captures/${{ matrix.essai }}-essai.txt; grep -q 'TOUT EST BON' captures/${{ matrix.essai }}-essai.txt
+          script: python3 -u scripts/essai_${{ matrix.essai }}.py essai.apk essai-maps.apk 2>&1 | tee captures.txt; mkdir -p captures; mv captures.txt captures/${{ matrix.essai }}-essai.txt; grep -q 'TOUT EST BON' captures/${{ matrix.essai }}-essai.txt
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "captures-${{ matrix.essai }}", path: captures }
@@ -100,6 +102,7 @@ jobs:
           mkdir -p captures
           (cd pc && ECHO_IMAGES=../captures go test -v -run 'TestGoutte|TestBluetooth' . | tee ../captures/windows-go.txt)
           ./Echo-system-Installation.exe //S
+          ./Echo-maps-Installation.exe //S
           python -u scripts/essai_windows.py > captures/windows-essai.txt 2>&1 || true # pas de « tee » : après un échec, il attendrait l'appli restée ouverte
           cat captures/windows-essai.txt
           cp "$LOCALAPPDATA/Echo-system/journal.txt" captures/windows-journal.txt || true
@@ -130,7 +133,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: tout }
       - run: |
-          mkdir a && cd a && cp ../tout/pc/Echo-system-Installation.exe ../tout/android/Echo-system.apk ../tout/android/apksigner.jar .
+          mkdir a && cd a && cp ../tout/pc/Echo-{system,maps}-Installation.exe ../tout/android/Echo-{system,maps}.apk ../tout/android/apksigner.jar .
           echo "${{ github.sha }}" > commit.txt
           git init -q -b a-signer && git add -A
           git -c user.name=fabrique -c user.email=fabrique@users.noreply.github.com commit -qm "Fichiers de ${{ github.sha }}"
