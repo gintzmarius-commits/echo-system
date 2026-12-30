@@ -6,7 +6,7 @@ from android import adb, capture, ouvrir, retour, toucher, voir
 SORTIE = pathlib.Path("captures")
 SORTIE.mkdir(exist_ok=True)
 BASE = "/data/data/fr.echosystem/databases"
-avant, apres = sys.argv[1:]
+avant, apres, maps = sys.argv[1:]
 
 adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
 adb("shell", "settings", "put", "global", "heads_up_notifications_enabled", "0")  # une notification cacherait la liste
@@ -36,6 +36,12 @@ try:
         ouvrir(activite)
         voir(titre)
         capture(SORTIE, f"{i + 4}-{titre.lower()}")
+    # l'appli publiée ne connaît pas les faux services : coupée du réseau, elle ne demande rien aux vrais. On regarde seulement qu'elle s'ouvre.
+    adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
+    adb("install", "-g", maps)
+    ouvrir("fr.echosystem.maps/.MapsActivity")
+    voir("Chercher un lieu, une adresse", 40)
+    capture(SORTIE, "7-maps")
     print("version :", adb("shell", "dumpsys package fr.echosystem | grep versionName").decode().strip())
     plante = adb("shell", "logcat", "-d", "-b", "crash").decode()
     assert "fr.echosystem" not in plante, plante

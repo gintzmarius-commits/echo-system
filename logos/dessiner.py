@@ -1,102 +1,238 @@
-"""Dessine les logos de la suite (relief doux, ombres légères) et les exporte pour Android, Windows et l'interface du PC.
+"""Les logos de la suite : un symbole violet, à plat, en deux couches, sur une tuile blanche.
 
-    python3 logos/dessiner.py        (demande playwright et pillow)
+La couche du fond est foncée. Celle de devant fond du lilas au violet, et s'éclaircit là où elle recouvre l'autre, comme un verre dépoli.
+
+    pip install numpy scipy pillow cairocffi svgpathtools
+    python3 logos/dessiner.py
 """
-import io, pathlib, sys
+import math, pathlib
+import cairocffi as cairo
+import numpy as np
 from PIL import Image
-from playwright.sync_api import sync_playwright
+from scipy.ndimage import distance_transform_edt as distance, gaussian_filter as flou
+from svgpathtools import parse_path
 
 ICI = pathlib.Path(__file__).parent
 RACINE = ICI.parent
-
-# Le relief : volume clair en haut, creux en bas, filet de lumière sur l'arête, ombre portée douce.
-# Chaque symbole a deux couches : une de verre derrière, une pleine devant.
-FILTRES = """
-<filter id="devant" x="-30%" y="-30%" width="160%" height="170%" color-interpolation-filters="sRGB">
-  <feFlood flood-color="#fff" result="inv0"/><feComposite in="inv0" in2="SourceAlpha" operator="out" result="inv"/>
-  <feOffset in="inv" dy="22"/><feGaussianBlur stdDeviation="16" result="h"/><feComposite in="h" in2="SourceAlpha" operator="in" result="haut"/>
-  <feOffset in="inv" dy="-30"/><feGaussianBlur stdDeviation="26" result="b0"/><feFlood flood-color="var(--creux)" flood-opacity=".55"/><feComposite in2="b0" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="bas"/>
-  <feOffset in="inv" dy="5"/><feGaussianBlur stdDeviation="2.5" result="a0"/><feComposite in="a0" in2="SourceAlpha" operator="in" result="arete"/>
-  <feOffset in="SourceAlpha" dy="26"/><feGaussianBlur stdDeviation="24" result="o1"/><feFlood flood-color="var(--ombre)" flood-opacity=".42"/><feComposite in2="o1" operator="in" result="ombre"/>
-  <feOffset in="SourceAlpha" dy="6"/><feGaussianBlur stdDeviation="6" result="o2"/><feFlood flood-color="var(--ombre)" flood-opacity=".28"/><feComposite in2="o2" operator="in" result="contact"/>
-  <feMerge><feMergeNode in="ombre"/><feMergeNode in="contact"/><feMergeNode in="SourceGraphic"/><feMergeNode in="bas"/><feMergeNode in="haut"/><feMergeNode in="arete"/></feMerge>
-</filter>
-<filter id="derriere" x="-30%" y="-30%" width="160%" height="170%" color-interpolation-filters="sRGB">
-  <feFlood flood-color="#fff" result="inv0"/><feComposite in="inv0" in2="SourceAlpha" operator="out" result="inv"/>
-  <feOffset in="inv" dy="7"/><feGaussianBlur stdDeviation="5" result="a0"/><feComposite in="a0" in2="SourceAlpha" operator="in" result="arete"/>
-  <feOffset in="inv" dy="-6"/><feGaussianBlur stdDeviation="9" result="b0"/><feFlood flood-color="#fff" flood-opacity=".5"/><feComposite in2="b0" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="bas"/>
-  <feOffset in="SourceAlpha" dy="16"/><feGaussianBlur stdDeviation="16" result="o1"/><feFlood flood-color="var(--ombre)" flood-opacity=".3"/><feComposite in2="o1" operator="in"/><feComposite in2="SourceAlpha" operator="out" result="ombre"/>
-  <feComponentTransfer in="SourceGraphic" result="corps"><feFuncA type="linear" slope=".42"/></feComponentTransfer>
-  <feMerge><feMergeNode in="ombre"/><feMergeNode in="corps"/><feMergeNode in="bas"/><feMergeNode in="arete"/></feMerge>
-</filter>"""
-
-BULLE = "M512 262c-154 0-278 101-278 226 0 72 41 136 105 177-3 39-20 73-45 99-7 8-1 20 10 19 62-5 115-28 157-64 17 2 34 3 51 3 154 0 278-103 278-234S666 262 512 262z"
-COMBINE = "M389 268c-17-31-55-43-86-26l-31 17c-41 23-61 71-49 117 57 218 183 344 401 401 46 12 94-8 117-49l17-31c17-31 5-69-26-86l-83-46c-29-16-65-8-84 19l-20 28c-9 13-26 17-40 9-52-30-92-70-122-122-8-14-4-31 9-40l28-20c27-19 35-55 19-84z"
-
-LOGOS = {
-    "messages": dict(
-        haut="#5cb0ff", bas="#0a5be0", creux="#8fb4e8", ombre="#042a75", plein="#ffffff", pleinbas="#eaf3ff",
-        derriere=f'<g transform="translate(118 -92) translate(512 512) scale(-.74 .74) translate(-512 -512)"><path d="{BULLE}" fill="#fff"/></g>',
-        devant=f'<g transform="translate(-34 40) translate(512 512) scale(.88) translate(-512 -512)"><path d="{BULLE}" fill="url(#plein)"/></g>'),
-    "telephone": dict(
-        haut="#5fe08a", bas="#0a9a45", creux="#93d3aa", ombre="#02441d", plein="#ffffff", pleinbas="#eafff1",
-        derriere='<g fill="none" stroke="#fff" stroke-width="58" stroke-linecap="round"><path d="M560 372a126 126 0 0 1 92 92"/><path d="M582 246a254 254 0 0 1 196 196"/></g>',
-        devant=f'<path d="{COMBINE}" fill="url(#plein)"/>'),
-    "contacts": dict(
-        haut="#ffc65c", bas="#f0640c", creux="#edb98a", ombre="#7a2c00", plein="#ffffff", pleinbas="#fff4e6",
-        derriere='<g transform="translate(136 -26) translate(512 512) scale(.84) translate(-512 -512)" fill="#fff"><circle cx="512" cy="384" r="124"/><path d="M512 548c-138 0-236 78-250 188-4 32 20 58 52 58h396c32 0 56-26 52-58-14-110-112-188-250-188z"/></g>',
-        devant='<g transform="translate(-42 22)" fill="url(#plein)"><circle cx="512" cy="372" r="126"/><path d="M512 540c-142 0-244 80-258 194-4 33 20 60 53 60h410c33 0 57-27 53-60-14-114-116-194-258-194z"/></g>'),
-    "echo": dict(
-        haut="#ffffff", bas="#d3e3f7", creux="#063a94", ombre="#0b3f8f", plein="#58adff", pleinbas="#0a58d8",
-        derriere='<g fill="none" stroke="#2f86ee" stroke-width="44"><circle cx="446" cy="574" r="268"/></g>',
-        devant='<path d="M556 408c28 22 56 0 70-34a118 118 0 1 1 92 138c-50 0-98 22-106 70a206 206 0 1 1-56-174z" fill="url(#plein)"/>'),
-}
+N = 1024
+yy, xx = np.mgrid[0:N, 0:N] + .5
+LILAS, VIF, VIOLET, FONCE = "#ecb4ff", "#a566ff", "#7438f6", "#4a20da"
 
 
-def svg(l, fond, forme):
-    """fond : dessiner la couleur ; forme : carré arrondi (Windows) ou pleine surface (Android)."""
-    f = ""
-    if fond:
-        f = '<rect width="1024" height="1024" fill="url(#fond)"/><rect width="1024" height="1024" fill="url(#lueur)"/>'
-    corps = f'<g filter="url(#derriere)">{l["derriere"]}</g><g filter="url(#devant)">{l["devant"]}</g>'
-    if forme:
-        c = "M512 0C868 0 1024 156 1024 512S868 1024 512 1024 0 868 0 512 156 0 512 0z"
-        f = (f'<clipPath id="c"><path d="{c}"/></clipPath><g clip-path="url(#c)">{f}{corps}'
-             f'<path d="{c}" fill="none" stroke="url(#bord)" stroke-width="22"/></g>')
-        corps = ""
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" style="--creux:{l['creux']};--ombre:{l['ombre']}"><defs>{FILTRES}
-<linearGradient id="fond" x2="0" y2="1"><stop stop-color="{l['haut']}"/><stop offset="1" stop-color="{l['bas']}"/></linearGradient>
-<radialGradient id="lueur" cx=".3" cy="0" r=".9"><stop stop-color="#fff" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-<linearGradient id="bord" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".75"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset=".8" stop-color="{l['ombre']}" stop-opacity="0"/><stop offset="1" stop-color="{l['ombre']}" stop-opacity=".3"/></linearGradient>
-<linearGradient id="plein" x2="0" y2="1"><stop stop-color="{l['plein']}"/><stop offset="1" stop-color="{l['pleinbas']}"/></linearGradient></defs>{f}{corps}</svg>"""
+# ---- Les formes : de 0 (dehors) à 1 (dedans), sur 1024 points
+
+def forme(*dessins):
+    s = cairo.ImageSurface(cairo.FORMAT_A8, N * 3, N * 3)
+    c = cairo.Context(s)
+    c.scale(3, 3)
+    c.set_line_join(cairo.LINE_JOIN_ROUND)
+    for dessin in dessins:
+        dessin(c)
+    a = np.frombuffer(s.get_data(), np.uint8).reshape(N * 3, s.get_stride())[:, :N * 3]
+    return np.asarray(Image.fromarray(a.copy()).resize((N, N), Image.BOX)) / 255
+
+
+def cadre(cx, cy, l, h, r, trait=0):
+    """Un rectangle arrondi, plein ou d'une certaine épaisseur. r : un rayon, ou quatre (haut gauche, haut droite, bas droite, bas gauche)."""
+    a, b, d, e = (r,) * 4 if np.isscalar(r) else r
+    x, y, p = cx - l / 2, cy - h / 2, math.pi / 2
+
+    def dessin(c):
+        c.new_path()
+        c.arc(x + a, y + a, a, 2 * p, 3 * p)
+        c.arc(x + l - b, y + b, b, -p, 0)
+        c.arc(x + l - d, y + h - d, d, 0, p)
+        c.arc(x + e, y + h - e, e, p, 2 * p)
+        c.close_path()
+        c.set_line_width(trait)
+        c.stroke() if trait else c.fill()
+    return dessin
+
+
+def trace(d, echelle=1., dx=0., dy=0., trait=0.):
+    """Un tracé SVG, rempli et épaissi."""
+    def dessin(c):
+        c.new_path()
+        for morceau in parse_path(d):
+            for t in np.linspace(0, 1, 60, endpoint=False):
+                z = morceau.point(t)
+                c.line_to(z.real * echelle + dx, z.imag * echelle + dy)
+        c.close_path()
+        c.set_line_width(trait)
+        c.fill_preserve()
+        c.stroke()
+    return dessin
+
+
+def adoucir(f, r):
+    """Arrondit les angles rentrants d'une forme, sans toucher aux autres."""
+    return np.maximum(f, np.clip(distance(distance(f < .5) <= r) - r, 0, 1))
+
+
+# ---- Les couleurs, mélangées dans OKLab : un fondu ne passe jamais par du gris
+
+M1 = np.array([[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566], [.0883024619, .2817188376, .6299787005]])
+M2 = np.array([[.2104542553, .793617785, -.0040720468], [1.9779984951, -2.428592205, .4505937099], [.0259040371, .7827717662, -.808675766]])
+
+
+def lab(hexa):
+    c = np.array([int(hexa[i:i + 2], 16) for i in (1, 3, 5)]) / 255
+    return M2 @ np.cbrt(M1 @ np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4))
+
+
+def rvb(couleurs):
+    c = np.clip((couleurs @ np.linalg.inv(M2).T) ** 3 @ np.linalg.inv(M1).T, 0, 1)
+    return np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
+
+
+def fondu(x0, y0, x1, y1, *arrets):
+    """Un dégradé d'un point à l'autre. arrets : (place de 0 à 1, couleur)."""
+    dx, dy = x1 - x0, y1 - y0
+    t = ((xx - x0) * dx + (yy - y0) * dy) / (dx * dx + dy * dy)
+    c = np.array([lab(h) for _, h in arrets])
+    return np.stack([np.interp(t, [a for a, _ in arrets], c[:, i]) for i in range(3)], -1)
+
+
+def lueur(fond, couleur, force):
+    return fond + (lab(couleur) - fond) * np.clip(force, 0, 1)[..., None]
+
+
+def poser(*calques):
+    """(couleurs, forme), de l'arrière vers l'avant."""
+    c, a = np.zeros((N, N, 3)), np.zeros((N, N, 1))
+    for couleurs, f in calques:
+        f = f[..., None]
+        n = f + a * (1 - f)
+        c, a = (rvb(couleurs) * f + c * a * (1 - f)) / np.maximum(n, 1e-6), n
+    grain = (np.random.default_rng(1).random((N, N, 1)) - .5) / 255  # invisible : il évite les bandes dans les fondus
+    return Image.fromarray((np.clip(np.concatenate([c + grain, a], -1), 0, 1) * 255 + .5).astype(np.uint8))
+
+
+BLANC = np.broadcast_to(lab("#ffffff"), (N, N, 3))
+
+
+# ---- Les symboles
+
+def echo():
+    """Deux carrés passés l'un dans l'autre : deux appareils reliés."""
+    a, b = forme(cadre(412, 612, 340, 340, 104, 92)), forme(cadre(612, 412, 340, 340, 104, 92))
+    croise = lambda p: np.exp(-((xx - p) ** 2 + (yy - p) ** 2) / (2 * 84 ** 2))
+    c1, c2 = croise(442), croise(582)
+    fa = lueur(fondu(260, 420, 560, 830, (0, "#8443fb"), (1, FONCE)), "#c58cff", c2 * .95)
+    fb = lueur(fondu(560, 196, 680, 628, (0, LILAS), (.5, "#a868ff"), (1, "#7a3cf8")), "#e6bcff", c1 * .95)
+    # chacun passe devant l'autre une fois
+    return Image.composite(poser((fa, a), (fb, b)), poser((fb, b), (fa, a)), Image.fromarray(((c1 > c2) * 255).astype(np.uint8)))
+
+
+def messages():
+    bulle = forme(cadre(512, 474, 612, 462, 168))
+    pointe = forme(trace("M206 470V784C206 826 256 846 287 818C346 762 404 718 492 705L560 470Z"))
+    couleur = fondu(512, 243, 512, 705, (0, LILAS), (.45, VIF), (.8, "#7d42fb"), (1, VIOLET))
+    return poser((fondu(206, 560, 206, 840, (0, "#7d45fa"), (1, "#6630ee")), pointe),
+                 (lueur(couleur, "#b67aff", flou(pointe * (1 - bulle), 60) * 1.5), bulle),
+                 (BLANC, forme(cadre(512, 416, 316, 58, 29), cadre(446, 532, 184, 58, 29))))
+
+
+# Le combiné de Lucide, dans un carré de 24.
+TEL = "M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384z"
+
+
+def telephone():
+    """Le combiné d'un seul tenant : un seul fondu, d'un bout à l'autre."""
+    u = 25.5
+    g = lambda v: 214 + v * u
+    return poser((lueur(fondu(g(3), g(1), g(20), g(21), (0, LILAS), (.3, "#b070ff"), (.62, "#8445fc"), (1, VIOLET)),
+                        "#c48cff", np.exp(-((xx - g(22)) ** 2 + (yy - g(16)) ** 2) / (2 * 120 ** 2)) * .55), adoucir(forme(trace(TEL, u, g(0), g(0) - 16, 56)), 60)))
+
+
+def contacts():
+    tete, corps = forme(cadre(512, 340, 284, 284, 142)), forme(cadre(512, 692, 560, 316, (216, 216, 104, 104)))
+    return poser((lueur(fondu(0, 534, 0, 850, (0, "#a05eff"), (.5, "#7539f6"), (1, FONCE)), "#e2b0ff", flou(tete, 62) * 2.6), corps),
+                 (fondu(0, 198, 0, 482, (0, LILAS), (.55, "#b678ff"), (1, "#9152ff")), tete))
+
+
+def pay():
+    """Une carte : un seul fondu, la bande à peine plus foncée que lui."""
+    carte = forme(cadre(512, 512, 640, 444, 104))
+    couleur = fondu(0, 290, 0, 734, (0, LILAS), (.45, VIF), (.8, "#7d42fb"), (1, VIOLET))
+    return poser((couleur, carte),
+                 (fondu(192, 0, 832, 0, (0, "#a566ff"), (1, "#7d42fb")), carte * ((yy > 392) & (yy < 466))),
+                 (BLANC, forme(cadre(346, 610, 150, 54, 27))))
+
+
+def maps():
+    """Un repère planté dans un bout de carte."""
+    sol = forme(trace("M512 566L846 716L512 866L178 716Z", trait=88))
+    pointe = forme(trace("M512 744C446 664 330 552 330 408C330 306 412 226 512 226C612 226 694 306 694 408C694 552 578 664 512 744Z", trait=36))
+    return poser((lueur(fondu(178, 0, 846, 0, (0, "#7d45fa"), (1, FONCE)), "#d9a6ff", flou(pointe, 44) * 1.9), sol),
+                 (fondu(512, 208, 512, 760, (0, LILAS), (.45, VIF), (.8, "#7d42fb"), (1, VIOLET)), pointe),
+                 (BLANC, forme(cadre(512, 402, 150, 150, 75))))
+
+
+def fichiers():
+    """Un dossier : le dos foncé avec son onglet, la face devant, et le bout d'une feuille entre les deux."""
+    dos = forme(trace("M236 300H428C452 300 466 306 482 322L520 360H788V700H236Z", trait=88))
+    feuille = forme(cadre(512, 460, 440, 250, 48))
+    face = forme(cadre(512, 612, 640, 372, (92, 92, 116, 116)))
+    return poser((lueur(fondu(0, 256, 0, 600, (0, "#7d45fa"), (1, FONCE)), "#d9a6ff", flou(face, 40) * .9), dos),
+                 (fondu(0, 335, 0, 430, (0, "#ffffff"), (1, "#ecd6ff")), feuille),
+                 (fondu(512, 426, 512, 798, (0, LILAS), (.42, VIF), (.8, "#7d42fb"), (1, VIOLET)), face),
+                 (BLANC, forme(cadre(512, 708, 190, 54, 27))))
+
+
+def galerie():
+    """Deux photos l'une sur l'autre. Celle de devant montre un soleil et des collines."""
+    dessous = forme(cadre(592, 424, 484, 420, 112))
+    dessus = forme(cadre(448, 590, 540, 440, 116))
+    collines = forme(trace("M150 830L366 588L486 716L572 632L760 830Z", trait=56)) * dessus
+    return poser((lueur(fondu(700, 214, 760, 634, (0, "#8a4bfc"), (1, FONCE)), "#dcaaff", flou(dessus, 46) * 1.1), dessous),
+                 (fondu(448, 370, 448, 810, (0, LILAS), (.55, "#b272ff"), (1, VIF)), dessus),
+                 (fondu(0, 560, 0, 810, (0, "#8a4dfd"), (1, "#6a30ee")), collines),
+                 (BLANC, forme(cadre(566, 494, 104, 104, 52))))
+
+
+def navigateur():
+    """Un globe et ses méridiens. En bas, la barre blanche où l'on tape une adresse, là où elle est dans l'appli."""
+    globe = forme(cadre(512, 512, 604, 604, 302))
+    ellipse = lambda a: ((xx - 512) / a) ** 2 + ((yy - 512) / 302) ** 2
+    dedans = lambda a: np.clip((1 - np.sqrt(ellipse(a))) * a / 1.2 + .5, 0, 1) * globe
+    return poser((fondu(0, 210, 0, 814, (0, "#8a4dfd"), (1, FONCE)), globe),
+                 (fondu(0, 210, 0, 814, (0, "#b97bff"), (.5, "#8f4ffd"), (1, "#6a30ee")), dedans(236)),
+                 (fondu(0, 210, 0, 814, (0, LILAS), (.42, "#bb7cff"), (.8, VIF), (1, "#8a4dfd")), dedans(120)),
+                 (BLANC, forme(cadre(512, 636, 366, 92, 46))))
+
+
+# ---- La tuile et les exports
+
+def tuile(s, echelle=1.):
+    """Blanche en haut, à peine violette en bas. echelle : la taille du symbole."""
+    y, x = np.abs((np.mgrid[0:N * 2, 0:N * 2] + .5) / N - 1)
+    f = Image.fromarray((255 + (np.array([238, 234, 250]) - 255) * np.broadcast_to(np.linspace(0, 1, N)[:, None, None], (N, N, 3))).astype(np.uint8)).convert("RGBA")
+    n = round(N * echelle)
+    d = (n - N) // 2
+    f.alpha_composite(s.resize((n, n), Image.LANCZOS).crop((d, d, d + N, d + N)))
+    f.putalpha(Image.fromarray(((x ** 4.6 + y ** 4.6 <= 1) * 255).astype(np.uint8)).resize((N, N), Image.BOX))
+    return f
 
 
 def main():
-    with sync_playwright() as pw:
-        nav = pw.chromium.launch(executable_path=sys.argv[1] if len(sys.argv) > 1 else None)
-        page = nav.new_page(viewport={"width": 1024, "height": 1024})
-
-        def image(s):
-            page.set_content(f'<body style="margin:0;background:none">{s}')
-            return Image.open(io.BytesIO(page.screenshot(omit_background=True))).convert("RGBA")
-
-        res = RACINE / "android/app/src/main/res"
-        (res / "drawable-xxxhdpi").mkdir(parents=True, exist_ok=True)
-        for nom, l in LOGOS.items():
-            entier = image(svg(l, True, True))
-            # Android : le symbole tient dans la zone sûre (66 des 108 dp), le fond est un dégradé à part.
-            symbole = image(svg(l, False, False)).resize((290, 290), Image.LANCZOS)
-            calque = Image.new("RGBA", (432, 432))
-            calque.alpha_composite(symbole, (71, 71))
-            calque.save(res / f"drawable-xxxhdpi/ic_{nom}.webp", quality=95, method=6)
-            (res / f"drawable/ic_{nom}_fond.xml").write_text(
-                f'<shape xmlns:android="http://schemas.android.com/apk/res/android">\n    <gradient android:angle="270" android:startColor="{l["haut"]}" android:endColor="{l["bas"]}" />\n</shape>\n')
-            if nom in ("echo", "messages"):
-                win = "echo-system" if nom == "echo" else nom
-                entier.resize((256, 256), Image.LANCZOS).save(RACINE / f"pc/winres/{win}.ico", sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)])
-                entier.resize((192, 192), Image.LANCZOS).save(RACINE / f"pc/ui/{nom}.png", optimize=False)
-            entier.resize((512, 512), Image.LANCZOS).save(ICI / f"{nom}.png")
-        nav.close()
+    for dessin in (echo, messages, telephone, contacts, pay, maps, fichiers, galerie, navigateur):
+        nom = dessin.__name__
+        s = dessin()
+        entier = tuile(s)
+        entier.resize((512, 512), Image.LANCZOS).save(ICI / f"{nom}.png")
+        # Android : le symbole tient dans la zone sûre (66 des 108 dp) ; le blanc est à part, dans ic_fond.xml.
+        calque = Image.new("RGBA", (432, 432))
+        calque.alpha_composite(s.resize((290, 290), Image.LANCZOS), (71, 71))
+        calque.save(RACINE / ("maps/commun/android/res" if nom == "maps" else "android/app/src/main/res") / f"drawable-xxxhdpi/ic_{nom}.webp", quality=95, method=6)
+        if nom == "pay":  # Echo-pay n'existe que sur le téléphone
+            continue
+        # Windows montre aussi ces logos en tout petit : le symbole y prend plus de place.
+        petit = tuile(s, 1.24)
+        tailles = [(petit if t <= 32 else entier).resize((t, t), Image.LANCZOS) for t in (256, 128, 64, 48, 32, 24, 16)]
+        tailles[0].save(RACINE / ("maps/pc/winres" if nom == "maps" else "pc/winres") / f"{'echo-system' if nom == 'echo' else nom}.ico", append_images=tailles[1:], sizes=[t.size for t in tailles])
+        if nom != "echo":
+            entier.resize((192, 192), Image.LANCZOS).save(RACINE / f"pc/ui/{nom}.png")
 
 
 main()

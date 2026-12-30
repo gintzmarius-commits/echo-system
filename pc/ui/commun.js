@@ -1,9 +1,11 @@
 // Ce que les fenêtres Messages, Contacts et Téléphone ont en commun.
 import { $, api } from "./base.js";
-import { NET, SORTIE, venir, partir, glisser, cadre, basculer } from "./mouvement.js";
+import { NET, SORTIE, venir, partir, glisser, cadre } from "./mouvement.js";
+import { bandeau, bandeauFixe, heure, joliNumero } from "./outils.js";
+
+export { bandeau, heure, joliNumero };
 
 export const tel = (m, p) => api("tel/" + m, p);
-export const heure = new Intl.DateTimeFormat("fr", { hour: "2-digit", minute: "2-digit" });
 const jourSemaine = new Intl.DateTimeFormat("fr", { weekday: "long" });
 const jourMois = new Intl.DateTimeFormat("fr", { day: "numeric", month: "short" });
 const jourAn = new Intl.DateTimeFormat("fr", { day: "numeric", month: "short", year: "numeric" });
@@ -13,10 +15,6 @@ export const sansAccent = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLow
 export const chiffres = (s) => s.replace(/\D/g, "");
 export const SUR_PLACE = { preventScroll: true }; // ce qui arrive en glissant est encore hors de l'écran : ne pas faire défiler la page vers lui
 export const estNumero = (s) => /^\+?[\d\s().-]{3,}$/.test(s);
-export const joliNumero = (n) => {
-  const d = n.replace(/[^\d+]/g, "").replace(/^\+33/, "0");
-  return /^0\d{9}$/.test(d) ? d.match(/../g).join(" ") : n;
-};
 // +33 6 12… et 06 12… sont le même numéro
 export const memeNumero = (a, b) => {
   const [x, y] = [chiffres(a), chiffres(b)];
@@ -54,18 +52,9 @@ export function deplacerChoix() {
   glisser(c, avant, NET);
 }
 
-let minuterie = 0, horsLigne = "";
-/** Une phrase en bas de la fenêtre. duree : en ms, sinon elle reste. */
-export function bandeau(t, duree = 0) {
-  clearTimeout(minuterie);
-  if (t) $("#bandeau").textContent = t;
-  basculer($("#bandeau"), !!t, { translate: "0 180px" });
-  if (t && duree) minuterie = setTimeout(() => bandeau(horsLigne), duree);
-}
 /** Dit ce qui manque quand le téléphone n'est pas là. e : l'état envoyé par le noyau. */
 export function direEtat(e) {
-  horsLigne = e.connecte ? "" : e.relie ? `${e.nom} n'est pas joignable. ${e.bt ? "Bluetooth allumé, et à côté ?" : "Même Wi-Fi que le PC ?"}` : "Relie un téléphone dans Echo-system.";
-  bandeau(horsLigne);
+  bandeauFixe(e.connecte ? "" : e.relie ? `${e.nom} n'est pas joignable. ${e.bt ? "Bluetooth allumé, et à côté ?" : "Même Wi-Fi que le PC ?"}` : "Relie un téléphone dans Echo-system.");
 }
 
 /** Le téléphone lance l'appel ; Téléphone for Windows montre où il en est. */

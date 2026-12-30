@@ -19,8 +19,10 @@ class Journal(private val ctx: Context) {
     val liste = MutableStateFlow<List<Appel>?>(null)
 
     fun ouvrir() { fond.post { charger() } }
+    /** Pour le PC : la liste, lue maintenant si elle ne l'a jamais été. */
+    fun lire(): List<Appel> { if (liste.value == null) charger(); return liste.value ?: error("Ouvre Téléphone sur ton smartphone et autorise le journal d'appels.") }
 
-    private fun charger() {
+    @Synchronized private fun charger() {
         if (!ctx.permis(Manifest.permission.READ_CALL_LOG)) return
         if (!observe) {
             observe = true

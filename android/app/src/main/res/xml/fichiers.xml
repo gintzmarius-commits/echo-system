@@ -1,4 +1,6 @@
 <!-- Ce que l'appli peut prêter à une autre : les pièces jointes en cours d'envoi, de partage ou d'ouverture. -->
 <paths>
     <cache-path name="echange" path="echange/" />
+    <!-- et un fichier choisi dans Fichiers ou Galerie, sur le téléphone ou sa carte mémoire -->
+    <root-path name="memoire" path="storage/" />
 </paths>

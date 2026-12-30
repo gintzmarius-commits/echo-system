@@ -48,6 +48,7 @@ import fr.echosystem.ServiceAppels
 import fr.echosystem.TelephoneActivity
 import fr.echosystem.joliNumero
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 
 private fun etat(a: AppelEnCours, maintenant: Long): String = when (a.etat) {
     Call.STATE_RINGING -> "Appel entrant"
@@ -67,6 +68,7 @@ fun EcranAppel(a: AppelActivity) {
     if (c != null) dernier = c
     // Plus d'appel : l'écran le dit une seconde, puis s'en va.
     LaunchedEffect(c == null) { if (c == null) { delay(1100); a.finishAndRemoveTask() } }
+    LaunchedEffect(Unit) { Appels.surPC.drop(1).collect { if (it) a.finishAndRemoveTask() } } // on vient de répondre sur le PC
     val vu = c ?: dernier ?: return
     val autre = appels.firstOrNull { it.appel !== vu.appel }
     val nom = remember(vu) { ServiceAppels.nomAppel(a, vu) }
@@ -93,7 +95,7 @@ fun EcranAppel(a: AppelActivity) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(bottom = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (autre != null) Row(Modifier.padding(top = 14.dp).touche { autre.appel.unhold() }.verre(d).padding(18.dp, 11.dp)) { Texte("${ServiceAppels.nomAppel(a, autre)} : en attente", style = Style.petit, lignes = 1) }
                 Spacer(Modifier.height(if (autre == null) 54.dp else 18.dp))
-                if (!clavier) Avatar(nom, photo, 138.dp, Modifier.arrivee(echelle = .6f), vu.conference, nuit = false)
+                if (!clavier) Avatar(nom, photo, 138.dp, Modifier.arrivee(y = (-260).dp), vu.conference, nuit = false)
                 Texte(nom, Modifier.padding(start = 24.dp, top = 20.dp, end = 24.dp), Style.titre, lignes = 2, align = TextAlign.Center)
                 if (vu.num.isNotEmpty() && nom != joliNumero(vu.num)) Texte(joliNumero(vu.num), Modifier.padding(top = 2.dp), couleur = Color(0xC8FFFFFF))
                 Texte(if (c == null) "Appel terminé" else etat(vu, maintenant), Modifier.padding(top = 6.dp), Style.nom, Color(0xC8FFFFFF))
@@ -104,15 +106,15 @@ fun EcranAppel(a: AppelActivity) {
                     vu.sonne -> {
                         if (vu.num.isNotEmpty()) Row(Modifier.touche { reponses = true }.verre(d).padding(20.dp, 13.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Icone(Icones.Bulle, null, taille = 19.dp); Texte("Répondre par message", style = Style.petit) }
                         Row(Modifier.fillMaxWidth().padding(top = 34.dp), Arrangement.SpaceEvenly) {
-                            Gros(d, Icones.Raccrocher, "Refuser", couleurs.rouge) { Appels.raccrocher() }
-                            Gros(d, Icones.Appeler, "Répondre", couleurs.vert) { Appels.repondre() }
+                            Gros(d, Icones.Raccrocher, "Refuser", couleurs.rouge) { Appels.raccrocher(a) }
+                            Gros(d, Icones.Appeler, "Répondre", couleurs.vert) { Appels.repondre(a) }
                         }
                     }
                     else -> {
                         if (clavier) {
                             val sons = remember { Sons(a) }
                             DisposableEffect(Unit) { onDispose { sons.fermer() } }
-                            Touches(d) { t -> sons.jouer(t); vu.appel.playDtmfTone(t); vu.appel.stopDtmfTone() }
+                            Touches(d) { t -> sons.jouer(t); Appels.touche(t, vu.appel) }
                         } else Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
                                 Commande(d, if (son?.isMuted == true) Icones.MicroCoupe else Icones.Micro, "Micro", son?.isMuted == true) { Appels.micro(son?.isMuted != true) }
@@ -134,7 +136,7 @@ fun EcranAppel(a: AppelActivity) {
                         }
                         Row(Modifier.padding(top = 34.dp), Arrangement.spacedBy(26.dp), Alignment.CenterVertically) {
                             Spacer(Modifier.size(78.dp))
-                            Gros(d, Icones.Raccrocher, null, couleurs.rouge) { Appels.raccrocher() }
+                            Gros(d, Icones.Raccrocher, null, couleurs.rouge) { Appels.raccrocher(a) }
                             Box(Modifier.size(78.dp), Alignment.Center) { if (clavier) Texte("Masquer", Modifier.touche { clavier = false }.padding(10.dp), Style.petit) }
                         }
                     }
@@ -170,7 +172,7 @@ private fun Gros(d: Decor, icone: ImageVector, nom: String?, couleur: Color, cli
 
 @Composable
 private fun Commande(d: Decor, icone: ImageVector, nom: String, allume: Boolean, actif: Boolean = true, clic: () -> Unit) = Column(Modifier.width(78.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-    BoutonVerre(d, icone, nom, Modifier.arrivee(echelle = .5f), 72.dp, if (allume) Color(0xFF12151B) else if (actif) Color.White else Color(0x59FFFFFF), if (allume) Color.White.copy(alpha = .9f) else Color(0x1FFFFFFF), actif, clic = clic)
+    BoutonVerre(d, icone, nom, Modifier.arrivee(y = 240.dp), 72.dp, if (allume) Color(0xFF12151B) else if (actif) Color.White else Color(0x59FFFFFF), if (allume) Color.White.copy(alpha = .9f) else Color(0x1FFFFFFF), actif, clic = clic)
     Texte(nom, Modifier.padding(top = 8.dp), Style.mini, if (actif) couleurs.texte else couleurs.doux, 1, TextAlign.Center)
 }
 
@@ -184,6 +186,6 @@ private fun Cartes(a: AppelActivity, c: AppelEnCours, d: Decor) {
     }
     Column(Modifier.padding(horizontal = 24.dp).fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
         for (h in l) Box(Modifier.touche { Appels.choisirCarte(c, h) }.fillMaxWidth().height(58.dp).verre(d), Alignment.Center) { Texte(tm.getPhoneAccount(h)?.label?.toString() ?: "Carte SIM", style = Style.nom) }
-        BoutonPlein("Annuler", Modifier.fillMaxWidth(), couleurs.rouge) { Appels.raccrocher() }
+        BoutonPlein("Annuler", Modifier.fillMaxWidth(), couleurs.rouge) { Appels.raccrocher(a) }
     }
 }

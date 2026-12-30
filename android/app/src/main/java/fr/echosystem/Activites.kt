@@ -1,32 +1,52 @@
 package fr.echosystem
 
+import android.annotation.SuppressLint
+import android.app.SearchManager
 import android.app.role.RoleManager
+import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
+import android.provider.Settings
 import android.telecom.TelecomManager
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
 import fr.echosystem.ui.AccueilContacts
 import fr.echosystem.ui.AccueilEcho
+import fr.echosystem.ui.AccueilFichiers
+import fr.echosystem.ui.AccueilGalerie
 import fr.echosystem.ui.AccueilMessages
+import fr.echosystem.ui.AccueilNavigateur
+import fr.echosystem.ui.AccueilPay
 import fr.echosystem.ui.AccueilTelephone
 import fr.echosystem.ui.Activite
 import fr.echosystem.ui.EcranAppel
 import fr.echosystem.ui.Route
+import fr.echosystem.ui.dire
+import java.io.File
 
 class MessagesActivity : Activite() {
     @Composable override fun Accueil() = AccueilMessages()
@@ -42,9 +62,10 @@ class MessagesActivity : Activite() {
         recevoir(i)
     }
 
-    /** Écrire à ce numéro, ou envoyer ce qu'une autre appli partage. */
+    /** Écrire à ce numéro, ouvrir une conversation, ou envoyer ce qu'une autre appli partage. */
     private fun recevoir(i: Intent) {
         when (i.action) {
+            Echo.CONVERSATION -> app.boite.fils.value?.firstOrNull { it.id == i.getLongExtra("fil", 0) }?.let { f -> if ((pile.page as? Route.Conversation)?.fil?.id != f.id) pile.depuisLeDebut(Route.Conversation(f)) }
             Intent.ACTION_SENDTO -> {
                 val num = i.data?.schemeSpecificPart?.substringBefore('?') ?: ""
                 val texte = i.getStringExtra("sms_body") ?: ""
@@ -63,6 +84,148 @@ class MessagesActivity : Activite() {
 class ContactsActivity : Activite() {
     @Composable override fun Accueil() = AccueilContacts()
     override fun pret() = app.repertoire.liste.value != null || !permis(*CONTACTS)
+}
+
+class PayActivity : Activite() {
+    @Composable override fun Accueil() = AccueilPay()
+}
+
+/** Des fichiers pris dans un dossier, à poser dans un autre. [garder] : les copier. */
+class Tenus(val ou: String, val chemins: List<String>, val garder: Boolean)
+
+class FichiersActivity : Activite() {
+    /** Avance quand on a changé quelque chose : les pages relisent leur dossier. */
+    var version by mutableIntStateOf(0)
+    var tenus by mutableStateOf<Tenus?>(null)
+    val reglages by lazy { getSharedPreferences("fichiers", MODE_PRIVATE) }
+
+    @Composable override fun Accueil() = AccueilFichiers()
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        if (b == null) recevoir(intent)
+    }
+
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i)
+        recevoir(i)
+    }
+
+    /** Montre le dossier où un fichier vient d'arriver. */
+    private fun recevoir(i: Intent) {
+        val f = i.takeIf { it.action == MONTRER }?.getStringExtra("chemin")?.let(::File)?.parentFile ?: return
+        version++
+        pile.depuisLeDebut(Route.Dossier("tel", f.path, if (f.name == "Download") "Téléchargements" else f.name))
+    }
+
+    /** Depuis Android 11, c'est une page des réglages ; avant, une simple question. */
+    fun autoriser() { Fichiers.DEMANDE?.let { avec(*it) {} } ?: lancer(Fichiers.reglages(this)) }
+
+    companion object {
+        const val MONTRER = "fr.echosystem.MONTRER"
+        fun telechargements(c: Context): Intent = Intent(c, FichiersActivity::class.java).setAction(MONTRER).putExtra("chemin", File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), ".").path).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+}
+
+class GalerieActivity : Activite() {
+    /** Les photos de chaque appareil, « tel » et « pc », de la plus récente à la plus ancienne. */
+    val photos = mutableStateMapOf<String, List<Element>>()
+    /** Une photo qu'une autre appli demande à voir. */
+    var vue by mutableStateOf<Piece?>(null)
+    private var suite: () -> Unit = {}
+    private val jeter = registerForActivityResult(StartIntentSenderForResult()) { if (it.resultCode == RESULT_OK) suite() }
+
+    @Composable override fun Accueil() = AccueilGalerie()
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        if (b == null) recevoir(intent)
+    }
+
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i)
+        recevoir(i)
+    }
+
+    private fun recevoir(i: Intent) {
+        val u = i.data?.takeIf { i.action == Intent.ACTION_VIEW && it.scheme == "content" } ?: return
+        vue = Piece("$u", i.type ?: contentResolver.getType(u) ?: "image/jpeg")
+    }
+
+    /** Sans l'accès à tous les fichiers, c'est Android qui demande confirmation et qui met à sa corbeille. */
+    @RequiresApi(30)
+    fun jeter(l: List<Uri>, fait: () -> Unit) {
+        suite = fait
+        jeter.launch(IntentSenderRequest.Builder(MediaStore.createTrashRequest(contentResolver, l, true).intentSender).build())
+    }
+}
+
+class NavigateurActivity : Activite() {
+    val toile by lazy { Toile(this) }
+    var toutFermer by mutableStateOf(false)
+    /** Le favori tenu du doigt, sur l'accueil. */
+    var aRetirer by mutableStateOf<PageWeb?>(null)
+    var parDefaut by mutableStateOf(true)
+        private set
+    private var fichiers: ValueCallback<Array<Uri>>? = null
+    private val choix = registerForActivityResult(StartActivityForResult()) { r ->
+        val d = r.data?.takeIf { r.resultCode == RESULT_OK }
+        val l = d?.clipData?.let { c -> List(c.itemCount) { c.getItemAt(it).uri } } ?: listOfNotNull(d?.data)
+        // seulement ce qu'une autre appli prête : une page ne doit pas recevoir nos propres fichiers
+        fichiers?.onReceiveValue(l.filter { it.scheme == "content" && it.authority?.startsWith(packageName) != true }.toTypedArray().takeIf { it.isNotEmpty() })
+        fichiers = null
+    }
+    private val role = registerForActivityResult(StartActivityForResult()) { voirDefaut() }
+
+    @Composable override fun Accueil() = AccueilNavigateur()
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        if (b == null) recevoir(intent)
+    }
+
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i)
+        recevoir(i)
+    }
+
+    /** Un lien touché dans une autre appli, ou un texte à chercher. */
+    private fun recevoir(i: Intent) {
+        val u = when (i.action) {
+            Intent.ACTION_VIEW -> i.dataString?.takeIf(::pageSure)
+            Intent.ACTION_WEB_SEARCH -> i.getStringExtra(SearchManager.QUERY)?.takeIf(String::isNotBlank)?.let(toile.carnet::aller)
+            else -> null
+        } ?: return
+        while (pile.entrees.size > 1) pile.entrees.removeAt(pile.entrees.lastIndex)
+        toile.nouveau(u).externe = referrer?.host != packageName
+    }
+
+    override fun onResume() { super.onResume(); toile.reprise(); voirDefaut() }
+    override fun onPause() { super.onPause(); toile.pause() }
+    override fun onDestroy() { super.onDestroy(); if (isFinishing) toile.detruire() }
+
+    fun enLigne() = getSystemService(ConnectivityManager::class.java).activeNetwork != null
+
+    private fun voirDefaut() { parDefaut = packageManager.resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://exemple.fr")), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName }
+    fun devenirDefaut() {
+        if (Build.VERSION.SDK_INT >= 29) role.launch(getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_BROWSER))
+        else lancer(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+    }
+
+    fun partager(url: String, titre: String) = lancer(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url).putExtra(Intent.EXTRA_SUBJECT, titre), null))
+
+    /** Continuer cette page sur le PC. */
+    fun envoyer(p: PageWeb) {
+        check(EchoService.connecte) { "Ton PC n'est pas relié pour l'instant." }
+        app.boite.annoncer("nav", app.carnet.json().put("ouvrir", p.json()))
+    }
+
+    /** Une page demande des fichiers : on les prend dans Fichiers ou dans une autre appli. */
+    fun choisirFichiers(r: ValueCallback<Array<Uri>>, p: WebChromeClient.FileChooserParams): Boolean {
+        fichiers?.onReceiveValue(null)
+        fichiers = r
+        return runCatching { choix.launch(p.createIntent().putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE)) }.onFailure { fichiers = null; dire("Aucune appli ne sait choisir un fichier.") }.isSuccess
+    }
 }
 
 class TelephoneActivity : Activite() {
@@ -101,27 +264,53 @@ class TelephoneActivity : Activite() {
         role.launch(i)
     }
 
-    /** Xiaomi bloque l'écran d'appel par-dessus l'écran verrouillé tant qu'on ne l'a pas autorisé là. */
-    fun reglagesXiaomi() {
-        val i = Intent("miui.intent.action.APP_PERM_EDITOR").setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity").putExtra("extra_pkgname", packageName)
-        runCatching { startActivity(i) }.onFailure { ouvrirFiche() }
-    }
-
     companion object {
         fun clavier(c: Context) = Intent(c, TelephoneActivity::class.java).setAction(Intent.ACTION_DIAL)
     }
 }
 
 class EchoActivity : Activite() {
+    /** Ce qui manque pour relier le PC en Bluetooth. */
+    var bluetooth by mutableStateOf(Bluetooth.Etat.ABSENT)
+        private set
+    private val accord = registerForActivityResult(StartIntentSenderForResult()) { if (it.resultCode == RESULT_OK) Ecoute.relire() }
+    private val allumer = registerForActivityResult(StartActivityForResult()) { if (it.resultCode == RESULT_OK) relierBluetooth() }
+
     @Composable override fun Accueil() {
         var pc by remember { mutableStateOf(Reglages.pc(this)?.nom) }
         var connecte by remember { mutableStateOf(EchoService.connecte) }
+        var parBluetooth by remember { mutableStateOf(EchoService.parBluetooth) }
         DisposableEffect(Unit) {
-            val f = { ev: String, _: Any? -> if (ev == "telephone") runOnUiThread { pc = Reglages.pc(this@EchoActivity)?.nom; connecte = EchoService.connecte } }
+            val f = { ev: String, _: Any? -> if (ev == "telephone") runOnUiThread { pc = Reglages.pc(this@EchoActivity)?.nom; connecte = EchoService.connecte; parBluetooth = EchoService.parBluetooth; bluetooth = Bluetooth.etat(this@EchoActivity) } }
             app.boite.ecouter(f)
             onDispose { app.boite.oublier(f) }
         }
-        AccueilEcho(pc, connecte)
+        AccueilEcho(pc, connecte, parBluetooth)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        bluetooth = Bluetooth.etat(this)
+    }
+
+    /** L'autorisation, puis l'allumage, puis l'appairage : ce qui manque, dans l'ordre. Android montre lui-même le code à comparer. */
+    @SuppressLint("MissingPermission")
+    fun relierBluetooth() {
+        when (Bluetooth.etat(this)) {
+            Bluetooth.Etat.INTERDIT -> avec(*Bluetooth.PERMISSION) { relierBluetooth() }
+            Bluetooth.Etat.ETEINT -> allumer.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+            Bluetooth.Etat.A_APPAIRER -> if (Bluetooth.pc(this)?.createBond() == true) dire("Accepte le même code sur ton PC") else lancer(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+            else -> Unit
+        }
+    }
+
+    /** La goutte de verre à la place des bulles de toutes les applis, ou les bulles d'Android comme avant. */
+    fun bulles(verre: Boolean) {
+        Bulles.vouloir(this, verre)
+        val pc = Bluetooth.pc(this)
+        if (verre && pc != null && !Bulles.associe(this)) Bulles.associer(this, pc, { accord.launch(IntentSenderRequest.Builder(it).build()) }) { dire("Android n'a pas trouvé ton PC. Allume son Bluetooth, puis réessaie.") }
+        else Ecoute.relire()
+        autorisations++
     }
 }
 
@@ -131,13 +320,13 @@ class AppelActivity : ComponentActivity() {
         super.onCreate(b)
         SystemBarStyle.dark(android.graphics.Color.TRANSPARENT).let { enableEdgeToEdge(it, it) }
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
-        if (intent.action == "repondre") Appels.repondre()
+        if (intent.action == "repondre") Appels.repondre(this)
         setContent { EcranAppel(this) }
     }
 
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
-        if (i.action == "repondre") Appels.repondre()
+        if (i.action == "repondre") Appels.repondre(this)
     }
 
     override fun onStart() { super.onStart(); Appels.devant(true) }

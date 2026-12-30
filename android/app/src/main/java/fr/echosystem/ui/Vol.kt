@@ -1,6 +1,7 @@
 package fr.echosystem.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,11 +16,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.math.abs
 
 /**
  * Ce qui s'envole d'une page à l'autre : la photo d'une ligne s'ouvre en en-tête de conversation, le bouton du crayon en champ « À ».
@@ -46,9 +46,8 @@ class Vol(private val e: Entree<*>?, private val pile: Pile<*>, private val ancr
                 val n = ancre(this, size)
                 transformOrigin = TransformOrigin(n.center.x / size.width, n.center.y / size.height)
                 val z = 1f + (de.width / n.width - 1f) * v
-                val s = (abs(e.x.velocity) * .012f).coerceAtMost(.11f) // elle s'allonge dans le sens du vol
-                scaleX = z * (1f - s * .6f)
-                scaleY = z * (1f + s)
+                scaleX = z
+                scaleY = z
                 translationX = (de.center.x - r.left - n.center.x - e.largeur) * v
                 translationY = (de.center.y - r.top - n.center.y) * v
             }
@@ -70,8 +69,11 @@ fun rememberVol(ancre: Density.(Size) -> Rect): Vol {
     return remember(e) { Vol(e, pile, ancre) }
 }
 
-/** Une pièce qui n'accompagne pas la page : elle entre et sort par le bord le plus proche, à [x] et [y] de sa place. */
-fun Modifier.duBord(e: Entree<*>?, x: Dp = 0.dp, y: Dp = 0.dp): Modifier = if (e == null) this else graphicsLayer {
-    translationX = e.place * (x.toPx() - e.largeur)
-    translationY = e.place * y.toPx()
+/** Une photo qui peut s'envoler vers la page suivante. Pendant ce temps, sa place reste vide : une seule photo à l'écran. */
+@Composable
+fun Modifier.envolable(vol: Any): Modifier {
+    val pile = LocalActivite.current.pile
+    val moi = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    DisposableEffect(vol) { onDispose { if (pile.photos[vol] === moi[0]) pile.photos.remove(vol) } }
+    return onGloballyPositioned { moi[0] = it; pile.photos[vol] = it }.graphicsLayer { alpha = if (pile.entrees.any { it.vol == vol && it.enVol }) 0f else 1f }
 }

@@ -1,0 +1,149 @@
+"""Navigateur : un vrai Android (émulateur) et le noyau du PC, sur trois petits sites inventés."""
+import os, pathlib, subprocess, sys, time
+
+import faux_site
+from android import Film, adb, capture, ecrire, elements, fluidite, ouvrir, retour, toucher, voir
+from pc import api, attendre
+
+SORTIE = pathlib.Path("captures")
+SORTIE.mkdir(exist_ok=True)
+SITE = "http://10.0.2.2:8099"  # ce PC, vu de l'émulateur
+
+faux_site.servir()
+noyau = subprocess.Popen([os.path.abspath("pc/echo-system"), "--noyau"], env=dict(os.environ, ECHO_BT="0.0.0.0:47810"))
+
+
+def aller(adresse):
+    toucher("Chercher ou taper une adresse")
+    time.sleep(1.5)
+    ecrire(adresse)
+    adb("shell", "input", "keyevent", "ENTER")
+
+
+def nav(m, **p):
+    r = api("nav/" + m, p)
+    if isinstance(r, dict) and "erreur" in r:
+        raise SystemExit(f"ÉCHEC : {r['erreur']}")
+    return r
+
+
+try:
+    attendre("le noyau répond", lambda: api("etat")["pc"])
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+    adb("install", sys.argv[1])
+    for p in "READ_SMS SEND_SMS READ_CONTACTS WRITE_CONTACTS POST_NOTIFICATIONS".split():
+        adb("shell", "pm", "grant", "fr.echosystem", f"android.permission.{p}")
+    ouvrir("NavigateurActivity")
+    voir("On va où ?", 40)
+    capture(SORTIE, "01-vide")
+    ouvrir("EssaiActivity", "--es", "code", api("associer", {})["code"])
+    attendre("téléphone relié", lambda: api("etat")["connecte"])
+
+    # Une page, et rien de caché sous la barre.
+    ouvrir("NavigateurActivity")
+    toucher("Chercher ou taper une adresse")
+    time.sleep(1.5)
+    ecrire("10.0.2.2:8099/mer")
+    capture(SORTIE, "02-palette")
+    adb("shell", "input", "keyevent", "ENTER")
+    voir("Les bateaux rentrent*", 40)
+    time.sleep(3)
+    capture(SORTIE, "03-page")
+    toucher("Compris")
+    attendre("le bandeau du site se touche au-dessus de la barre", lambda: not any(e[0] == "Compris" for e in elements()))
+    attendre("le PC voit cet onglet", lambda: any(o["url"] == SITE + "/mer" for o in nav("etat")["lointain"]))
+
+    # On lit : la barre se ramasse. On remonte : elle revient.
+    with Film(SORTIE, "repli"):
+        for _ in range(2):
+            adb("shell", "input", "swipe", "540", "1700", "540", "900", "250")
+            time.sleep(.8)
+        capture(SORTIE, "04-repliee")
+        adb("shell", "input", "swipe", "540", "900", "540", "1500", "250")
+        time.sleep(1)
+    print("fluidité, page :", fluidite(lambda: [adb("shell", "input", "swipe", "540", "1700", "540", "700", "160") for _ in range(4)]))
+    adb("shell", "input", "swipe", "540", "900", "540", "1500", "250")
+    toucher("Menu")
+    voir("Continuer sur ton PC")
+    capture(SORTIE, "05-menu")
+    toucher("Favoris")
+    attendre("le favori est aussi sur le PC", lambda: [f["titre"] for f in nav("etat")["favoris"]] == ["La Criée"])
+    retour()
+
+    # Le PC continue cette page, et l'inverse.
+    nav("onglets", l=[{"url": SITE + "/velo", "titre": "Pignon"}, {"url": SITE + "/nuit", "titre": "Observatoire"}])
+    nav("favori", url=SITE + "/velo", titre="Pignon", oui=True)
+    nav("envoyer", url=SITE + "/nuit", titre="Observatoire")
+    voir("Ce soir, Jupiter*", 40)
+    capture(SORTIE, "06-du-pc")
+    time.sleep(5)
+
+    # Les onglets
+    with Film(SORTIE, "grille"):
+        toucher("Onglets")
+        voir("Onglet La Criée")
+        time.sleep(1)
+        capture(SORTIE, "07-grille")
+        toucher("Onglet La Criée")
+        time.sleep(2)
+    voir("Les bateaux rentrent*")
+    capture(SORTIE, "08-revenue")
+    n = voir("10.0.2.2")
+    with Film(SORTIE, "glisse"):
+        adb("shell", "input", "swipe", "760", str(n[2]), "240", str(n[2]), "420")
+        time.sleep(2)
+    voir("Ce soir, Jupiter*")
+    with Film(SORTIE, "tire"):
+        adb("shell", "input", "swipe", "540", str(n[2]), "540", "1200", "500")
+        time.sleep(2)
+    voir("Onglet Observatoire")
+    toucher("Nouvel onglet")
+    voir("Ouvert sur*")
+    capture(SORTIE, "09-accueil")
+    toucher("Pignon")
+    voir("Le tour de l'étang*", 40)
+    time.sleep(2)
+    capture(SORTIE, "10-velo")
+
+    # Ce que demandent les pages
+    toucher("Menu")
+    toucher("Chercher dans la page")
+    time.sleep(1)
+    ecrire("vent")
+    attendre("trouvé dans la page", lambda: any(e[0].endswith("sur 8") for e in elements()))
+    capture(SORTIE, "11-trouver")
+    toucher("Fermer la recherche")
+    for _ in range(6):
+        adb("shell", "input", "swipe", "540", "1700", "540", "500", "120")
+    time.sleep(2)
+    toucher("Réserver")
+    voir("Garder ta place sur le quai ?")
+    capture(SORTIE, "12-question")
+    toucher("D'accord")
+    toucher("Télécharger les horaires")
+    toucher("Télécharger")
+    attendre("téléchargé", lambda: subprocess.run(["adb", "shell", "ls /storage/emulated/0/Download/horaires.pdf"], capture_output=True).returncode == 0)
+    toucher("Ouvrir à part")
+    voir("Le tour de l'étang*", 40)
+    retour()
+    attendre("l'onglet ouvert par la page se referme", lambda: any(e[0] == "Réserver" for e in elements()))
+
+    # Un lien d'une autre appli, une adresse qui n'existe pas, l'historique
+    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-n", "fr.echosystem/.NavigateurActivity", "-d", "http://10.0.2.2:1/rien")
+    voir("Pas de réponse", 40)
+    capture(SORTIE, "13-faute")
+    toucher("Menu")
+    toucher("Historique")
+    voir("Aujourd'hui")
+    capture(SORTIE, "14-historique")
+    retour()
+    ouvrir("EchoActivity")
+    voir("Navigateur")
+    capture(SORTIE, "15-echo")
+    for n in ("repli", "grille", "glisse", "tire"):
+        subprocess.run(f"cd {SORTIE} && ffmpeg -loglevel error -i {n}.mp4 -vf 'fps=10,scale=216:-1,tile=9x4' -frames:v 1 film-{n}.png", shell=True)
+    print("TOUT EST BON")
+finally:
+    subprocess.run(f"adb logcat -d -v time | grep -E 'AndroidRuntime|Echo |chromium' | tail -80 > {SORTIE}/logcat.txt", shell=True)
+    capture(SORTIE, "fin")
+    noyau.kill()

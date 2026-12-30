@@ -3,25 +3,26 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/subtle"
 	"embed"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"html"
 	"io"
-	"io/fs"
 	"log"
 	"mime"
 	"net/http"
 	"net/url"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"echo-maps/commun"
 	qrcode "github.com/skip2/go-qrcode"
 )
 
@@ -37,18 +38,11 @@ var (
 	numeroSur  = regexp.MustCompile(`^[+\d\s().*#-]{0,40}$`)
 )
 
+var repondreJSON = commun.RepondreJSON
+
 type media struct {
 	id, typ string
 	b       []byte
-}
-
-func repondreJSON(w http.ResponseWriter, v any, err error) {
-	w.Header().Set("Content-Type", "application/json")
-	if err != nil {
-		w.WriteHeader(http.StatusBadGateway)
-		v = map[string]string{"erreur": err.Error()}
-	}
-	json.NewEncoder(w).Encode(v)
 }
 
 func imageQR(texte string) (string, error) {
@@ -57,9 +51,8 @@ func imageQR(texte string) (string, error) {
 }
 
 func (n *noyau) web() http.Handler {
-	pages, _ := fs.Sub(ui, "ui")
 	mux := http.NewServeMux()
-	mux.Handle("GET /", http.FileServerFS(pages))
+	mux.Handle("GET /", http.FileServerFS(commun.Pages(ui)))
 
 	mux.HandleFunc("GET /api/etat", func(w http.ResponseWriter, r *http.Request) { repondreJSON(w, n.etat(), nil) })
 
@@ -68,10 +61,16 @@ func (n *noyau) web() http.Handler {
 		ch := make(chan []byte, 32)
 		n.mu.Lock()
 		n.abonnes[ch] = true
+		if r.URL.Query().Get("app") == "navigateur" {
+			n.fenetresNav++
+		}
 		n.mu.Unlock()
 		defer func() {
 			n.mu.Lock()
 			delete(n.abonnes, ch)
+			if r.URL.Query().Get("app") == "navigateur" {
+				n.fenetresNav--
+			}
 			if r.URL.Query().Get("app") == "messages" {
 				n.lecture = false
 			}
@@ -121,15 +120,25 @@ func (n *noyau) web() http.Handler {
 
 	// Ouvre une autre fenêtre de la suite, ou la remet devant. num : à qui écrire.
 	mux.HandleFunc("POST /api/ouvrir", func(w http.ResponseWriter, r *http.Request) {
-		var p struct{ App, Num string }
-		if json.NewDecoder(r.Body).Decode(&p) != nil || titres[p.App] == "" || !numeroSur.MatchString(p.Num) {
+		var p struct{ App, Num, Chemin string }
+		err := json.NewDecoder(r.Body).Decode(&p)
+		if err == nil && p.App == "maps" {
+			repondreJSON(w, true, ouvrirMaps())
+			return
+		}
+		if err != nil || titres[p.App] == "" || !numeroSur.MatchString(p.Num) {
 			http.Error(w, "requête invalide", http.StatusBadRequest)
 			return
 		}
 		if p.Num != "" {
 			n.diffuser("ecrire", p.Num) // si Messages est déjà ouvert
 		}
-		err := lancer(p.App, "--num", p.Num)
+		if p.Chemin != "" && p.App == "fichiers" {
+			n.diffuser("montrer", p.Chemin)
+			err = lancer(p.App, "--chemin", p.Chemin)
+		} else {
+			err = lancer(p.App, "--num", p.Num)
+		}
 		if err != nil {
 			log.Print("ouverture : ", err)
 			err = fmt.Errorf("%s ne s'ouvre pas. Réinstalle Echo-system.", titres[p.App])
@@ -155,18 +164,83 @@ func (n *noyau) web() http.Handler {
 		repondreJSON(w, true, err)
 	})
 
-	mux.HandleFunc("POST /api/carte/{quoi}", func(w http.ResponseWriter, r *http.Request) {
-		var d demandeCarte
-		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&d) != nil {
+	n.routesNavigation(mux)
+	// Fichiers et Galerie : le même geste pour les deux appareils (fichiers.go).
+	mux.HandleFunc("POST /api/fichiers/{ou}/{m}", func(w http.ResponseWriter, r *http.Request) {
+		var g geste
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&g) != nil {
 			http.Error(w, "requête invalide", http.StatusBadRequest)
 			return
 		}
-		res, err := demanderCarte(r.PathValue("quoi"), d)
+		res, err := n.fichiers(r.Context(), r.PathValue("ou"), r.PathValue("m"), g)
 		repondreJSON(w, res, err)
+	})
+	mux.HandleFunc("GET /api/fichier/{ou}", n.servirFichier)
+	mux.HandleFunc("GET /api/vignette/{ou}", func(w http.ResponseWriter, r *http.Request) {
+		cote, _ := strconv.Atoi(r.URL.Query().Get("cote"))
+		de := n.appareils(rangement{})[r.PathValue("ou")]
+		if de == nil {
+			http.Error(w, "requête invalide", http.StatusBadRequest)
+			return
+		}
+		m, err := demanderA[morceau](r.Context(), de, "vignette", geste{Chemin: r.URL.Query().Get("chemin"), Cote: cote})
+		if err != nil || len(m.B) == 0 {
+			http.Error(w, "pas de vignette", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Header().Set("Cache-Control", "private, max-age=3600")
+		w.Write(m.B)
+	})
+	mux.HandleFunc("POST /api/transferer", func(w http.ResponseWriter, r *http.Request) {
+		var t transfert
+		err := json.NewDecoder(r.Body).Decode(&t)
+		var a *avance
+		if err == nil {
+			a, err = n.transferer(context.WithoutCancel(r.Context()), t, rangement{}) // il continue si on ferme la fenêtre
+		}
+		repondreJSON(w, a, err)
+	})
+	mux.HandleFunc("POST /api/annuler", func(w http.ResponseWriter, r *http.Request) {
+		var id string
+		err := json.NewDecoder(r.Body).Decode(&id)
+		n.annuler(id)
+		repondreJSON(w, true, err)
+	})
+	// Un fichier lâché dans la fenêtre depuis le bureau de Windows.
+	mux.HandleFunc("POST /api/deposer/{ou}", func(w http.ResponseWriter, r *http.Request) {
+		c, err := n.deposer(r)
+		repondreJSON(w, c, err)
+	})
+	mux.HandleFunc("POST /api/ouvrir-fichier", func(w http.ResponseWriter, r *http.Request) {
+		var p struct{ Ou, Chemin string }
+		err := json.NewDecoder(r.Body).Decode(&p)
+		if err == nil && p.Ou == "tel" {
+			p.Chemin, err = n.apporter(r.Context(), p.Chemin)
+		}
+		if err == nil && !filepath.IsAbs(p.Chemin) {
+			err = errors.New("chemin invalide")
+		}
+		if err == nil {
+			err = ouvrirFichierPC(p.Chemin)
+		}
+		repondreJSON(w, true, err)
+	})
+	mux.HandleFunc("POST /api/ouvert", func(w http.ResponseWriter, r *http.Request) {
+		var oui bool
+		err := json.NewDecoder(r.Body).Decode(&oui)
+		if err == nil {
+			n.mu.Lock()
+			n.cfg.Ouvert = oui
+			err = n.sauver()
+			n.mu.Unlock()
+			n.diffuser("etat", n.etat())
+		}
+		repondreJSON(w, true, err)
 	})
 
 	mux.HandleFunc("POST /api/bluetooth", func(w http.ResponseWriter, r *http.Request) {
-		repondreJSON(w, true, ouvrirLien("ms-settings:bluetooth"))
+		repondreJSON(w, true, commun.OuvrirLien("ms-settings:bluetooth"))
 	})
 
 	// Un lien reçu dans un message s'ouvre dans le navigateur, jamais dans nos fenêtres.
@@ -176,7 +250,7 @@ func (n *noyau) web() http.Handler {
 			http.Error(w, "lien refusé", http.StatusBadRequest)
 			return
 		}
-		repondreJSON(w, true, ouvrirLien(lien))
+		repondreJSON(w, true, commun.OuvrirLien(lien))
 	})
 
 	// Les fenêtres parlent directement au téléphone, le noyau ne garde aucun message.
@@ -255,17 +329,21 @@ func (n *noyau) web() http.Handler {
 	mux.HandleFunc("GET /api/piece/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if _, b, ok := piece(w, r); ok {
 			w.Header().Set("Content-Type", "application/octet-stream")
-			w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(r.URL.Query().Get("nom"))}))
+			w.Header().Set("Content-Disposition", dispositionDe(path.Base(r.URL.Query().Get("nom"))))
 			w.Write(b)
 		}
 	})
 
-	return n.proteger(mux)
+	return commun.Proteger("127.0.0.1:"+portLocal, n.cfg.Jeton, "", premierePage, mux)
+}
+
+func dispositionDe(nom string) string {
+	return mime.FormatMediaType("attachment", map[string]string{"filename": nom})
 }
 
 func (n *noyau) appeler(ctx context.Context, m string, p json.RawMessage) (json.RawMessage, error) {
 	n.mu.Lock()
-	s := n.session(m == "image" || len(p) > 20_000)
+	s := n.session(m == "image" || len(p) > 20_000 || m == "fichiers.lire" || m == "fichiers.galerie" || m == "fichiers.vignette")
 	n.mu.Unlock()
 	if s == nil {
 		return nil, errHorsLigne
@@ -275,37 +353,10 @@ func (n *noyau) appeler(ctx context.Context, m string, p json.RawMessage) (json.
 	return s.appeler(ctx, m, p)
 }
 
-// proteger : seules nos fenêtres ont le jeton. Un site web ou un autre utilisateur du PC n'a pas accès aux SMS.
-func (n *noyau) proteger(h http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Host != "127.0.0.1:"+portLocal {
-			http.Error(w, "interdit", http.StatusForbidden)
-			return
-		}
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Referrer-Policy", "no-referrer")
-		regles := "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
-		if r.URL.Path == "/maps.html" || strings.HasPrefix(r.URL.Path, "/carte/") { // la seule fenêtre qui parle à un serveur, celui des morceaux de carte
-			regles += "; connect-src 'self' " + servicePlan
-		}
-		w.Header().Set("Content-Security-Policy", regles)
-		bon := func(s string) bool { return subtle.ConstantTimeCompare([]byte(s), []byte(n.cfg.Jeton)) == 1 }
-		if r.URL.Path == "/entrer" && bon(r.URL.Query().Get("jeton")) {
-			http.SetCookie(w, &http.Cookie{Name: "echo", Value: n.cfg.Jeton, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
-			vers, q := "/", r.URL.Query()
-			if app := q.Get("app"); app != "echo-system" && titres[app] != "" {
-				vers = "/" + app + ".html?" + html.EscapeString(url.Values{"fil": q["fil"], "num": q["num"]}.Encode())
-			}
-			// Page intermédiaire : avec SameSite=Strict, une simple redirection peut perdre le cookie.
-			w.Header().Set("Content-Type", "text/html")
-			fmt.Fprintf(w, `<meta http-equiv="refresh" content="0;url=%s">`, vers)
-			return
-		}
-		c, err := r.Cookie("echo")
-		if err != nil || !bon(c.Value) {
-			http.Error(w, "interdit", http.StatusForbidden)
-			return
-		}
-		h.ServeHTTP(w, r)
-	})
+// premierePage : celle de l'appli qui ouvre sa fenêtre.
+func premierePage(q url.Values) string {
+	if app := q.Get("app"); app != "echo-system" && titres[app] != "" {
+		return "/" + app + ".html?" + url.Values{"fil": q["fil"], "num": q["num"], "chemin": q["chemin"]}.Encode()
+	}
+	return "/"
 }

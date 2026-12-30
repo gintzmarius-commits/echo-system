@@ -6,6 +6,8 @@ import (
 	"log"
 	"strconv"
 	"strings"
+
+	"echo-maps/commun"
 )
 
 // Les notifications des autres applis de Windows, montrées en goutte de verre. echo-mains-libres.exe les lit (mainslibres/src/notifs.rs),
@@ -92,7 +94,7 @@ func (n *noyau) mettreEnVerre(oui bool) error {
 	n.mu.Unlock()
 	n.reglerNotifs()
 	if oui && accord == 2 { // déjà refusé : Windows ne repose pas la question, il faut passer par ses réglages
-		return errors.Join(err, ouvrirLien("ms-settings:privacy-notifications"))
+		return errors.Join(err, commun.OuvrirLien("ms-settings:privacy-notifications"))
 	} else if oui && accord != 1 {
 		n.ordonnerNotifs("demander") // il pose la question lui-même
 	}

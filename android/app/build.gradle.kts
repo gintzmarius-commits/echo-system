@@ -37,6 +37,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { buildConfig = true; compose = true }
+    // ce qu'Echo-system partage avec Echo-maps, sous licence libre
+    sourceSets["main"].run { java.srcDir("../../maps/commun/android/java"); res.srcDir("../../maps/commun/android/res") }
 }
 
 kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }
@@ -50,4 +52,5 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20250517") // celui d'Android n'est qu'une coquille dans ces essais
 }

@@ -38,7 +38,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -73,6 +72,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import fr.echosystem.Cartes
 import fr.echosystem.Fiche
 import fr.echosystem.Ligne
 import fr.echosystem.Medias
@@ -145,7 +145,7 @@ private fun BoxScope.Alphabet(l: List<Personne>, etat: LazyListState, decalage: 
     ) {
         lettres.forEachIndexed { i, c -> Texte("$c", Modifier.weight(1f, false), Style.mini, if (i == ici) couleurs.lien else couleurs.doux, graisse = if (i == ici) FontWeight.Bold else null) }
     }
-    if (ici >= 0) Box(Modifier.align(Alignment.CenterEnd).padding(end = 44.dp).arrivee(echelle = .3f).size(72.dp).gel(couleurs.accent), Alignment.Center) {
+    if (ici >= 0) Box(Modifier.align(Alignment.CenterEnd).padding(end = 44.dp).arrivee(x = 130.dp).size(72.dp).gel(couleurs.accent), Alignment.Center) {
         Texte("${lettres.getOrElse(ici) { ' ' }}", style = Style.titre, couleur = Color.White)
     }
 }
@@ -156,7 +156,7 @@ fun AccueilContacts() {
     val a = LocalActivite.current
     val tous by a.app.repertoire.liste.collectAsState()
     var q by remember { mutableStateOf("") }
-    val etat = rememberLazyListState()
+    val etat = rememberListe()
     val l = remember(tous, q) { chercherPersonnes(tous ?: emptyList(), q) }
     val favoris = remember(tous) { tous?.filter { it.favori } ?: emptyList() }
     val autorise = remember(a.autorisations) { a.permis(*Activite.CONTACTS) }
@@ -189,7 +189,7 @@ fun AccueilContacts() {
 
 /** Recherche et bouton principal, en verre, au bas de l'écran. */
 @Composable
-fun BoxScope.BarreRecherche(d: Decor, q: String, changer: (String) -> Unit, indice: String, icone: ImageVector, nom: String, bouton: Modifier = Modifier, clic: () -> Unit) {
+fun BoxScope.BarreRecherche(d: Decor, q: String, changer: (String) -> Unit, indice: String, icone: ImageVector?, nom: String, bouton: Modifier = Modifier, clic: () -> Unit) {
     val g = rememberGoutte()
     Row(Modifier.align(Alignment.BottomCenter).arrivee(y = 90.dp).imePadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(10.dp)) {
         Row(Modifier.weight(1f).elastique(g).height(54.dp).verre(d, teinte = couleurs.verreChamp, flou = 4.5.dp, goutte = g).padding(start = 17.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -197,14 +197,14 @@ fun BoxScope.BarreRecherche(d: Decor, q: String, changer: (String) -> Unit, indi
             Champ(q, changer, indice, Modifier.weight(1f).padding(horizontal = 11.dp))
             if (q.isNotEmpty()) Icone(Icones.Croix, "Effacer la recherche", Modifier.touche { changer("") }.padding(15.dp), couleurs.doux, 21.dp)
         }
-        BoutonVerre(d, icone, nom, bouton, 54.dp, Color.White, couleurs.accent.copy(alpha = .78f), clic = clic)
+        if (icone != null) BoutonVerre(d, icone, nom, bouton, 54.dp, Color.White, couleurs.accent.copy(alpha = .78f), clic = clic)
     }
 }
 
 // ---- La fiche
 
 @Composable
-private fun Carte(contenu: @Composable ColumnScope.() -> Unit) =
+internal fun Carte(contenu: @Composable ColumnScope.() -> Unit) =
     Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp).fillMaxWidth().carte().padding(4.dp), content = contenu)
 
 @Composable
@@ -234,7 +234,7 @@ private fun PhotoEnVol(page: Entree<*>, nom: String, photo: String?, arrivee: ()
         val v = page.place
         val la = arrivee()?.takeIf { it.isAttached }?.let { page.coin?.localBoundingBoxOf(it, false) }
         val de = pile.depart(page)
-        if (v == 0f || la == null || de == null) { alpha = 0f; return@graphicsLayer }
+        if (!page.enVol || v == 0f || la == null || de == null) { alpha = 0f; return@graphicsLayer }
         val z = 1f + (de.width / la.width - 1f) * v
         val s = (abs(page.x.velocity) * .01f).coerceAtMost(.1f)
         transformOrigin = TransformOrigin(.5f, .5f)
@@ -257,20 +257,20 @@ fun PageContact(connu: Long, num: String) {
     LaunchedEffect(liste) { if (id > 0) withContext(Dispatchers.IO) { rep.fiche(id) }?.let { f = it } }
     val portee = rememberCoroutineScope()
     var enlever by remember { mutableStateOf(false) }
-    var choix by remember { mutableStateOf<Pair<String, List<Ligne>>?>(null) }
+    var choix by remember { mutableStateOf<Pair<ImageVector, (String) -> Unit>?>(null) }
     var grande by remember { mutableStateOf(false) }
     val numeros = f.nums.filter { estNumero(it.valeur) }
     val page = LocalEntree.current
     val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
     /** Agit avec le numéro s'il n'y en a qu'un, sinon demande lequel. */
-    fun avecNumero(quoi: String, action: (String) -> Unit) { if (numeros.size == 1) action(numeros[0].valeur) else choix = quoi to numeros }
+    fun avecNumero(icone: ImageVector, action: (String) -> Unit) { if (numeros.size == 1) action(numeros[0].valeur) else choix = icone to action }
     fun copier(t: String): () -> Unit = { a.copier(t) }
 
     Ecran({ d ->
         Voile(40.dp)
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), Arrangement.spacedBy(10.dp)) {
-            BoutonVerre(d, Icones.Retour, "Retour", Modifier.duBord(page, x = (-80).dp)) { a.pile.fermer() }
+            BoutonVerre(d, Icones.Retour, "Retour") { a.pile.fermer() }
             Spacer(Modifier.weight(1f))
             if (f.existe) {
                 BoutonVerre(d, if (f.favori) Icones.EtoilePleine else Icones.Etoile, if (f.favori) "Retirer des favoris" else "Mettre en favori", couleur = if (f.favori) Color(0xFFF2A100) else couleurs.texte) {
@@ -284,12 +284,10 @@ fun PageContact(connu: Long, num: String) {
                 portee.launch { withContext(Dispatchers.IO) { rep.supprimer(f) }; a.pile.fermer() }
             }
         }
-        var garde by remember { mutableStateOf<Pair<String, List<Ligne>>?>(null) }
+        var garde by remember { mutableStateOf<Pair<ImageVector, (String) -> Unit>?>(null) }
         choix?.let { garde = it }
         Feuille(d, choix != null, { choix = null }) {
-            garde?.let { (quoi, l) ->
-                for (n in l) Choix(if (quoi == "Appeler") Icones.Appeler else Icones.Bulle, joliNumero(n.valeur), etiquetteNumero(n)) { choix = null; if (quoi == "Appeler") a.appeler(n.valeur) else a.ecrire(listOf(n.valeur)) }
-            }
+            garde?.let { (icone, action) -> for (n in numeros) Choix(icone, joliNumero(n.valeur), etiquetteNumero(n)) { choix = null; action(n.valeur) } }
         }
         if (page?.vol != null) PhotoEnVol(page, f.nom, f.photo) { place[0] }
         if (grande) f.photo?.let { p -> Visionneuse(Piece(p, "image/jpeg", "${f.nom}.jpg", 1, 1), place[0]?.takeIf { it.isAttached }?.boundsInRoot()) { grande = false } }
@@ -299,11 +297,14 @@ fun PageContact(connu: Long, num: String) {
             Texte(f.nom, Modifier.padding(top = 16.dp, start = 24.dp, end = 24.dp), Style.titre.copy(fontSize = Style.titre.fontSize * .85f), align = TextAlign.Center)
             listOf(f.poste, f.entreprise).filter(String::isNotEmpty).joinToString(", ").let { if (it.isNotEmpty()) Texte(it, Modifier.padding(top = 2.dp), couleur = couleurs.doux, align = TextAlign.Center) }
             Row(Modifier.padding(vertical = 20.dp)) {
-                Action(Icones.Appeler, "Appeler", numeros.isNotEmpty()) { avecNumero("Appeler", a::appeler) }
-                Action(Icones.Bulle, "Message", numeros.isNotEmpty()) { avecNumero("Message") { a.ecrire(listOf(it)) } }
+                Action(Icones.Appeler, "Appeler", numeros.isNotEmpty()) { avecNumero(Icones.Appeler, a::appeler) }
+                Action(Icones.Bulle, "Message", numeros.isNotEmpty()) { avecNumero(Icones.Bulle) { a.ecrire(listOf(it)) } }
                 if (f.mails.isNotEmpty()) Action(Icones.Mail, "E-mail", true) { a.lancer(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", f.mails[0].valeur, null))) }
             }
             if (!f.existe && num.isNotEmpty()) Carte { Choix(Icones.AjouterPersonne, "Ajouter aux contacts", couleur = couleurs.lien) { a.avec(*Activite.CONTACTS) { a.pile.ouvrir(Route.Edition(0, num)) } } }
+            if (numeros.isNotEmpty()) Carte {
+                Choix(Icones.Palette, "Couleur et fond", "Pour votre discussion") { avecNumero(Icones.Palette) { n -> a.avec(*Activite.SMS) { a.aHabiller = a.app.boite.filPour(listOf(n)).id; a.ecrire(listOf(n)) } } }
+            }
             if (f.existe && f.nums.isNotEmpty()) Carte {
                 f.nums.forEachIndexed { i, n ->
                     Donnee(if (i == 0) Icones.Appeler else null, joliNumero(n.valeur), etiquetteNumero(n), { a.appeler(n.valeur) }, copier(n.valeur)) {
@@ -312,7 +313,7 @@ fun PageContact(connu: Long, num: String) {
                 }
             }
             if (f.mails.isNotEmpty()) Carte { f.mails.forEachIndexed { i, m -> Donnee(if (i == 0) Icones.Mail else null, m.valeur, etiquetteMail(m), { a.lancer(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", m.valeur, null))) }, copier(m.valeur)) } }
-            if (f.adresses.isNotEmpty()) Carte { f.adresses.forEachIndexed { i, x -> Donnee(if (i == 0) Icones.Lieu else null, x.valeur, etiquetteAdresse(x), { a.lancer(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(x.valeur)))) }, copier(x.valeur)) } }
+            if (f.adresses.isNotEmpty()) Carte { f.adresses.forEachIndexed { i, x -> Donnee(if (i == 0) Icones.Lieu else null, x.valeur, etiquetteAdresse(x), { a.lancer(Cartes.montrer(a, "geo:0,0?q=" + Uri.encode(x.valeur))) }, copier(x.valeur)) } }
             if (f.anniversaire.isNotEmpty()) Carte { Donnee(Icones.Gateau, joliDate(f.anniversaire), "Anniversaire", {}, copier(f.anniversaire)) }
             if (f.note.isNotEmpty()) Carte { Donnee(Icones.Note, f.note, "Note", {}, copier(f.note)) }
             if (f.existe && f.modifiable) Carte { Choix(Icones.Poubelle, "Supprimer le contact", couleur = couleurs.rouge) { a.avec(*Activite.CONTACTS) { enlever = true } } }
@@ -325,7 +326,7 @@ fun PageContact(connu: Long, num: String) {
 // ---- Modifier ou créer
 
 @Composable
-private fun Saisie(icone: ImageVector?, indice: String, valeur: String, options: KeyboardOptions = KeyboardOptions(KeyboardCapitalization.Words), lignes: Int = 1, bout: @Composable () -> Unit = {}, changer: (String) -> Unit) =
+internal fun Saisie(icone: ImageVector?, indice: String, valeur: String, options: KeyboardOptions = KeyboardOptions(KeyboardCapitalization.Words), lignes: Int = 1, bout: @Composable () -> Unit = {}, changer: (String) -> Unit) =
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.padding(start = 16.dp).width(36.dp)) { if (icone != null) Icone(icone, null, couleur = couleurs.doux, taille = 21.dp) }
         Champ(valeur, changer, indice, Modifier.weight(1f).padding(end = 10.dp).padding(vertical = 16.dp), Style.nom, lignes, options)

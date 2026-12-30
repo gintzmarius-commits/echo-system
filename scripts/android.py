@@ -4,7 +4,11 @@ import xml.etree.ElementTree as ET
 
 
 def adb(*a, **k):
-    return subprocess.run(["adb", *a], check=True, capture_output=True, timeout=120, **k).stdout
+    try:
+        return subprocess.run(["adb", *a], check=True, capture_output=True, timeout=120, **k).stdout
+    except subprocess.CalledProcessError as e:
+        print("adb :", (e.stderr or e.stdout).decode(errors="replace").strip()[:300], flush=True)
+        raise
 
 
 def elements():
@@ -64,8 +68,8 @@ def retour():
 
 
 def ouvrir(activite, *extras):
-    """Lance une activité et renvoie le temps qu'Android a mis à l'afficher, en ms."""
-    s = adb("shell", "am", "start", "-W", "-n", f"fr.echosystem/.{activite}", *extras).decode()
+    """Lance une activité (d'Echo-system, ou « appli/.Activite ») et renvoie le temps qu'Android a mis à l'afficher, en ms."""
+    s = adb("shell", "am", "start", "-W", "-n", activite if "/" in activite else f"fr.echosystem/.{activite}", *extras).decode()
     t = re.search(r"TotalTime: (\d+)", s)
     return int(t[1]) if t else 0
 
