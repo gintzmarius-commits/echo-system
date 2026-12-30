@@ -92,9 +92,12 @@ try:
     time.sleep(2)
 
     # Autour de soi, et la carte de nuit.
-    y = str(voir("Cafés")[2])
-    adb("shell", "input", "swipe", "900", y, "200", y, "400")
-    time.sleep(1)
+    for _ in range(5):
+        y = str(voir("Essence")[2])
+        adb("shell", "input", "swipe", "900", y, "200", y, "400")
+        time.sleep(1.5)
+        if any(e[0] == "Pharmacies" for e in elements()):
+            break
     toucher("Pharmacies")
     voir("Pharmacie Dorotheen")
     time.sleep(2)
@@ -117,7 +120,9 @@ try:
     p = attendre("le PC sait où est le téléphone", lambda: (lambda r: "lon" in r and r)(api("tel/position", {})))
     assert abs(p["lon"] - 13.40945) < .002 and abs(p["lat"] - 52.52082) < .002, p
     adb("shell", "input", "keyevent", "HOME")
-    time.sleep(2)
+    time.sleep(25)  # la position d'avant ne compte plus
+    aller(13.3947, 52.5170, 0)
+    p = attendre("même quand Echo-maps n'est plus à l'écran", lambda: (lambda r: "lon" in r and abs(r["lon"] - 13.3947) < .002 and r)(api("tel/position", {})), 40)
     assert api("tel/carte", {"nom": "Staatsoper", "lon": 13.3947, "lat": 52.51672, "adresse": "Unter den Linden 7"}) is True
     time.sleep(2.4)
     capture(SORTIE, "14-goutte")

@@ -157,12 +157,12 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
             }
             if (pc == null) BoutonPlein("Scanner le code", Modifier.padding(top = 18.dp), actif = sms) { scanner.launch(options()) }
             else Texte("Retirer ce PC", Modifier.touche { retirer = true }.padding(top = 8.dp).padding(10.dp), Style.petit, couleurs.rouge)
-            Row(Modifier.padding(16.dp).padding(top = 6.dp).fillMaxWidth().carte(36.dp).padding(vertical = 12.dp), Arrangement.SpaceEvenly) {
-                Raccourci(MessagesActivity::class.java, "Messages")
-                Raccourci(TelephoneActivity::class.java, "Téléphone")
-                Raccourci(ContactsActivity::class.java, "Contacts")
-                Raccourci(PayActivity::class.java, "Echo-pay")
-                Raccourci(MapsActivity::class.java, "Echo-maps")
+            Row(Modifier.padding(16.dp).padding(top = 6.dp).fillMaxWidth().carte(36.dp).padding(horizontal = 6.dp, vertical = 12.dp)) {
+                Raccourci(Modifier.weight(1f), MessagesActivity::class.java, "Messages")
+                Raccourci(Modifier.weight(1f), TelephoneActivity::class.java, "Téléphone")
+                Raccourci(Modifier.weight(1f), ContactsActivity::class.java, "Contacts")
+                Raccourci(Modifier.weight(1f), PayActivity::class.java, "Echo-pay")
+                Raccourci(Modifier.weight(1f), MapsActivity::class.java, "Echo-maps")
             }
             if (etapes.isNotEmpty()) {
                 Texte("À activer", Modifier.padding(start = 28.dp, top = 8.dp, bottom = 8.dp).fillMaxWidth(), Style.petit, couleurs.doux, graisse = FontWeight.SemiBold)
@@ -217,12 +217,12 @@ private fun etapes(a: EchoActivity, bride: Boolean): List<Etape> = buildList {
 }
 
 @Composable
-private fun Raccourci(c: Class<*>, nom: String) {
+private fun Raccourci(modifier: Modifier, c: Class<*>, nom: String) {
     val a = LocalActivite.current
-    val cote = with(LocalDensity.current) { 64.dp.roundToPx() }
+    val cote = with(LocalDensity.current) { 58.dp.roundToPx() }
     val i = remember { a.packageManager.getActivityIcon(android.content.ComponentName(a, c)).toBitmap(cote, cote).asImageBitmap() }
-    Column(Modifier.touche { a.startActivity(Intent(a, c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.padding(horizontal = 4.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Image(i, null, Modifier.size(64.dp))
-        Texte(nom, Modifier.padding(top = 8.dp), Style.petit, lignes = 1)
+    Column(modifier.touche { a.startActivity(Intent(a, c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Image(i, null, Modifier.size(58.dp))
+        Texte(nom, Modifier.padding(top = 8.dp), Style.mini, lignes = 1)
     }
 }
