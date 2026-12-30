@@ -157,7 +157,7 @@ attendre("puis coupée de nouveau", lambda: banniere() == 0)
 with open(r"C:\Windows\System32\drivers\etc\hosts", "a") as h:
     h.write("\n127.0.0.1 tiles.versatiles.org\n")
 # Go suit les types de fichiers déclarés dans Windows : une fenêtre dont un module part comme du texte reste vide.
-for m in ("maps.js", "carte/maplibre-gl.js", "carte/maplibre-gl-worker.js"):
+for m in ("messages.js", "outils.js"):
     t = urllib.request.urlopen(urllib.request.Request(f"{URL}/{m}", headers={"Cookie": "echo=" + jeton()})).headers["Content-Type"]
     assert "javascript" in t, (m, t)
 for i, app in enumerate(("messages", "contacts", "telephone", "maps")):
@@ -174,7 +174,7 @@ subprocess.run(["taskkill", "/F", "/IM", "SystemSettings.exe"], capture_output=T
 
 
 def fenetres():
-    t = subprocess.run(["powershell", "-c", "Get-Process echo-system,messages,contacts,telephone,maps | Where MainWindowTitle | Select -Expand MainWindowTitle"], capture_output=True, text=True).stdout
+    t = subprocess.run(["powershell", "-c", "Get-Process echo-system,messages,contacts,telephone,echo-maps | Where MainWindowTitle | Select -Expand MainWindowTitle"], capture_output=True, text=True).stdout
     return sorted(t.split("\n"))
 
 
@@ -193,5 +193,9 @@ subprocess.run(f'"{APPLI}\\desinstaller.exe" /S _?={APPLI}', timeout=60)  # _? s
 assert not (APPLI / "echo-system.exe").exists()
 assert banniere() is None, "la désinstallation doit rendre les bannières de Windows"
 assert not subprocess.run(["powershell", "-c", "Get-AppxPackage EchoSystem.MainsLibres"], capture_output=True, text=True).stdout.strip()
+MAPS = pathlib.Path(r"C:\Program Files\Echo-maps")
+assert (MAPS / "echo-maps.exe").exists(), "Echo-maps est une appli à part : elle reste"
+subprocess.run(f'"{MAPS}\\desinstaller.exe" /S _?={MAPS}', timeout=60)
+assert not (MAPS / "echo-maps.exe").exists()
 print("ok : désinstallation propre")
 print("TOUT EST BON")

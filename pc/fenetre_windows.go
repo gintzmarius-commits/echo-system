@@ -5,14 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"log"
-	"os/exec"
-	"path/filepath"
 	"runtime"
 	"strconv"
 	"sync/atomic"
 	"unsafe"
 
-	webview2 "github.com/jchv/go-webview2"
 	"golang.org/x/sys/windows"
 )
 
@@ -21,13 +18,9 @@ var (
 	shell32  = windows.NewLazySystemDLL("shell32.dll")
 	kernel32 = windows.NewLazySystemDLL("kernel32.dll")
 
-	pFindWindow      = user32.NewProc("FindWindowW")
 	pShowWindow      = user32.NewProc("ShowWindow")
 	pSetForeground   = user32.NewProc("SetForegroundWindow")
-	pIsIconic        = user32.NewProc("IsIconic")
-	pMessageBox      = user32.NewProc("MessageBoxW")
 	pGetDpiForSystem = user32.NewProc("GetDpiForSystem")
-	pGetMetrics      = user32.NewProc("GetSystemMetrics")
 	pRegisterClass   = user32.NewProc("RegisterClassExW")
 	pCreateWindow    = user32.NewProc("CreateWindowExW")
 	pDefWindowProc   = user32.NewProc("DefWindowProcW")

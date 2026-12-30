@@ -45,8 +45,8 @@ button.donnee { color: var(--lien); font-weight: 600; }
 .bouts > :nth-child(n + 3) { margin-top: 6px; }
 .bouts > button:hover { background: color-mix(in srgb, var(--texte) 11%, transparent); }
 .bouts .ic { color: var(--violet); }
-.modes { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 24px; background: color-mix(in srgb, var(--texte) 6%, transparent); }
-.modes > i { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3); border-radius: 20px; background: var(--violet); transition: translate var(--ressort-duree) var(--ressort); translate: calc(var(--rang) * 100%) 0; }
+.modes { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px; border-radius: 24px; background: color-mix(in srgb, var(--texte) 6%, transparent); }
+.modes > i { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 20px; background: var(--violet); transition: translate var(--ressort-duree) var(--ressort); translate: calc(var(--rang) * 100%) 0; }
 .modes button { position: relative; height: 40px; display: grid; place-items: center; }
 .modes button[aria-pressed=true] { color: #fff; }
 .resume { padding: 16px 4px 4px; }
@@ -54,6 +54,35 @@ button.donnee { color: var(--lien); font-weight: 600; }
 .etapes { list-style: none; padding: 6px 0 0; }
 .etape { display: grid; grid-template-columns: 22px 1fr; gap: 14px; width: 100%; text-align: left; padding: 11px 6px; border-radius: 18px; line-height: 1.35; }
 .etape small { display: block; color: var(--doux); font-size: 13.5px; }
+
+.source { display: block; padding: 10px 14px; color: var(--doux); font-size: 13px; text-align: left; }
+.suite { color: var(--lien); font-size: 14.5px; font-weight: 640; }
+.ligne { display: inline-flex; align-items: center; gap: 5px; max-width: 150px; padding: 3px 8px; border-radius: 9px; background: var(--fond); color: var(--encre); font-size: 14px; font-weight: 720; overflow: hidden; white-space: nowrap; }
+.ligne .ic { width: 14px; height: 14px; flex: none; }
+.lignes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.lignes small { display: inline-flex; align-items: center; gap: 3px; min-width: 0; color: var(--doux); }
+.lignes small .ic { width: 15px; height: 15px; }
+:is(.passage, .voyage, .troncon) em { font-style: normal; font-size: 13px; font-weight: 600; white-space: nowrap; }
+em.juste { color: light-dark(#0b8a40, #4ccb83); }
+em.retard { color: light-dark(#cf2824, #ff7a74); }
+.passages { margin-top: 6px; }
+.passage { display: grid; grid-template-columns: minmax(58px, auto) 1fr auto; gap: 12px; align-items: center; padding: 8px 4px; }
+.passage > span { min-width: 0; display: grid; }
+.passage > span:last-child { text-align: right; }
+.passage strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 640; }
+.passage small { color: var(--doux); }
+.voyage { display: grid; gap: 7px; width: 100%; text-align: left; padding: 11px 10px; margin: 0 -6px; width: calc(100% + 12px); border-radius: 20px; }
+.voyage:hover, .troncon:hover { background: color-mix(in srgb, var(--texte) 7%, transparent); }
+.voyage :is(header, footer) { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; }
+.resume .voyage strong { font-size: 16px; font-weight: 720; letter-spacing: 0; }
+.voyage footer small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--doux); font-size: 13.5px; }
+.retour { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; }
+.resume .retour strong { flex: 1; font-size: 20px; }
+.troncon { display: grid; grid-template-columns: 44px 1fr; gap: 10px; width: 100%; text-align: left; padding: 11px 6px; border-radius: 18px; line-height: 1.35; }
+.troncon time { color: var(--doux); font-size: 14px; padding-top: 1px; }
+.troncon > span { display: grid; gap: 5px; min-width: 0; }
+.troncon small { color: var(--doux); font-size: 13.5px; }
+.troncon p { font-size: 14px; }
 
 #outils { position: absolute; right: 16px; bottom: 34px; display: grid; gap: 10px; }
 #outils .rond { --verre: color-mix(in srgb, var(--fond) 56%, transparent); }

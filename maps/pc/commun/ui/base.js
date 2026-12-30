@@ -70,7 +70,7 @@ export function pastille(e, nom, photo, groupe = false) {
 
 export async function api(chemin, corps = {}) {
   const r = await fetch("/api/" + chemin, { method: "POST", body: JSON.stringify(corps) }).catch(() => null);
-  if (!r) throw new Error("Echo-system s'est arrêté. Ferme puis rouvre cette fenêtre.");
+  if (!r) throw new Error("Plus de réponse. Ferme puis rouvre cette fenêtre.");
   const v = await r.json();
   if (!r.ok) throw new Error(v.erreur);
   return v;
