@@ -128,7 +128,7 @@ try:
     adb("shell", "input", "keyevent", "HOME")
     time.sleep(25)  # la position d'avant ne compte plus
     aller(13.3947, 52.5170, 0)
-    p = attendre("même quand Echo-maps n'est plus à l'écran", lambda: (lambda r: "lon" in r and abs(r["lon"] - 13.3947) < .002 and r)(api("tel/position", {})), 40)
+    p = attendre("même quand Echo-maps n'est plus à l'écran", lambda: (lambda r: abs(r["lon"] - 13.3947) < .002 and r if "lon" in r else print(r, flush=True))(api("tel/position", {})), 40)
     assert api("tel/carte", {"nom": "Staatsoper", "lon": 13.3947, "lat": 52.51672, "adresse": "Unter den Linden 7"}) is True
     time.sleep(2.4)
     capture(SORTIE, "14-goutte")
@@ -140,6 +140,6 @@ try:
     print("TOUT EST BON")
 finally:
     capture(SORTIE, "99-fin")
-    (SORTIE / "maps-android.txt").write_bytes(adb("logcat", "-d")[-3000000:])
+    (SORTIE / "maps-android.txt").write_bytes(adb("logcat", "-d", "servicemanager:S", "SurfaceFlinger:S", "*:V")[-6000000:])
     services.kill()
     noyau.kill()

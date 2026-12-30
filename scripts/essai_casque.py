@@ -226,6 +226,6 @@ done""")
 finally:
     capture(SORTIE, "9-fin")
     print(journal.read_text()[-6000:], ordres.read_text())
-    (SORTIE / "casque-android.txt").write_bytes(adb("logcat", "-d")[-3000000:])
+    (SORTIE / "casque-android.txt").write_bytes(adb("logcat", "-d", "servicemanager:S", "SurfaceFlinger:S", "*:V")[-6000000:])
     for p in programmes:
         p.kill()
