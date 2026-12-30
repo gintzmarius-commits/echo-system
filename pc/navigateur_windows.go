@@ -45,7 +45,7 @@ var (
 	pCreateBrosse = gdi32.NewProc("CreateSolidBrush")
 )
 
-/* ---- WebView2 : ses objets sont des tables de fonctions, dans l'ordre de son fichier WebView2.idl */
+/* ---- WebView2 : ses objets sont des tables de fonctions, dans l'ordre de son fichier WebView2.idl ; une version plus récente suit celles d'avant */
 
 func (c *com) texte(i int) string {
 	var p *uint16
@@ -181,7 +181,7 @@ func (f *fenetreWeb) direOnglets() {
 			}
 			x["titre"], x["recule"], x["avance"] = o.vue.texte(48), o.vue.entier(38) != 0, o.vue.entier(39) != 0
 			if v := o.vue.comme(idVue8); v != nil {
-				x["son"] = v.entier(9) != 0
+				x["son"] = v.entier(87) != 0
 				v.appeler(2)
 			}
 		}
@@ -312,12 +312,12 @@ func (f *fenetreWeb) preparer(o *onglet) {
 		r.appeler(6, 0)  // pas de messages vers nous
 		r.appeler(16, 0) // ni d'objets
 		if r4 := r.comme(idReglage4); r4 != nil {
-			r4.appeler(4, 1) // il propose de retenir les mots de passe, comme tout navigateur
-			r4.appeler(6, 1)
+			r4.appeler(26, 1) // il propose de retenir les mots de passe, comme tout navigateur
+			r4.appeler(28, 1)
 		}
 	}
 	if c := o.ctl.comme(idCtl2); c != nil {
-		c.appeler(4, 0xffffffff) // blanc tant qu'une page n'a pas dit sa couleur
+		c.appeler(27, 0xffffffff) // blanc tant qu'une page n'a pas dit sa couleur
 	}
 	v.ecouter(7, func(_, a *com) { // une navigation commence
 		o.charge, o.erreur = true, 0
@@ -357,11 +357,11 @@ func (f *fenetreWeb) preparer(o *onglet) {
 		}
 	})
 	if v8 := v.comme(idVue8); v8 != nil {
-		v8.ecouter(7, func(_, _ *com) { f.direOnglets() })
+		v8.ecouter(85, func(_, _ *com) { f.direOnglets() })
 	}
 	if v15 := v.comme(idVue15); v15 != nil {
-		v15.ecouter(3, func(_, _ *com) {
-			v15.appeler(6, 0, quand(func(_, flux uintptr) {
+		v15.ecouter(109, func(_, _ *com) {
+			v15.appeler(112, 0, quand(func(_, flux uintptr) {
 				o.icone = ""
 				if b := lireFlux(enCom(flux), 200_000); len(b) > 0 {
 					o.icone = "data:image/png;base64," + base64.StdEncoding.EncodeToString(b)
@@ -554,7 +554,7 @@ func (f *fenetreWeb) recevoir(b string) {
 	case "muet":
 		o.faire(func() {
 			if v := o.vue.comme(idVue8); v != nil {
-				v.appeler(6, map[bool]uintptr{true: 1}[p.Oui])
+				v.appeler(84, map[bool]uintptr{true: 1}[p.Oui])
 				v.appeler(2)
 			}
 		})
