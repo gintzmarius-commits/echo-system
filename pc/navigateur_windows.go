@@ -426,6 +426,9 @@ func (f *fenetreWeb) ouvrir(adresse string, devant bool, pour func(*com)) *ongle
 		} else {
 			o.ctl.appeler(4, 0)
 		}
+		if f.devant == o {
+			f.clavier()
+		}
 		o.vue.appeler(27, uintptr(unsafe.Pointer(u16(googleSansBarre))), quand(func(_, _ uintptr) {
 			if o.ferme {
 				return
@@ -557,6 +560,7 @@ func (f *fenetreWeb) preparer(o *onglet) {
 		if k := a.entier(3); k != 0 && k != 2 { // enfoncée seulement
 			return
 		}
+		log.Print("touche dans la page ", a.entier(4)) // TRACE
 		if t := raccourci(a.entier(4)); t != "" {
 			a.appeler(8, 1)
 			f.envoyer(map[string]any{"m": "touche", "t": t})
@@ -669,6 +673,9 @@ func (f *fenetreWeb) recevoir(b string) {
 	if json.Unmarshal([]byte(b), &p) != nil {
 		return
 	}
+	if p.M == "trace" { // TRACE
+		log.Print("trace ", p.URL) // TRACE
+	} // TRACE
 	o := f.onglet(p.ID)
 	if o == nil {
 		o = f.ici

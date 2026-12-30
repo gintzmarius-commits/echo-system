@@ -53,6 +53,7 @@ function icon(p) {
 const store = $("#store"), page = $("main"), champ = $("#chercher input"), propositions = $("#chercher ul"), actions = $("#actions");
 let ouvert = null; // "chercher", "actions", ou rien
 function descendre(h) {
+  ordre("trace", { url: "store " + h }); // TRACE
   ordre("store", { h });
   page.style.translate = `0 ${h}px`; // l'accueil descend comme une page
 }
@@ -387,4 +388,6 @@ ecouter("navigateur", {
   nav(e) { etat = { ...etat, favoris: e.favoris, lointain: e.lointain, moteur: e.moteur || etat.moteur }; if (!$("#accueil").hidden) montrerAccueil(); montrer(); },
   "nav-ouvrir": (u) => { const a = versAdresse(u); if (a) nouveau(a); },
 });
+for (const n of ["blur", "focus", "error", "unhandledrejection"]) addEventListener(n, (e) => ordre("trace", { url: `${n} ${document.hasFocus()} ${ouvert} ${e.message ?? e.reason ?? ""}` })); // TRACE
+addEventListener("keydown", (e) => ordre("trace", { url: "touche " + e.key + " " + ouvert }), true); // TRACE
 ordre("pret");
