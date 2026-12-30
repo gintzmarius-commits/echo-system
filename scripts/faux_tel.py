@@ -147,6 +147,10 @@ async def main():
         def repondre(q, a):
             if q in ("transfert", "reponse"):
                 return True
+            if q == "nav":
+                if a.get("ouvrir"):
+                    print("page reçue :", a["ouvrir"]["url"], flush=True)
+                return dict(favoris=[], onglets=[dict(url="http://localhost:8099/velo", titre="Pignon")])
             if q.startswith("fichiers."):
                 return faux_fichiers.repondre(q[9:], a)
             if q == "fils":

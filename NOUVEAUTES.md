@@ -1,20 +1,23 @@
-Deux applis de plus, sur le téléphone et sur le PC : Fichiers et Galerie. Les deux appareils y sont ensemble.
+Navigateur : un navigateur web dans le style d'Echo-system, sur le téléphone et sur le PC. Les deux n'en font qu'un.
 
-Fichiers
+D'un appareil à l'autre
 
-- Le PC et le téléphone dans la même fenêtre, chacun dans sa bulle : l'eau dedans montre la place déjà prise.
-- Glisse un fichier d'un appareil à l'autre, ou ouvre deux dossiers côte à côte. Depuis Windows, lâche un fichier dans la fenêtre pour l'envoyer au téléphone.
-- Photos, vidéos, musiques et textes s'ouvrent sur place. Une vidéo du téléphone se regarde sur le PC sans être copiée.
-- Sur le téléphone, « Déplacer » prend des fichiers, et « Poser ici » les pose dans un autre dossier, même sur le PC.
-- Ce que tu supprimes va à la corbeille de Windows, ou trente jours dans celle de Fichiers sur le téléphone.
+- Tes favoris sont les mêmes partout. Chaque appareil montre aussi les onglets ouverts sur l'autre : touche-les pour les ouvrir ici.
+- « Continuer sur ton PC » ouvre la page que tu lis sur le téléphone. Le bouton du téléphone, sur le PC, fait l'inverse.
 
-Galerie
+Sur le téléphone
 
-- Toutes les photos et les vidéos des deux appareils, par jour et par album.
-- Sur le PC, Ctrl et la molette changent leur taille. Sur le téléphone, deux doigts.
-- Ouvre une photo, puis passe à la suivante d'un geste. Envoie-la sur l'autre appareil avec un bouton.
+- La page prend tout l'écran. En bas, une barre de verre se ramasse en goutte quand tu lis.
+- Glisse sur la barre pour changer d'onglet. Tire-la vers le haut : la page se range dans la grille.
+- Touche-la pour chercher, taper une adresse, ou retrouver un onglet et une page déjà vue.
 
-À faire une fois
+Sur le PC
 
-- Sur le téléphone, ouvre Fichiers et autorise l'accès aux fichiers : c'est ce qui permet au PC de les voir.
-- Sur le PC, le téléphone peut déjà envoyer des fichiers dans tes téléchargements. Pour qu'il voie aussi tes dossiers, active « Ouvrir ce PC au téléphone », en bas à gauche de Fichiers.
+- Les onglets sont dans une colonne à gauche, qui prend un peu la couleur de la page. Elle se replie avec Ctrl+B.
+- Ctrl+L ou Ctrl+T ouvre la recherche au-dessus de la page.
+
+À savoir
+
+- Le moteur est celui déjà dans Windows et dans Android, le même que celui d'Edge et de Chrome. Il reçoit ses mises à jour de sécurité tout seul.
+- L'historique reste sur l'appareil où tu as lu la page.
+- Pour que tous les liens s'ouvrent ici : sur le téléphone, menu puis « Ouvrir tous les liens ici » ; sur le PC, Paramètres de Windows, Applications par défaut.

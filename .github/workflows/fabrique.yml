@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{ essai: android, api: 35 }, { essai: casque, api: 36 }, { essai: notifs, api: 34 }, { essai: maps, api: 35 }, { essai: fichiers, api: 36 }]
+        include: [{ essai: android, api: 35 }, { essai: casque, api: 36 }, { essai: notifs, api: 34 }, { essai: maps, api: 35 }, { essai: fichiers, api: 36 }, { essai: navigateur, api: 34 }]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -90,7 +90,7 @@ jobs:
   essai-windows:
     needs: pc
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -105,10 +105,12 @@ jobs:
           (cd pc && ECHO_IMAGES=../captures go test -v -run 'TestGoutte|TestBluetooth|TestFichiersWindows' . | tee ../captures/windows-go.txt)
           ./Echo-system-Installation.exe //S
           ./Echo-maps-Installation.exe //S
+          python -u scripts/essai_navigateur_windows.py > captures/nav-essai.txt 2>&1 || true
           python -u scripts/essai_windows.py > captures/windows-essai.txt 2>&1 || true # pas de « tee » : après un échec, il attendrait l'appli restée ouverte
           cat captures/windows-essai.txt
           cp "$LOCALAPPDATA/Echo-system/journal.txt" captures/windows-journal.txt || true
-          grep -q 'TOUT EST BON' captures/windows-essai.txt
+          cat captures/nav-essai.txt
+          grep -q 'TOUT EST BON' captures/windows-essai.txt && grep -q 'TOUT EST BON' captures/nav-essai.txt
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: captures-windows, path: captures }

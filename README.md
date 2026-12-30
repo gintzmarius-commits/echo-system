@@ -7,8 +7,8 @@ Seul le dossier `maps/` est sous licence libre. Le reste du code est visible, ma
 | Dossier | Contenu |
 |---|---|
 | `maps/` | **Echo-maps**, une appli à part, libre et gratuite (licence MIT, voir [maps/README.md](maps/README.md)), pour Android et Windows, et ce qu'elle partage avec le reste : le verre, les boutons, les icônes, la fenêtre |
-| `android/` | Echo-system, Messages, Téléphone, Contacts, Echo-pay, Fichiers et Galerie pour Android (Kotlin, Jetpack Compose), dans un seul APK |
-| `pc/` | Echo-system, Messages, Téléphone, Contacts, Fichiers et Galerie for Windows (Go, WebView2) ; l'interface est dans `pc/ui/`. `pc/mainslibres/` (Rust) fait du PC le kit mains libres du téléphone, et lui fait prendre ou lâcher les casques, et joue dans plusieurs à la fois |
+| `android/` | Echo-system, Messages, Téléphone, Contacts, Echo-pay, Fichiers, Galerie et Navigateur pour Android (Kotlin, Jetpack Compose), dans un seul APK |
+| `pc/` | Echo-system, Messages, Téléphone, Contacts, Fichiers, Galerie et Navigateur for Windows (Go, WebView2) ; l'interface est dans `pc/ui/`. `pc/mainslibres/` (Rust) fait du PC le kit mains libres du téléphone, et lui fait prendre ou lâcher les casques, et joue dans plusieurs à la fois |
 | `logos/` | Les logos, avec le programme qui les produit |
 | `scripts/` | Essais automatiques sur un vrai Windows et un Android émulé |
 
@@ -17,6 +17,8 @@ Chaque envoi sur `main` lance les essais. La version est ensuite signée hors de
 Les appareils se relient en Bluetooth ; le Wi-Fi prend le relais ou accélère les photos. La liaison est chiffrée de bout en bout (AES-256-GCM) avec une clé qui ne circule que dans le QR code. Le PC ne garde aucun message sur son disque.
 
 Fichiers et Galerie font les mêmes gestes des deux côtés (`pc/fichiers.go`, `Fichiers.kt`), et le PC porte les copies (`pc/transfert.go`). Le PC voit la mémoire du téléphone une fois l'accès donné dans Android. Le téléphone, lui, peut toujours envoyer un fichier dans les téléchargements du PC, mais il ne voit les dossiers de l'utilisateur (Bureau, Documents, Images…) que si on l'a permis sur le PC, et jamais le reste du disque. Une page web ou un programme venu de l'autre appareil ne s'ouvre pas dans nos fenêtres.
+
+Navigateur montre les pages avec le moteur du système : WebView sur Android (`Toile.kt`), WebView2 sur Windows (`pc/navigateur_windows.go`), tous deux tenus à jour sans nous. Sur le PC, les sites ont leur propre dossier de données, à part de l'interface : aucun ne peut approcher le jeton du noyau. Favoris et onglets ouverts passent d'un appareil à l'autre par la liaison chiffrée (`Carnet.kt`, `pc/navigation.go`) ; l'historique ne quitte pas l'appareil, et les onglets du téléphone ne sont jamais écrits sur le disque du PC. Un appareil ne peut faire ouvrir à l'autre qu'une adresse « http » ou « https ».
 
 Echo-pay range des codes de fidélité et de billets, dans le téléphone seulement. Il refuse les numéros de carte bancaire : son écran « Payer » est une façade, et c'est l'appli de paiement par défaut du téléphone (Google Wallet…) qui répond au terminal.
 
