@@ -30,6 +30,13 @@ def importance(canal):
     return int(re.search(rf"mId='{canal}'.*?mImportance=(-?\d+)", t)[1])
 
 
+def importances(paquet):
+    """Celle de chaque canal d'une appli."""
+    t = adb_encore("shell", "dumpsys", "notification", "--noredact").decode(errors="replace").split("Ranking Config")[1].split("Notification listeners")[0]
+    bloc = re.split(r"AppSettings: ", t.split(f"AppSettings: {paquet} ")[1])[0]
+    return dict(re.findall(r"NotificationChannel\{mId='(.*?)'.*?mImportance=(-?\d+)", bloc))
+
+
 def autre(canal, titre, texte, *plus):
     adb("shell", f"am start -n fr.echosystem/.EssaiActivity --es autre '{canal}|{titre}|{texte}' " + " ".join(plus))
 
@@ -128,6 +135,18 @@ try:
     assert importance("colis") == 4 and not goutte(), "sans l'association, on ne touche à rien"
     adb("shell", "cmd", "companiondevice", "associate", "0", "fr.echosystem", "02:00:00:44:55:66")
     time.sleep(8)  # la bulle d'avant s'en va
+    print("canaux de Google Messages, avant :", importances(GOOGLE))
+    for faire in ("disallow_listener", "allow_listener"):  # l'appli relit tout après l'accord d'Android, et chaque fois que son écoute démarre
+        adb("shell", "cmd", "notification", faire, "fr.echosystem/fr.echosystem.Ecoute")
+        time.sleep(2)
+    muets = lambda: "4" not in importances(GOOGLE).values()
+    try:
+        attendre("Google Messages ne fait plus surgir de bulle", muets, 20)
+    finally:
+        print(importances(GOOGLE))
+    adb("emu", "sms", "send", "0639981299", "Un nouveau numero")  # une nouvelle discussion a son propre canal
+    attendre("ni pour une nouvelle discussion", lambda: len(nous()) > 1 and muets(), 20)
+    time.sleep(9)
     autre("colis", "Colis", "Livré dans la boîte aux lettres")
     attendre("le canal ne fait plus surgir de bulle", lambda: importance("colis") == 3)
     time.sleep(8)
