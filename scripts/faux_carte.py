@@ -4,7 +4,6 @@ import gzip, http.server, json, math, pathlib, struct, sys, urllib.parse, zipfil
 
 CARTE = zipfile.ZipFile(pathlib.Path(__file__).parent / "carte" / "berlin.zip")
 STYLE = (pathlib.Path(__file__).parent.parent / "pc/ui/carte/jour.json").read_text("utf-8")
-PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 47820
 LIEUX = [  # nom, clé, valeur, rue, numéro, longitude, latitude, renseignements
     ("Porte de Brandebourg", "tourism", "attraction", "Pariser Platz", "", 13.37772, 52.51628, {"website": "https://www.berlin.de"}),
     ("Café Einstein", "amenity", "cafe", "Unter den Linden", "42", 13.38690, 52.51705, {"opening_hours": "Mo-Fr 08:00-22:00; Sa,Su 10:00-22:00", "phone": "+49 30 2043632", "website": "https://einstein-udl.com"}),
@@ -130,4 +129,4 @@ class Service(http.server.BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Service).serve_forever()
+    http.server.ThreadingHTTPServer(("0.0.0.0", int(sys.argv[1]) if len(sys.argv) > 1 else 47820), Service).serve_forever()
