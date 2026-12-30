@@ -29,7 +29,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 36, vers: vues, essai: diag }
+          - { api: 36, vers: vues, essai: navigateur }
           - { api: 34, vers: vues-34, essai: navigateur }
     runs-on: ubuntu-latest
     timeout-minutes: 25

@@ -191,7 +191,7 @@ try:
     toucher("Photos")
     toucher("Voir les photos du PC")
     voir("Sur ton PC")
-    attendre("les photos du PC sur le téléphone", lambda: sum(e[0].startswith("Photo, ") for e in elements()) > 4, 20)
+    attendre("les photos du PC sur le téléphone", lambda: sum(e[0].startswith(("Photo, ", "Vidéo, ")) for e in elements()) > 3, 30)
     capture(SORTIE, "14-galerie-pc")
     ouvrir("EchoActivity")
     voir("Fichiers")

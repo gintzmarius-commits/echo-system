@@ -293,13 +293,19 @@ fun Ecran(dessus: @Composable BoxScope.(Decor) -> Unit, ambiance: Color? = null,
     }
 }
 
+/**
+ * À ajouter à la place d'un calque qui bouge puis revient. Compose 1.10 garde en mémoire l'ancienne place d'un calque revenu exactement à la sienne :
+ * les touches tombent alors à côté. Un centième de pixel l'en empêche.
+ */
+const val PRESQUE = .01f
+
 /** Arrive en rebondissant depuis [x], [y] (en points) ou en grossissant depuis [echelle]. S'étire dans le sens où il va. */
 @Composable
 fun Modifier.arrivee(x: Dp = 0.dp, y: Dp = 0.dp, echelle: Float = 1f, retard: Long = 0): Modifier {
     val a = remember { Animatable(1f) }
     LaunchedEffect(Unit) { attendre(retard); a.animateTo(0f, REBOND) }
     return graphicsLayer {
-        translationX = x.toPx() * a.value
+        translationX = x.toPx() * a.value + PRESQUE
         translationY = y.toPx() * a.value
         val k = 1f - (1f - echelle) * a.value
         val e = if (echelle == 1f) (abs(a.velocity) * .011f).coerceAtMost(.12f) else 0f
@@ -474,7 +480,7 @@ fun <T : Any> Pages(pile: Pile<T>, contenu: @Composable (T) -> Unit) {
                                 val p = m.measure(k)
                                 e.largeur = p.width
                                 // une page poussée hors de l'écran n'est ni dessinée ni touchable, mais garde son état
-                                layout(p.width, p.height) { if (!cachee) p.placeWithLayer(0, 0) { translationX = p.width * (e.place - 1f + (dessus?.place ?: 1f)) } }
+                                layout(p.width, p.height) { if (!cachee) p.placeWithLayer(0, 0) { translationX = p.width * (e.place - 1f + (dessus?.place ?: 1f)) + PRESQUE } }
                             }
                             .onGloballyPositioned { e.coin = it }
                             .pointerInput(Unit) { },
