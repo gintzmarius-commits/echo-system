@@ -54,6 +54,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
+import org.json.JSONArray
 import org.json.JSONTokener
 
 /** Un onglet. Sa page vit dans une [vue] d'Android ; un onglet qu'on n'a pas regardé depuis longtemps la rend, et la refait quand on y revient. */
@@ -66,6 +67,8 @@ class Onglet(url: String, titre: String = "") {
     var icone: Bitmap? by mutableStateOf(null)
     /** La couleur du haut de la page : elle déborde derrière l'heure et la batterie. */
     var couleur: Color? by mutableStateOf(null)
+    /** Celle de son fond, que la barre de verre recouvre. */
+    var fond by mutableStateOf(Color.White)
     /** Ce qu'on en voyait la dernière fois. */
     var image: ImageBitmap? by mutableStateOf(null)
     var avance by mutableFloatStateOf(1f)
@@ -383,8 +386,9 @@ class Toile(private val a: NavigateurActivity) {
         }
 
         private fun teinter(v: WebView) = v.evaluateJavascript(TEINTE) { r ->
-            val s = runCatching { JSONTokener(r).nextValue() as? String }.getOrNull() ?: ""
-            o.couleur = runCatching { Color(android.graphics.Color.parseColor(s)) }.getOrNull()
+            val (haut, fond) = runCatching { (JSONTokener(r).nextValue() as JSONArray).textes().map { Color(android.graphics.Color.parseColor(it)) } }.getOrNull()?.takeIf { it.size == 2 } ?: return@evaluateJavascript
+            o.couleur = haut
+            o.fond = fond
         }
     }
 
@@ -462,7 +466,7 @@ class Toile(private val a: NavigateurActivity) {
 
     private companion object {
         /** La couleur que la page annonce, sinon celle de son fond. Rien n'est changé dans la page. */
-        const val TEINTE = "(()=>{const c=document.createElement('canvas').getContext('2d'),f=v=>{if(!v)return'';c.fillStyle='#010203';c.fillStyle=v;return c.fillStyle=='#010203'?'':c.fillStyle},m=[...document.querySelectorAll('meta[name=theme-color]')].find(m=>!m.media||matchMedia(m.media).matches),b=e=>e&&getComputedStyle(e).backgroundColor;return[f(m&&m.content),f(b(document.body)),f(b(document.documentElement))].find(v=>v&&v[0]=='#')||'#ffffff'})()"
+        const val TEINTE = "(()=>{const c=document.createElement('canvas').getContext('2d'),f=v=>{if(!v)return'';c.fillStyle='#010203';c.fillStyle=v;return c.fillStyle=='#010203'?'':c.fillStyle},m=[...document.querySelectorAll('meta[name=theme-color]')].find(m=>!m.media||matchMedia(m.media).matches),b=e=>e&&getComputedStyle(e).backgroundColor;d=[f(b(document.body)),f(b(document.documentElement))].find(v=>v&&v[0]=='#')||'#ffffff',h=f(m&&m.content);return[h&&h[0]=='#'?h:d,d]})()"
     }
 }
 

@@ -99,7 +99,7 @@ func (t *toile) liberer() {
 
 /* ---- Le texte : Direct2D sait dessiner les emojis en couleur */
 
-type com struct{ methodes *[64]uintptr }
+type com struct{ methodes *[128]uintptr }
 
 //go:uintptrescapes
 func (c *com) appeler(i int, args ...uintptr) uintptr {

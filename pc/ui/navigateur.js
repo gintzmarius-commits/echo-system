@@ -76,7 +76,7 @@ async function menuDevant(ev, titre, lignes, texte) {
   new MutationObserver((_, o) => { if (!m.isConnected) { o.disconnect(); degeler(); } }).observe(document.body, { childList: true });
 }
 
-const place = () => { const b = $("#page").getBoundingClientRect(); ordre("cadre", { x: b.x, y: b.y, l: b.width, h: b.height, r: document.body.classList.contains("replie") ? 0 : 14 }); };
+const place = () => { const b = $("#page").getBoundingClientRect(); ordre("cadre", { x: b.x, y: b.y, l: b.width, h: b.height, r: document.body.classList.contains("plein") ? 0 : 14 }); };
 new ResizeObserver(place).observe($("#page"));
 
 /* ---- Les onglets */
@@ -316,9 +316,10 @@ $("#envoyer").onclick = () => envoyer();
 function replier(oui = !document.body.classList.contains("replie")) {
   document.body.classList.toggle("replie", oui);
   localStorage.setItem("nav-replie", oui ? 1 : "");
-  basculer($("#deplier"), oui, { translate: "-90px 0" });
+  $("#replier").title = $("#replier").ariaLabel = oui ? "Montrer la liste (Ctrl+B)" : "Cacher la liste (Ctrl+B)";
+  deplacerChoix();
 }
-$("#replier").onclick = $("#deplier").onclick = () => replier();
+$("#replier").onclick = () => replier();
 
 function touche(t) {
   const i = onglets.findIndex((o) => o.id === ici), n = onglets.length;
