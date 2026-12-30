@@ -58,7 +58,10 @@ object Position {
         val m = service(ctx)
         val fini = CountDownLatch(1)
         var ici: Location? = null
-        val f = LocationListener { l -> ici = l; fini.countDown() }
+        val f = LocationListener { l ->
+            ici = l
+            if (System.currentTimeMillis() - l.time < 10_000) fini.countDown() // Android redonne d'abord la dernière connue : on a pu bouger depuis
+        }
         for (s in sources(m)) runCatching { m.requestLocationUpdates(s, 0, 0f, f, Looper.getMainLooper()) }
         fini.await(9, TimeUnit.SECONDS)
         m.removeUpdates(f)
