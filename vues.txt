@@ -1,0 +1,20 @@
+ok : touché Menu
+capture 1-menu
+ok : touché Mettre la recherche sur l'accueil
+capture 2-proposee
+['Echo-system', 'Touch & hold the widget to move it around the home screen', 'Barre de recherche', 'Chercher sur le web', 'Une recherche ou une adresse', 'Barre de recherche', 'Barre de recherche widget', '4 × 1', '4 wide by 1 high', 'Cancel', 'Add to home screen']
+capture 3-accueil
+ok : touché Chercher sur le web
+capture 3b-sans-fond
+ok : touché Chercher sur le web
+capture 4-descendue
+capture 5-revenue
+descend : 15 images
+remonte : 19 images
+normal : 13 images
+capture 6-idees
+ok : touché Observatoire
+capture 7-ouverte
+capture 8-toujours-la
+TOUT EST BON
+capture fin
