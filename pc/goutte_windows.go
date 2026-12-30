@@ -364,7 +364,7 @@ func (v *vitrine) montrer(m avis) error {
 	sonner(m)
 	defer func() {
 		if g.appel {
-			pPlaySound.Call(0, 0, 0)
+			sons <- func() { pPlaySound.Call(0, 0, 0) }
 		}
 	}()
 
@@ -438,8 +438,19 @@ func sonner(m avis) {
 	if m.appel {
 		alias, mode = "Notification.Looping.Call", mode|0x8
 	}
-	pPlaySound.Call(uintptr(unsafe.Pointer(u16(alias))), 0, mode)
+	sons <- func() { pPlaySound.Call(uintptr(unsafe.Pointer(u16(alias))), 0, mode) }
 }
+
+// Windows peut mettre plusieurs secondes à jouer un son, le temps de réveiller un casque ou de finir le précédent : la goutte ne l'attend pas.
+var sons = func() chan func() {
+	c := make(chan func(), 64)
+	go func() {
+		for f := range c {
+			f()
+		}
+	}()
+	return c
+}()
 
 // regarderBureau relit sans arrêt ce que la goutte recouvre, pour le courber. Rien n'est gardé ni envoyé : chaque image remplace
 // la précédente. Si la goutte ne peut pas être vivante, une seule lecture.
