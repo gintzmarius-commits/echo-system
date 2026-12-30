@@ -9,6 +9,7 @@ import android.app.Service
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -26,6 +27,8 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
+import java.io.File
 import fr.echosystem.ui.Activite
 import fr.echosystem.ui.Fluidite
 import fr.echosystem.ui.Survol
@@ -55,6 +58,7 @@ class Echo : Application() {
     val boite by lazy { Boite(this, repertoire) }
     val journal by lazy { Journal(this) }
     val portefeuille by lazy { Portefeuille(this) }
+    val carnet: Carnet by lazy { Carnet(File(filesDir, "navigateur.json")) { boite.annoncer("nav", carnet.json()) } }
     /** Celle de nos pages que l'utilisateur regarde. */
     var devant: Activite? = null
 
@@ -93,6 +97,13 @@ class Echo : Application() {
         boite.annoncer("telephone")
     }
 
+    /** Une page que le PC envoie. Elle s'ouvre si on est déjà dans Navigateur, sinon une goutte de verre la propose. */
+    fun pageDuPC(p: PageWeb) = Handler(Looper.getMainLooper()).post {
+        val ici = devant as? NavigateurActivity
+        ici?.toile?.nouveau(p.url)
+        boite.montrer(Annonce(0, p.nom, "Page envoyée de ton PC", null, image = packageManager.getActivityIcon(ComponentName(this, NavigateurActivity::class.java)).toBitmap(144, 144)) { if (ici == null) startActivity(Carnet.ouvrir(this, p.url)) })
+    }
+
     companion object {
         /** Ouvre dans Messages la conversation dont l'identifiant est dans « fil ». */
         const val CONVERSATION = "fr.echosystem.CONVERSATION"
@@ -110,7 +121,7 @@ class EchoService : Service() {
     private lateinit var wifi: Lien
     private val lien get() = if (bt.connecte) bt else wifi
     private val app get() = application as Echo
-    private val envoi: (String, Any?) -> Unit = { ev, p -> if (ev == "recu" || ev == "change") lien.envoyer(ev, p) else if (ev == "demande") (if (wifi.connecte) wifi else lien).envoyer(ev, p) }
+    private val envoi: (String, Any?) -> Unit = { ev, p -> if (ev == "recu" || ev == "change" || ev == "nav") lien.envoyer(ev, p) else if (ev == "demande") (if (wifi.connecte) wifi else lien).envoyer(ev, p) }
     private val casque by lazy { Casque(this) { ev, p -> lien.envoyer(ev, p) } }
     private val portee = CoroutineScope(Dispatchers.IO)
     private val reseau = object : ConnectivityManager.NetworkCallback() {
@@ -131,6 +142,7 @@ class EchoService : Service() {
             getSystemService(NotificationManager::class.java).notify(1, notification())
             app.boite.annoncer("telephone")
             if (connecte && (Appels.liste.value.isNotEmpty() || Appels.lointain.value != null)) lien.envoyer("appels", Appels.json(this)) // l'appel a pu arriver avant la liaison
+            if (connecte) lien.envoyer("nav", app.carnet.json().put("premier", true)) else app.carnet.lointains.value = emptyList()
             if (connecte) casque.parler(true) else { Casque.vus.value = Casque.Vus(); SurPC.couper() }
         }
         bt = Lien(this, app.boite, true, change)

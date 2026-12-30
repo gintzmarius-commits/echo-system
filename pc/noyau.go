@@ -96,6 +96,9 @@ type noyau struct {
 
 	transferts map[string]context.CancelFunc // les fichiers en route d'un appareil à l'autre
 
+	nav         *navigation
+	fenetresNav int // combien de fenêtres de Navigateur écoutent
+
 	abonnes  map[chan []byte]bool
 	lecture  bool // la fenêtre Messages est au premier plan
 	sonne    bool // un appel attend une réponse
@@ -145,7 +148,7 @@ func alea(n int) []byte {
 }
 
 func nouveauNoyau() (*noyau, error) {
-	n := &noyau{abonnes: map[chan []byte]bool{}, transferts: map[string]context.CancelFunc{}, ordres: make(chan struct{}, 1), casqueNoms: map[string]string{}, casqueDouble: map[string]bool{}, casqueRoute: map[string]int{}, casquePerdu: map[string]time.Time{}, casqueOrdres: make(chan string), casqueFait: make(chan bool, 1), notifsOrdres: make(chan string, 4), accord: -1, notifier: func(avis) {}}
+	n := &noyau{abonnes: map[chan []byte]bool{}, transferts: map[string]context.CancelFunc{}, nav: ouvrirNavigation(), ordres: make(chan struct{}, 1), casqueNoms: map[string]string{}, casqueDouble: map[string]bool{}, casqueRoute: map[string]int{}, casquePerdu: map[string]time.Time{}, casqueOrdres: make(chan string), casqueFait: make(chan bool, 1), notifsOrdres: make(chan string, 4), accord: -1, notifier: func(avis) {}}
 	c, err := lireConfig()
 	if err != nil && !os.IsNotExist(err) {
 		log.Printf("config illisible, on repart de zéro : %v", err)
@@ -435,6 +438,8 @@ func (n *noyau) accueillir(voie int, w http.ResponseWriter, r *http.Request) {
 			if json.Unmarshal(p.P, &c) == nil {
 				n.suivreCasque(surTel, c)
 			}
+		case p.Ev == "nav":
+			go n.recevoirNavigation(p.P)
 		case p.Ev == "demande":
 			go n.demandeDuTelephone(s.fin, p.P)
 		case p.Ev == "note": // pour notre journal

@@ -84,7 +84,7 @@ fun Visionneuse(
 ) {
     val a = LocalActivite.current
     val portee = rememberCoroutineScope()
-    val petite = image(p.id, Medias.COTE)
+    val petite = image(p.id, Medias.COTE) ?: remember(p.id) { Medias.enMemoire(p.id, 384)?.asImageBitmap() } // celle de la grille est déjà là
     val grande = if (p.video) null else image(p.id, 3000)
     val voisines = listOf(avant?.let { image(it.id, Medias.COTE) }, apres?.let { image(it.id, Medias.COTE) })
     val cote = remember { Animatable(0f) } // de combien on l'a poussée vers sa voisine

@@ -7,7 +7,6 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -247,7 +246,7 @@ fun AccueilFichiers() {
         val la = pc?.lieux?.flatMap { runCatching { elements(a, "pc", "chercher", p(it)) }.getOrDefault(emptyList()) } ?: return@LaunchedEffect
         trouves = trouves.orEmpty() + la.distinct().map { "pc" to it }
     }
-    BackHandler(q.isNotEmpty()) { q = "" }
+    Retour(q.isNotEmpty()) { q = "" }
     fun ouvrir(ou: String, e: Element, l: List<Element>, r: Rect?) = if (e.dossier) a.pile.ouvrir(Route.Dossier(ou, e.chemin, e.nom)) else voir.ouvrir(ou, e, l, r)
 
     Ecran({ d ->
@@ -405,7 +404,7 @@ fun PageDossier(ou: String, chemin: String, nom: String) {
         delay(180)
         trouves = runCatching { elements(a, ou, "chercher", JSONObject().put("chemin", chemin).put("q", q)) }.getOrDefault(emptyList())
     }
-    BackHandler(choisis.isNotEmpty() || q.isNotEmpty()) { if (choisis.isNotEmpty()) choisis = emptySet() else q = "" }
+    Retour(choisis.isNotEmpty() || q.isNotEmpty()) { if (choisis.isNotEmpty()) choisis = emptySet() else q = "" }
     val l = remember(tous, tri, trouves) { trouves ?: tous?.let { trier(it, tri) } }
     fun agir(m: String, p: JSONObject) = portee.tenter(a) { geste(a, ou, m, p); choisis = emptySet(); a.version++ }
     fun chemins() = JSONArray(choisis.map { it.chemin })
@@ -534,7 +533,7 @@ fun PageCorbeille() {
     var choisis by remember { mutableStateOf(emptySet<Element>()) }
     var vider by remember { mutableStateOf(false) }
     LaunchedEffect(a.version) { l = withContext(Dispatchers.IO) { runCatching { Fichiers.rangement(a).jetes() }.getOrDefault(emptyList()) }; choisis = emptySet() }
-    BackHandler(choisis.isNotEmpty()) { choisis = emptySet() }
+    Retour(choisis.isNotEmpty()) { choisis = emptySet() }
     Ecran({ d ->
         Voile(74.dp)
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {

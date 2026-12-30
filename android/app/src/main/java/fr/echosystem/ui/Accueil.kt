@@ -59,6 +59,7 @@ import fr.echosystem.EchoActivity
 import fr.echosystem.FichiersActivity
 import fr.echosystem.GalerieActivity
 import fr.echosystem.MessagesActivity
+import fr.echosystem.NavigateurActivity
 import fr.echosystem.PayActivity
 import fr.echosystem.Position
 import fr.echosystem.R
@@ -172,6 +173,7 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
                 Row {
                     Raccourci(Modifier.weight(1f), FichiersActivity::class.java, "Fichiers")
                     Raccourci(Modifier.weight(1f), GalerieActivity::class.java, "Galerie")
+                    Raccourci(Modifier.weight(1f), NavigateurActivity::class.java, "Navigateur")
                     Tuile(Modifier.weight(1f), "Echo-maps", remember(a.autorisations) { runCatching { a.packageManager.getApplicationIcon(Cartes.MAPS) }.getOrElse { a.getDrawable(R.mipmap.ic_maps)!! } }) { a.lancer(Cartes.ouvrir(a)) }
                     Box(Modifier.weight(1f))
                 }

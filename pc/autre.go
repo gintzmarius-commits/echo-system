@@ -40,3 +40,6 @@ func servirBluetooth(vers attente, radio func(string)) {
 		}
 	}
 }
+
+// Hors Windows, l'interface du navigateur s'essaie dans un navigateur ordinaire, avec un faux moteur.
+func naviguer(jeton, adresse string) { fmt.Println(jeton, adresse) }

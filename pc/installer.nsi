@@ -8,8 +8,9 @@ RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 !define MUI_ICON "winres\echo-system.ico"
 !define CLE "Software\Microsoft\Windows\CurrentVersion\Uninstall\Echo-system"
+!define NAV "Software\Clients\StartMenuInternet\Echo-navigateur"
 !define MUI_WELCOMEPAGE_TITLE "Echo-system"
-!define MUI_WELCOMEPAGE_TEXT "Cette suite installe Echo-system, Messages, Contacts, Téléphone, Fichiers et Galerie for Windows.$\r$\n$\r$\nClique sur Installer pour commencer."
+!define MUI_WELCOMEPAGE_TEXT "Cette suite installe Echo-system, Messages, Contacts, Téléphone, Fichiers, Galerie et Navigateur for Windows.$\r$\n$\r$\nClique sur Installer pour commencer."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN
@@ -32,6 +33,7 @@ FunctionEnd
   nsExec::Exec 'taskkill /F /IM telephone.exe'
   nsExec::Exec 'taskkill /F /IM fichiers.exe'
   nsExec::Exec 'taskkill /F /IM galerie.exe'
+  nsExec::Exec 'taskkill /F /IM navigateur.exe'
   nsExec::Exec 'taskkill /F /IM maps.exe'
   nsExec::Exec 'taskkill /F /IM echo-mains-libres.exe'
   Sleep 1500 ; Windows libère les fichiers un peu après
@@ -60,6 +62,7 @@ Section
   File "..\out\telephone.exe"
   File "..\out\fichiers.exe"
   File "..\out\galerie.exe"
+  File "..\out\navigateur.exe"
   WriteUninstaller "$INSTDIR\desinstaller.exe"
   CreateShortcut "$SMPROGRAMS\Echo-system.lnk" "$INSTDIR\echo-system.exe"
   CreateShortcut "$SMPROGRAMS\Messages for Windows.lnk" "$INSTDIR\messages.exe"
@@ -67,13 +70,28 @@ Section
   CreateShortcut "$SMPROGRAMS\Téléphone for Windows.lnk" "$INSTDIR\telephone.exe"
   CreateShortcut "$SMPROGRAMS\Fichiers for Windows.lnk" "$INSTDIR\fichiers.exe"
   CreateShortcut "$SMPROGRAMS\Galerie for Windows.lnk" "$INSTDIR\galerie.exe"
+  CreateShortcut "$SMPROGRAMS\Navigateur for Windows.lnk" "$INSTDIR\navigateur.exe"
   CreateShortcut "$DESKTOP\Echo-system.lnk" "$INSTDIR\echo-system.exe"
   CreateShortcut "$DESKTOP\Messages for Windows.lnk" "$INSTDIR\messages.exe"
   CreateShortcut "$DESKTOP\Contacts for Windows.lnk" "$INSTDIR\contacts.exe"
   CreateShortcut "$DESKTOP\Téléphone for Windows.lnk" "$INSTDIR\telephone.exe"
   CreateShortcut "$DESKTOP\Fichiers for Windows.lnk" "$INSTDIR\fichiers.exe"
   CreateShortcut "$DESKTOP\Galerie for Windows.lnk" "$INSTDIR\galerie.exe"
+  CreateShortcut "$DESKTOP\Navigateur for Windows.lnk" "$INSTDIR\navigateur.exe"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "Echo-system" '"$INSTDIR\echo-system.exe" --noyau'
+  ; Navigateur se propose pour ouvrir les liens. C'est Windows qui demande, et l'utilisateur qui choisit.
+  WriteRegStr HKLM "Software\Classes\EchoNavigateur" "" "Page web"
+  WriteRegStr HKLM "Software\Classes\EchoNavigateur\DefaultIcon" "" "$INSTDIR\navigateur.exe,0"
+  WriteRegStr HKLM "Software\Classes\EchoNavigateur\shell\open\command" "" '"$INSTDIR\navigateur.exe" "%1"'
+  WriteRegStr HKLM "${NAV}" "" "Navigateur for Windows"
+  WriteRegStr HKLM "${NAV}\DefaultIcon" "" "$INSTDIR\navigateur.exe,0"
+  WriteRegStr HKLM "${NAV}\shell\open\command" "" '"$INSTDIR\navigateur.exe"'
+  WriteRegStr HKLM "${NAV}\Capabilities" "ApplicationName" "Navigateur for Windows"
+  WriteRegStr HKLM "${NAV}\Capabilities" "ApplicationDescription" "Le navigateur d'Echo-system : tes onglets et tes favoris, sur le PC et sur le téléphone."
+  WriteRegStr HKLM "${NAV}\Capabilities\URLAssociations" "http" "EchoNavigateur"
+  WriteRegStr HKLM "${NAV}\Capabilities\URLAssociations" "https" "EchoNavigateur"
+  WriteRegStr HKLM "${NAV}\Capabilities\StartMenu" "StartMenuInternet" "Echo-navigateur"
+  WriteRegStr HKLM "Software\RegisteredApplications" "Echo-navigateur" "${NAV}\Capabilities"
   WriteRegStr HKLM "${CLE}" "DisplayName" "Echo-system"
   WriteRegStr HKLM "${CLE}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKLM "${CLE}" "DisplayIcon" "$INSTDIR\echo-system.exe"
@@ -108,6 +126,7 @@ Section Uninstall
   Delete "$INSTDIR\telephone.exe"
   Delete "$INSTDIR\fichiers.exe"
   Delete "$INSTDIR\galerie.exe"
+  Delete "$INSTDIR\navigateur.exe"
   Delete "$INSTDIR\echo-mains-libres.exe"
   Delete "$INSTDIR\pose.txt"
   Delete "$INSTDIR\desinstaller.exe"
@@ -118,12 +137,17 @@ Section Uninstall
   Delete "$SMPROGRAMS\Téléphone for Windows.lnk"
   Delete "$SMPROGRAMS\Fichiers for Windows.lnk"
   Delete "$SMPROGRAMS\Galerie for Windows.lnk"
+  Delete "$SMPROGRAMS\Navigateur for Windows.lnk"
   Delete "$DESKTOP\Echo-system.lnk"
   Delete "$DESKTOP\Messages for Windows.lnk"
   Delete "$DESKTOP\Contacts for Windows.lnk"
   Delete "$DESKTOP\Téléphone for Windows.lnk"
   Delete "$DESKTOP\Fichiers for Windows.lnk"
   Delete "$DESKTOP\Galerie for Windows.lnk"
+  Delete "$DESKTOP\Navigateur for Windows.lnk"
   DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "Echo-system"
+  DeleteRegKey HKLM "Software\Classes\EchoNavigateur"
+  DeleteRegKey HKLM "${NAV}"
+  DeleteRegValue HKLM "Software\RegisteredApplications" "Echo-navigateur"
   DeleteRegKey HKLM "${CLE}"
 SectionEnd

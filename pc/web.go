@@ -61,10 +61,16 @@ func (n *noyau) web() http.Handler {
 		ch := make(chan []byte, 32)
 		n.mu.Lock()
 		n.abonnes[ch] = true
+		if r.URL.Query().Get("app") == "navigateur" {
+			n.fenetresNav++
+		}
 		n.mu.Unlock()
 		defer func() {
 			n.mu.Lock()
 			delete(n.abonnes, ch)
+			if r.URL.Query().Get("app") == "navigateur" {
+				n.fenetresNav--
+			}
 			if r.URL.Query().Get("app") == "messages" {
 				n.lecture = false
 			}
@@ -158,6 +164,7 @@ func (n *noyau) web() http.Handler {
 		repondreJSON(w, true, err)
 	})
 
+	n.routesNavigation(mux)
 	// Fichiers et Galerie : le même geste pour les deux appareils (fichiers.go).
 	mux.HandleFunc("POST /api/fichiers/{ou}/{m}", func(w http.ResponseWriter, r *http.Request) {
 		var g geste

@@ -1,16 +1,22 @@
 package fr.echosystem
 
 import android.annotation.SuppressLint
+import android.app.SearchManager
 import android.app.role.RoleManager
 import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
 import android.telecom.TelecomManager
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -33,6 +39,7 @@ import fr.echosystem.ui.AccueilEcho
 import fr.echosystem.ui.AccueilFichiers
 import fr.echosystem.ui.AccueilGalerie
 import fr.echosystem.ui.AccueilMessages
+import fr.echosystem.ui.AccueilNavigateur
 import fr.echosystem.ui.AccueilPay
 import fr.echosystem.ui.AccueilTelephone
 import fr.echosystem.ui.Activite
@@ -108,13 +115,16 @@ class FichiersActivity : Activite() {
     private fun recevoir(i: Intent) {
         val f = i.takeIf { it.action == MONTRER }?.getStringExtra("chemin")?.let(::File)?.parentFile ?: return
         version++
-        pile.depuisLeDebut(Route.Dossier("tel", f.path, f.name))
+        pile.depuisLeDebut(Route.Dossier("tel", f.path, if (f.name == "Download") "Téléchargements" else f.name))
     }
 
     /** Depuis Android 11, c'est une page des réglages ; avant, une simple question. */
     fun autoriser() { Fichiers.DEMANDE?.let { avec(*it) {} } ?: lancer(Fichiers.reglages(this)) }
 
-    companion object { const val MONTRER = "fr.echosystem.MONTRER" }
+    companion object {
+        const val MONTRER = "fr.echosystem.MONTRER"
+        fun telechargements(c: Context): Intent = Intent(c, FichiersActivity::class.java).setAction(MONTRER).putExtra("chemin", File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), ".").path).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
 }
 
 class GalerieActivity : Activite() {
@@ -147,6 +157,74 @@ class GalerieActivity : Activite() {
     fun jeter(l: List<Uri>, fait: () -> Unit) {
         suite = fait
         jeter.launch(IntentSenderRequest.Builder(MediaStore.createTrashRequest(contentResolver, l, true).intentSender).build())
+    }
+}
+
+class NavigateurActivity : Activite() {
+    val toile by lazy { Toile(this) }
+    var toutFermer by mutableStateOf(false)
+    /** Le favori tenu du doigt, sur l'accueil. */
+    var aRetirer by mutableStateOf<PageWeb?>(null)
+    var parDefaut by mutableStateOf(true)
+        private set
+    private var fichiers: ValueCallback<Array<Uri>>? = null
+    private val choix = registerForActivityResult(StartActivityForResult()) { r ->
+        val d = r.data?.takeIf { r.resultCode == RESULT_OK }
+        val l = d?.clipData?.let { c -> List(c.itemCount) { c.getItemAt(it).uri } } ?: listOfNotNull(d?.data)
+        // seulement ce qu'une autre appli prête : une page ne doit pas recevoir nos propres fichiers
+        fichiers?.onReceiveValue(l.filter { it.scheme == "content" && it.authority?.startsWith(packageName) != true }.toTypedArray().takeIf { it.isNotEmpty() })
+        fichiers = null
+    }
+    private val role = registerForActivityResult(StartActivityForResult()) { voirDefaut() }
+
+    @Composable override fun Accueil() = AccueilNavigateur()
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        if (b == null) recevoir(intent)
+    }
+
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i)
+        recevoir(i)
+    }
+
+    /** Un lien touché dans une autre appli, ou un texte à chercher. */
+    private fun recevoir(i: Intent) {
+        val u = when (i.action) {
+            Intent.ACTION_VIEW -> i.dataString?.takeIf(::pageSure)
+            Intent.ACTION_WEB_SEARCH -> i.getStringExtra(SearchManager.QUERY)?.takeIf(String::isNotBlank)?.let(toile.carnet::aller)
+            else -> null
+        } ?: return
+        while (pile.entrees.size > 1) pile.entrees.removeAt(pile.entrees.lastIndex)
+        toile.nouveau(u).externe = referrer?.host != packageName
+    }
+
+    override fun onResume() { super.onResume(); toile.reprise(); voirDefaut() }
+    override fun onPause() { super.onPause(); toile.pause() }
+    override fun onDestroy() { super.onDestroy(); if (isFinishing) toile.detruire() }
+
+    fun enLigne() = getSystemService(ConnectivityManager::class.java).activeNetwork != null
+
+    private fun voirDefaut() { parDefaut = packageManager.resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://exemple.fr")), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName }
+    fun devenirDefaut() {
+        if (Build.VERSION.SDK_INT >= 29) role.launch(getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_BROWSER))
+        else lancer(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+    }
+
+    fun partager(url: String, titre: String) = lancer(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url).putExtra(Intent.EXTRA_SUBJECT, titre), null))
+
+    /** Continuer cette page sur le PC. */
+    fun envoyer(p: PageWeb) {
+        check(EchoService.connecte) { "Ton PC n'est pas relié pour l'instant." }
+        app.boite.annoncer("nav", app.carnet.json().put("ouvrir", p.json()))
+    }
+
+    /** Une page demande des fichiers : on les prend dans Fichiers ou dans une autre appli. */
+    fun choisirFichiers(r: ValueCallback<Array<Uri>>, p: WebChromeClient.FileChooserParams): Boolean {
+        fichiers?.onReceiveValue(null)
+        fichiers = r
+        return runCatching { choix.launch(p.createIntent().putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE)) }.onFailure { fichiers = null; dire("Aucune appli ne sait choisir un fichier.") }.isSuccess
     }
 }
 

@@ -1,7 +1,6 @@
 package fr.echosystem.ui
 
 import android.os.Build
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -121,7 +120,7 @@ fun AccueilGalerie() {
     val etat = rememberLazyGridState()
     val portee = rememberCoroutineScope()
     LaunchedEffect(permis, ou, a.autorisations) { if (permis || ou == "pc") runCatching { lirePhotos(a, ou) }.onSuccess { erreur = "" }.onFailure { erreur = it.message ?: "" } }
-    BackHandler(albums) { albums = false }
+    Retour(albums) { albums = false }
     val pied: @Composable BoxScope.(Decor) -> Unit = { d ->
         Row(Modifier.align(Alignment.BottomCenter).arrivee(y = 110.dp).navigationBarsPadding().padding(12.dp), Arrangement.spacedBy(10.dp)) {
             Bascule(d, listOf("Photos", "Albums"), if (albums) 1 else 0) { albums = it == 1 }
@@ -166,7 +165,7 @@ internal fun GrillePhotos(ou: String, l: List<Element>?, titre: String, etat: La
     var depart by remember { mutableStateOf<Rect?>(null) }
     val places = remember { HashMap<String, LayoutCoordinates>() }
     val marges = margesPage(92.dp, if (retour) 78.dp else 0.dp)
-    BackHandler(choisis.isNotEmpty()) { choisis = emptySet() }
+    Retour(choisis.isNotEmpty()) { choisis = emptySet() }
 
     fun supprimer(s: List<Element>) {
         fun fini() { a.photos[ou] = a.photos[ou].orEmpty() - s.toSet(); choisis = emptySet(); ici = minOf(ici, l.orEmpty().size - s.size - 1) }
@@ -253,7 +252,7 @@ private fun Vignette(e: Element, ou: String, choisi: Boolean, choix: Boolean, mo
     val video = e.type.startsWith("video/")
     Box(
         modifier.touche(enfonce = .95f, tenir = tenir) { clic(places[e.chemin]?.takeIf { it.isAttached }?.boundsInRoot()) }.onGloballyPositioned { places[e.chemin] = it }
-            .semantics { contentDescription = (if (video) "Vidéo" else "Photo") + " du ${jourDe(e.date)}"; if (choix) selected = choisi }.aspectRatio(1f),
+            .semantics { contentDescription = (if (video) "Vidéo, " else "Photo, ") + jourDe(e.date); if (choix) selected = choisi }.aspectRatio(1f),
     ) {
         Box(Modifier.fillMaxSize().graphicsLayer { val s = 1f - .14f * k.value; scaleX = s; scaleY = s; clip = true; shape = RoundedCornerShape((3 + 15 * k.value.coerceAtLeast(0f)).dp) }.background(couleurs.carte)) {
             if (i != null) Image(i, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -321,7 +320,7 @@ private fun PageAlbums(ou: String, l: List<Element>, pied: @Composable BoxScope.
         }
     }
 }
-private val NOMS = mapOf("Camera" to "Appareil photo", "Screenshots" to "Captures d'écran", "Download" to "Téléchargements", "Pictures" to "Images", "Movies" to "Vidéos")
+private val NOMS = mapOf("0" to "Mémoire du téléphone", "Camera" to "Appareil photo", "Screenshots" to "Captures d'écran", "Download" to "Téléchargements", "Pictures" to "Images", "Movies" to "Vidéos")
 
 @Composable
 fun PageAlbum(ou: String, dossier: String, nom: String) {

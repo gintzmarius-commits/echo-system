@@ -378,6 +378,7 @@ class Entree<T : Any>(val page: T, depart: Float, val vol: Any? = null) {
     val place: Float get() = x.value + geste.value * (1f - x.value)
 
     internal var sous: Entree<*>? = null
+    internal var recouverte by mutableStateOf(false)
     internal var decor: Decor? = null
     internal var coin: LayoutCoordinates? = null
     internal var largeur = 0
@@ -386,6 +387,10 @@ class Entree<T : Any>(val page: T, depart: Float, val vol: Any? = null) {
 }
 
 val LocalEntree = staticCompositionLocalOf<Entree<*>?> { null }
+
+/** Le bouton retour d'Android, pour une page : il ne compte pas tant qu'une autre est ouverte par-dessus. */
+@Composable
+fun Retour(actif: Boolean, faire: () -> Unit) = BackHandler(actif && LocalEntree.current?.recouverte != true, faire)
 
 /** La pile des pages ouvertes, comme sur une pellicule : la nouvelle arrive de la droite et pousse l'ancienne. */
 @Stable
@@ -457,6 +462,7 @@ fun <T : Any> Pages(pile: Pile<T>, contenu: @Composable (T) -> Unit) {
                 key(e) {
                     val dessus = pile.entrees.getOrNull(i + 1)
                     e.sous = pile.entrees.getOrNull(i - 1)
+                    SideEffect { e.recouverte = dessus != null && !dessus.part }
                     val cachee by remember(dessus) { derivedStateOf { dessus != null && !dessus.part && dessus.place == 0f } }
                     LaunchedEffect(e.part) {
                         if (e.part) { e.x.animateTo(1f, NET); pile.entrees.remove(e) }

@@ -40,6 +40,14 @@ def sur_tel(chemin):
     return subprocess.run(["adb", "shell", f"ls '{chemin}'"], capture_output=True).returncode == 0
 
 
+def pousser(f, dossier):
+    for i in range(6):  # juste après le démarrage, la mémoire du téléphone refuse parfois
+        if subprocess.run(["adb", "push", "-a", str(f), f"{MEMOIRE}/{dossier}/"], capture_output=True).returncode == 0:
+            return
+        time.sleep(4)
+    raise SystemExit(f"ÉCHEC : {f} n'est pas arrivé")
+
+
 preparer_pc()
 noyau = subprocess.Popen([os.path.abspath("pc/echo-system"), "--noyau"], env=dict(os.environ, ECHO_BT="0.0.0.0:47810", ECHO_FICHIERS=str(PC)))
 try:
@@ -51,10 +59,10 @@ try:
     (tel / "film.bin").write_bytes(os.urandom(3 << 20))
     adb("shell", f"mkdir -p {MEMOIRE}/DCIM/Camera {MEMOIRE}/Download {MEMOIRE}/Pictures/Screenshots {MEMOIRE}/Documents")
     for f in tel.iterdir():
-        adb("push", "-a", str(f), f"{MEMOIRE}/DCIM/Camera/" if f.suffix in (".jpg", ".mp4") else f"{MEMOIRE}/Download/")
+        pousser(f, "DCIM/Camera" if f.suffix in (".jpg", ".mp4") else "Download")
     remplir("/tmp/tel-captures", 5, 900, pas=50 * 3600)
     for f in pathlib.Path("/tmp/tel-captures").glob("*.jpg"):
-        adb("push", "-a", str(f), f"{MEMOIRE}/Pictures/Screenshots/")
+        pousser(f, "Pictures/Screenshots")
     adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary")
     adb("install", sys.argv[1])
     for p in "READ_SMS SEND_SMS READ_CONTACTS WRITE_CONTACTS POST_NOTIFICATIONS".split():
@@ -156,12 +164,12 @@ try:
 
     ouvrir("GalerieActivity")
     voir("Galerie")
-    attendre("les photos sont là", lambda: sum(e[0].startswith("Photo du") for e in elements()) > 8, 20)
+    attendre("les photos sont là", lambda: sum(e[0].startswith("Photo, ") for e in elements()) > 8, 20)
     capture(SORTIE, "9-galerie")
     print("fluidité, galerie :", fluidite(lambda: [adb("shell", "input", "swipe", "540", "1800", "540", "500", "180") for _ in range(3)]))
     capture(SORTIE, "10-galerie-bas")
     ouvrir("GalerieActivity")
-    p = next(e for e in elements() if e[0].startswith("Photo du") and 900 < e[2] < 1600)
+    p = next(e for e in elements() if e[0].startswith("Photo, ") and 900 < e[2] < 1600)
     with Film(SORTIE, "photo"):
         adb("shell", "input", "tap", str(p[1]), str(p[2]))
         time.sleep(2)
@@ -183,7 +191,7 @@ try:
     toucher("Photos")
     toucher("Voir les photos du PC")
     voir("Sur ton PC")
-    attendre("les photos du PC sur le téléphone", lambda: sum(e[0].startswith("Photo du") for e in elements()) > 4, 20)
+    attendre("les photos du PC sur le téléphone", lambda: sum(e[0].startswith("Photo, ") for e in elements()) > 4, 20)
     capture(SORTIE, "14-galerie-pc")
     ouvrir("EchoActivity")
     voir("Fichiers")
