@@ -16,9 +16,10 @@ const nuit = matchMedia("(prefers-color-scheme: dark)");
 /* ---- La carte */
 setWorkerUrl(new URL("carte/maplibre-gl-worker.mjs", import.meta.url).href);
 const garde = JSON.parse(localStorage.getItem("vue") ?? "null") ?? { center: [2.6, 46.6], zoom: 5 }; // la France, la première fois
-const carte = new Carte({ container: "carte", style: `carte/${nuit.matches ? "nuit" : "jour"}.json`, ...garde, attributionControl: false, dragRotate: true, maxZoom: 19.5 });
+const habit = async () => ({ ...(await (await fetch(`carte/${nuit.matches ? "nuit" : "jour"}.json`)).json()), sprite: new URL("carte/icones", location).href });
+const carte = new Carte({ container: "carte", style: await habit(), ...garde, attributionControl: false, dragRotate: true, maxZoom: 19.5 });
 carte.on("moveend", () => localStorage.setItem("vue", JSON.stringify({ center: carte.getCenter().toArray(), zoom: carte.getZoom() })));
-nuit.onchange = () => carte.setStyle(`carte/${nuit.matches ? "nuit" : "jour"}.json`);
+nuit.onchange = async () => carte.setStyle(await habit());
 carte.on("style.load", tracer);
 /** La place prise par la colonne de gauche : ce qu'on montre se centre dans le reste. */
 const marges = () => (innerWidth > 720 ? { left: 420, right: 90, top: 60, bottom: 60 } : { left: 50, right: 50, top: $("#cote").offsetHeight + 60, bottom: 60 });

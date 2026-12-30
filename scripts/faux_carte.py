@@ -1,9 +1,8 @@
 """Joue les quatre services de la carte pour les essais automatiques, sans rien demander aux vrais : les carreaux, la recherche, les itinéraires et les fiches des lieux.
 Le centre de Berlin vient des données d'essai de VersaTiles (© les contributeurs d'OpenStreetMap, ODbL), les lettres de Noto Sans (OFL)."""
-import gzip, http.server, json, math, pathlib, struct, sys, urllib.parse, zipfile, zlib
+import gzip, http.server, json, math, pathlib, sys, urllib.parse, zipfile
 
 CARTE = zipfile.ZipFile(pathlib.Path(__file__).parent / "carte" / "berlin.zip")
-STYLE = (pathlib.Path(__file__).parent.parent / "pc/ui/carte/jour.json").read_text("utf-8")
 LIEUX = [  # nom, clé, valeur, rue, numéro, longitude, latitude, renseignements
     ("Porte de Brandebourg", "tourism", "attraction", "Pariser Platz", "", 13.37772, 52.51628, {"website": "https://www.berlin.de"}),
     ("Café Einstein", "amenity", "cafe", "Unter den Linden", "42", 13.38690, 52.51705, {"opening_hours": "Mo-Fr 08:00-22:00; Sa,Su 10:00-22:00", "phone": "+49 30 2043632", "website": "https://einstein-udl.com"}),
@@ -69,23 +68,6 @@ def itineraire(d):
     return {"trip": {"status": 0, "units": "kilometers", "language": "fr-FR", "summary": s, "legs": [{"maneuvers": etapes, "summary": s, "shape": trace(pts)}]}}
 
 
-def planche():
-    """Toutes les icônes de la carte sont ici le même rond : 20 points, en distance au bord comme les vraies."""
-    noms = set()
-
-    def lire(x):
-        if isinstance(x, str):
-            noms.add(x)
-        for y in x if isinstance(x, list) else x.values() if isinstance(x, dict) else ():
-            lire(y)
-    lire([[l.get("layout", {}).get("icon-image"), l.get("paint", {}).get("fill-pattern")] for l in json.loads(STYLE)["layers"]])
-    c = 40
-    lignes = b"".join(b"\0" + b"".join(bytes((0, 0, 0, max(0, min(255, int(191 - 16 * (math.hypot(x - 19.5, y - 19.5) - 9)))))) for x in range(c)) for y in range(c))
-    bloc = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
-    png = b"\x89PNG\r\n\x1a\n" + bloc(b"IHDR", struct.pack(">IIBBBBB", c, c, 8, 6, 0, 0, 0)) + bloc(b"IDAT", zlib.compress(lignes)) + bloc(b"IEND", b"")
-    return png, json.dumps({n: {"x": 0, "y": 0, "width": c, "height": c, "pixelRatio": 2, "sdf": True} for n in noms}).encode()
-
-
 def carreau(chemin):
     """Certains carreaux d'essai taisent leur résolution, facultative dans la norme mais exigée par le moteur d'Android : on l'écrit."""
     b, o, i = gzip.decompress(CARTE.read(chemin)), b"", 0
@@ -105,9 +87,6 @@ def carreau(chemin):
         o += b"\x1a" + ecrire(n + 3) + b"\x28\x80\x20" + b[j:j + n]  # si elle y est déjà, la dernière écrite l'emporte
         i = j + n
     return gzip.compress(o)
-
-
-PNG, ICONES = planche()
 
 
 class Service(http.server.BaseHTTPRequestHandler):
@@ -130,8 +109,6 @@ class Service(http.server.BaseHTTPRequestHandler):
                 return self.repondre(CARTE.read("/".join(m[2:])), "application/x-protobuf", Content_Encoding="gzip")
         except KeyError:
             return self.repondre(b"", code=204) if m[0] == "tiles" else self.repondre(b"", "application/x-protobuf")  # le vrai service a toutes les lettres
-        if m[:2] == ["assets", "sprites"]:
-            return self.repondre(*((PNG, "image/png") if m[-1].endswith("png") else (ICONES,)))
         print("carte :", self.path, self.headers.get("User-Agent"), flush=True)
         if m[-1] in ("api", "reverse"):
             return self.repondre(json.dumps(chercher(q)).encode())
