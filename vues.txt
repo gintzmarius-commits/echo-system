@@ -1,0 +1,54 @@
+ok : le casque simulé est allumé
+2026/12/30 05:03:24 écouteurs, PC : connectés [], connus map[030000000000:]
+2026/12/30 05:03:24 mains libres : libre 0 - 
+2026/12/30 05:03:24 mains libres : libre 0 - 
+ok : le noyau répond
+2026/12/30 05:03:31 téléphone connecté : Bluetooth
+2026/12/30 05:03:31 mains libres : libre 0 - 
+2026/12/30 05:03:31 téléphone connecté : Wi-Fi
+2026/12/30 05:03:31 mains libres : libre 0 - 
+ok : téléphone relié
+2026/12/30 05:03:53 écouteurs, téléphone : connectés ["030000000000"], connus map[030000000000:Galaxy Buds3 Pro]
+2026/12/30 05:03:53 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:tel Passe:false Muet:false Manque:}
+ok : Galaxy Buds3 Pro, appairé, est sur le téléphone
+capture 1-sur-le-telephone
+2026/12/30 05:04:07 écouteurs : une lecture démarre sur le téléphone
+2026/12/30 05:04:15 écouteurs : une lecture démarre sur le PC
+2026/12/30 05:04:15 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:pc Passe:true Muet:false Manque:}
+2026/12/30 05:04:15 téléphone : "écouteurs, 0.0 s : flux fermé"
+2026/12/30 05:04:16 écouteurs, téléphone : connectés [], connus map[030000000000:Galaxy Buds3 Pro]
+2026/12/30 05:04:16 écouteurs, PC : connectés ["030000000000"], connus map[030000000000:]
+2026/12/30 05:04:16 écouteurs : sur le PC
+notification Galaxy Buds3 Pro 0 22645 false
+2026/12/30 05:04:16 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:pc Passe:false Muet:false Manque:}
+ok : la musique du PC fait venir le casque
+2026/12/30 05:04:20 téléphone : "écouteurs, 4.0 s : liaison coupée"
+ok : le téléphone les a vraiment lâchés
+capture 2-sur-le-pc
+2026/12/30 05:04:28 écouteurs : une lecture démarre sur le téléphone
+2026/12/30 05:04:28 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:tel Passe:true Muet:false Manque:}
+2026/12/30 05:04:29 écouteurs, PC : connectés [], connus map[030000000000:]
+2026/12/30 05:04:30 écouteurs, téléphone : connectés ["030000000000"], connus map[030000000000:Galaxy Buds3 Pro]
+2026/12/30 05:04:31 téléphone : "écouteurs, 2.1 s : connectés"
+2026/12/30 05:04:31 écouteurs : sur le téléphone
+2026/12/30 05:04:31 écouteurs : {Adresse:030000000000 Nom:Galaxy Buds3 Pro Ajoute:true Fixe: Ou:tel Passe:false Muet:false Manque:}
+ok : la musique du téléphone le fait revenir
+capture 3-goutte
+capture 9-fin
+ADRESSE 03:00:00:00:00:00
+CONNECTÉ
+MUSIQUE RELIÉE
+No server for connection 0x0000 on PSM 23
+COUPÉ
+CONNECTÉ
+MUSIQUE RELIÉE
+No server for connection 0x0001 on PSM 23
+ pause
+prendre
+lacher
+
+Traceback (most recent call last):
+  File "/home/runner/work/echo-system/echo-system/scripts/essai_casque.py", line 124, in <module>
+    assert "COUPÉ" not in journal.read_text().split("MUSIQUE RELIÉE")[-1] and journal.read_text().count("MUSIQUE RELIÉE") >= 2 and musique() == "joue", (journal.read_text(), musique())
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('ADRESSE 03:00:00:00:00:00\nCONNECTÉ\nMUSIQUE RELIÉE\nNo server for connection 0x0000 on PSM 23\nCOUPÉ\nCONNECTÉ\nMUSIQUE RELIÉE\nNo server for connection 0x0001 on PSM 23\n', 'en pause')
