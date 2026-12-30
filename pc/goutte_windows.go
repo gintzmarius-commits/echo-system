@@ -426,12 +426,15 @@ func (v *vitrine) montrer(m avis) error {
 	return nil
 }
 
-// sonner joue le son des messages de Windows, ou sa sonnerie d'appel, en boucle. Aucun bip s'il n'y en a pas.
+// sonner joue le son des messages de Windows, celui de ses notifications (il les fait taire en même temps que leur bannière), ou sa sonnerie d'appel, en boucle. Aucun bip s'il n'y en a pas.
 func sonner(m avis) {
 	if m.casque {
 		return
 	}
 	alias, mode := "Notification.SMS", uintptr(0x10000|0x1|0x2)
+	if m.appli != "" {
+		alias = "Notification.Default"
+	}
 	if m.appel {
 		alias, mode = "Notification.Looping.Call", mode|0x8
 	}

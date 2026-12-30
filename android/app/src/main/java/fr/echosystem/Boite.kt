@@ -552,6 +552,8 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
             "pc" -> { Reglages.bt(ctx, p.getString("bt")); annoncer("telephone"); true }
             "micro" -> { Appels.micro(p.getBoolean("coupe")); true }
             "hautparleur" -> { Appels.hautParleur(p.getBoolean("oui")); true }
+            "position" -> Position.maintenant(ctx).let { JSONObject().put("lon", it.longitude).put("lat", it.latitude).put("precision", it.accuracy) }
+            "carte" -> { Notifs.lieu(ctx, p.getString("nom").take(200), p.getDouble("lon"), p.getDouble("lat"), p.optString("adresse").take(300)); true }
             "touche" -> { Appels.touche(p.getString("t").single { it in "0123456789*#" }); true }
             else -> error("Mets à jour Echo-system sur le téléphone.")
         }

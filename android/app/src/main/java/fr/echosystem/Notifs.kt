@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -14,6 +15,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
 import androidx.core.graphics.drawable.IconCompat
+import androidx.core.graphics.drawable.toBitmap
 import kotlin.concurrent.thread
 
 /**
@@ -46,6 +48,19 @@ object Notifs {
             .addAction(0, "Marquer comme lu", geste(ctx, a.fil, "lu", PendingIntent.FLAG_IMMUTABLE))
         outils.firstOrNull()?.let { n.addAction(NotificationCompat.Action.Builder.fromAndroidAction(it).build()) }
         nm.notify(tag, 1, n.build())
+    }
+
+    /** Un lieu envoyé par le PC : il tombe en goutte de verre, et reste dans le volet jusqu'à ce qu'on l'ouvre. */
+    fun lieu(ctx: Context, nom: String, lon: Double, lat: Double, adresse: String) {
+        val i = MapsActivity.ouvrir(ctx, "geo:$lat,$lon?q=" + Uri.encode("$lat,$lon($nom)"))
+        val texte = adresse.ifEmpty { "Envoyé depuis ton PC" }
+        service(ctx).run {
+            createNotificationChannel(NotificationChannel("lieux", "Lieux envoyés par le PC", NotificationManager.IMPORTANCE_DEFAULT))
+            notify("lieu", 1, NotificationCompat.Builder(ctx, "lieux").setSmallIcon(R.drawable.ic_petit).setColor(0xFF6E3AD6.toInt()).setContentTitle(nom).setContentText(texte).setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(ctx, 0, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
+        }
+        val cote = (46 * ctx.resources.displayMetrics.density).toInt()
+        (ctx.applicationContext as Echo).boite.montrer(Annonce(0, nom, texte, null, app = "Echo-maps", image = ctx.packageManager.getActivityIcon(ComponentName(ctx, MapsActivity::class.java)).toBitmap(cote, cote)) { service(ctx).cancel("lieu", 1); ctx.startActivity(i) })
     }
 
     /** Cette discussion a changé de numéro : sa notification doit ouvrir la bonne. */

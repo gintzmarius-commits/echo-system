@@ -54,6 +54,7 @@ import fr.echosystem.Bulles
 import fr.echosystem.Casque
 import fr.echosystem.ContactsActivity
 import fr.echosystem.EchoActivity
+import fr.echosystem.MapsActivity
 import fr.echosystem.MessagesActivity
 import fr.echosystem.PayActivity
 import fr.echosystem.TelephoneActivity
@@ -161,6 +162,7 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
                 Raccourci(TelephoneActivity::class.java, "Téléphone")
                 Raccourci(ContactsActivity::class.java, "Contacts")
                 Raccourci(PayActivity::class.java, "Echo-pay")
+                Raccourci(MapsActivity::class.java, "Echo-maps")
             }
             if (etapes.isNotEmpty()) {
                 Texte("À activer", Modifier.padding(start = 28.dp, top = 8.dp, bottom = 8.dp).fillMaxWidth(), Style.petit, couleurs.doux, graisse = FontWeight.SemiBold)
