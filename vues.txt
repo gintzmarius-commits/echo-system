@@ -1,0 +1,22 @@
+repos du téléphone : 21.7 s de processeur en 10 s
+
+ToileNue
+  ouverture 1 : 4.9 s en tout, 3391 ms pour la page, 15.9 s de processeur
+  ouverture 2 : 3.9 s en tout, 3223 ms pour la page, 13.1 s de processeur
+  ouverture 3 : 3.7 s en tout, 3053 ms pour la page, 12.4 s de processeur
+  ouverture 4 : 3.3 s en tout, 2795 ms pour la page, 11.4 s de processeur
+  immobile : 35.3 s de processeur en 10 s
+  défilement : 112 images, médiane 0.8, 95 % 24.4, pire 95.2
+  défilement : 22.2 s de processeur
+  mémoire : [70] Mo
+
+NavigateurActivity
+  ouverture 1 : 5.3 s en tout, 3022 ms pour la page, 17.0 s de processeur
+  ouverture 2 : 3.4 s en tout, 2947 ms pour la page, 12.4 s de processeur
+  ouverture 3 : 4.1 s en tout, 3571 ms pour la page, 14.6 s de processeur
+  ouverture 4 : 4.5 s en tout, 3911 ms pour la page, 16.5 s de processeur
+  immobile : 35.4 s de processeur en 10 s
+  défilement : 79 images, médiane 1.5, 95 % 27.5, pire 52.3
+  défilement : 23.4 s de processeur
+  mémoire : [83] Mo
+TOUT EST BON
