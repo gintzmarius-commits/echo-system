@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Process
 import android.os.UserHandle
 import android.provider.Telephony.Mms
 import android.provider.Telephony.Sms
@@ -62,6 +63,8 @@ class Ecoute : NotificationListenerService() {
         val m = autres.last()
         val dit = m.text?.toString()?.trim().orEmpty().ifEmpty { Piece("", m.dataMimeType ?: "image/").nature }
         val remplace = Notifs.remplace(this)
+        // On ne la retire qu'une fois sa bulle montrée : son canal ne doit plus en faire surgir.
+        if (Bulles.actives(this)) Ranking().takeIf { rangs.getRanking(s.key, it) }?.channel?.takeIf { it.importance >= NotificationManager.IMPORTANCE_HIGH }?.let { Bulles.baisser(this, s.packageName, s.user, it) }
         fond.post {
             val a = annonce(c, m.person?.name?.toString() ?: "", dit)
             outils[a.fil] = s.notification.actions.orEmpty().filter { it.remoteInputs.isNullOrEmpty() && (Build.VERSION.SDK_INT < 28 || it.semanticAction != Notification.Action.SEMANTIC_ACTION_MARK_AS_READ) }
@@ -141,6 +144,7 @@ class Ecoute : NotificationListenerService() {
 
     /** L'utilisateur a remis lui-même une bulle dans les réglages d'Android : c'est lui qui décide. */
     override fun onNotificationChannelModified(pkg: String, u: UserHandle, c: NotificationChannel, type: Int) {
+        if (type == NOTIFICATION_CHANNEL_OR_GROUP_ADDED && pkg == GOOGLE && c.importance >= NotificationManager.IMPORTANCE_HIGH && Bulles.actives(this)) return Bulles.baisser(this, pkg, u, c)
         if (type == NOTIFICATION_CHANNEL_OR_GROUP_UPDATED && c.importance >= NotificationManager.IMPORTANCE_HIGH && Bulles.baisse(this, pkg, u, c.id)) Bulles.laisser(this, pkg, u, c)
     }
 
@@ -176,11 +180,14 @@ class Ecoute : NotificationListenerService() {
 
     private fun relire() {
         if (!Bulles.voulues(this) || !Notifs.remplace(this)) Bulles.rendre(this)
+        // Google Messages a un canal par discussion : on n'attend pas que chacune ait fait surgir une première bulle.
+        if (Bulles.actives(this)) runCatching { getNotificationChannels(GOOGLE, Process.myUserHandle()) }.getOrNull()?.filter { it.importance >= NotificationManager.IMPORTANCE_HIGH }?.forEach { Bulles.baisser(this, GOOGLE, Process.myUserHandle(), it) }
         val rangs = runCatching { currentRanking }.getOrNull() ?: return
         runCatching { activeNotifications }.getOrNull()?.forEach { onNotificationPosted(it, rangs) }
     }
 
     companion object {
+        private const val GOOGLE = "com.google.android.apps.messaging"
         /** Les autres notifications déjà montrées, et la dernière de chaque groupe. */
         private val vues = ConcurrentHashMap<String, String>()
         private val groupes = ConcurrentHashMap<String, Long>()
@@ -190,7 +197,7 @@ class Ecoute : NotificationListenerService() {
 
         /** Vide = Google Messages : ses conversations se mélangent aux SMS. WhatsApp reste dans WhatsApp. */
         val APPS = mapOf(
-            "com.google.android.apps.messaging" to "",
+            GOOGLE to "",
             "com.instagram.android" to "Instagram",
             "com.facebook.orca" to "Messenger",
             "com.snapchat.android" to "Snapchat",
