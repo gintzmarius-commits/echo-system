@@ -59,6 +59,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,6 +67,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -224,23 +226,25 @@ fun AccueilNavigateur() {
         a.annoncer(Annonce(0, titre.ifBlank { hoteDe(url) }, "Ouverte sur ${Reglages.pc(a)?.nom ?: "ton PC"}", null, image = t.icone(url)))
     }
 
+    /** La page est plus près de sa carte que de l'écran : la barre devient celle de la grille. */
+    val dessus by remember { derivedStateOf { vitrine.value > .5f } }
     // l'heure et la batterie se lisent sur la couleur de la page
-    val teinte = if (maison || grille || o.faute.isNotEmpty()) c.fond else o.couleur ?: c.fond
-    LaunchedEffect(teinte, c.nuit) { WindowCompat.getInsetsController(a.window, a.window.decorView).isAppearanceLightStatusBars = teinte.luminance() > .4f }
+    val teinte = if (maison || o.faute.isNotEmpty()) c.fond else o.couleur ?: c.fond
+    val claire = (if (dessus) c.fond else teinte).luminance() > .4f
+    LaunchedEffect(claire, c.nuit) { WindowCompat.getInsetsController(a.window, a.window.decorView).isAppearanceLightStatusBars = claire }
 
     Retour(t.peutReculer(o)) { t.reculer() }
     Retour(trouver) { trouver = false }
     Retour(grille) { versPage() }
 
     // sur une page sombre, le verre et ce qu'on y lit passent en mode nuit, et l'inverse
-    val sombre = if (maison || grille || o.faute.isNotEmpty()) c.nuit else o.fond.luminance() < .3f
+    val sombre = if (maison || dessus || o.faute.isNotEmpty()) c.nuit else o.fond.luminance() < .3f
     Ecran({ d ->
-        if (maison || grille) Voile()
+        if (maison || dessus) Voile()
         o.takeIf { !grille && it.avance < 1f && !maison }?.let { Avancee(it, haut) }
 
         // la barre
         val cachee = animateFloatAsState(if (clavier || t.plein != null || trouver) 1f else 0f, spring(.85f, 420f), label = "barre")
-        val dessus by remember { androidx.compose.runtime.derivedStateOf { vitrine.value > .5f } }
         Teinte(0, false, sombre) { Row(
             Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = cachee.value * 160.dp.toPx() + repli.value * 6.dp.toPx() + PRESQUE }.arrivee(y = 120.dp).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().height(54.dp),
             Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
@@ -396,6 +400,7 @@ private fun Pilule(
 ) {
     val g = rememberGoutte()
     val portee = rememberCoroutineScope()
+    val rangee by rememberUpdatedState(dessus)
     Box(
         modifier.fillMaxHeight().layout { m, c ->
             // en goutte : juste le nom du site
@@ -404,10 +409,10 @@ private fun Pilule(
             val h = lerp(54.dp.toPx(), 34.dp.toPx(), r).roundToInt()
             val p = m.measure(c.copy(l, l, h, h))
             layout(c.maxWidth, c.maxHeight) { p.place((c.maxWidth - l) / 2, c.maxHeight - h) }
-        }.fluide(g, clic = clic).pointerInput(o, dessus, taille) {
-            if (dessus) return@pointerInput
+        }.fluide(g, clic = clic).pointerInput(o, taille) {
             awaitEachGesture {
                 val doigt = awaitFirstDown(false)
+                if (rangee) return@awaitEachGesture
                 val vite = VelocityTracker()
                 var sens = 0 // 1 : à l'horizontale ; 2 : vers le haut ; 3 : vers le bas
                 var x = 0f
