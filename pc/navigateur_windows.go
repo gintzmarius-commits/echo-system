@@ -160,6 +160,7 @@ type fenetreWeb struct {
 	devant    *onglet // celui dont la page est devant : l'ancien, le temps que le nouveau se dessine
 	suivant   int
 	store     float64      // de combien la page est descendue, en points de l'interface
+	ouvert    bool         // l'interface montre quelque chose dessous, et a le clavier
 	course    atomic.Int32 // la dernière descente demandée
 	enRoute   atomic.Bool
 	reduite   bool
@@ -287,14 +288,14 @@ func (f *fenetreWeb) relever() {
 			o.cacher()
 		}
 	}
-	if f.devant != avant && f.store == 0 {
+	if f.devant != avant && !f.ouvert {
 		f.clavier()
 	}
 }
 
 // clavier le donne à ce qu'on regarde : la page, ou notre interface.
 func (f *fenetreWeb) clavier() {
-	if f.store == 0 && f.devant != nil && f.devant.ctl != nil {
+	if !f.ouvert && f.devant != nil && f.devant.ctl != nil {
 		f.devant.ctl.appeler(12, 0)
 	} else if f.uiCtl != nil {
 		f.uiCtl.appeler(12, 0)
@@ -418,6 +419,9 @@ func (f *fenetreWeb) ouvrir(adresse string, devant bool, pour func(*com)) *ongle
 			return
 		}
 		c.appeler(1)
+		if o.id == 1 {
+			etape("première page")
+		}
 		o.ctl = c
 		o.vue = c.objet(25)
 		f.preparer(o)
@@ -425,6 +429,9 @@ func (f *fenetreWeb) ouvrir(adresse string, devant bool, pour func(*com)) *ongle
 			f.placer()
 		} else {
 			o.ctl.appeler(4, 0)
+		}
+		if f.devant == o {
+			f.clavier()
 		}
 		o.vue.appeler(27, uintptr(unsafe.Pointer(u16(googleSansBarre))), quand(func(_, _ uintptr) {
 			if o.ferme {
@@ -675,6 +682,7 @@ func (f *fenetreWeb) recevoir(b string) {
 	}
 	switch p.M {
 	case "pret":
+		etape("interface")
 		f.envoyer(map[string]any{"m": "bonjour", "deja": len(f.onglets) > 0})
 		f.direOnglets()
 		for _, o := range f.onglets {
@@ -685,12 +693,12 @@ func (f *fenetreWeb) recevoir(b string) {
 			f.ouvrir(p.URL, p.Oui, nil)
 		}
 	case "store": // l'interface a quelque chose à montrer sous la rangée, haut comme ça ; 0 : plus rien
-		f.descendre(max(0, min(p.H, 2000)))
-		if p.H > 0 {
-			f.uiCtl.appeler(12, 0) // le clavier vient à nous
-		} else if f.ici.aVoir() && f.ici.ctl != nil {
-			f.ici.ctl.appeler(12, 0)
+		change := (p.H > 0) != f.ouvert
+		f.ouvert = p.H > 0
+		if change {
+			f.clavier()
 		}
+		f.descendre(max(0, min(p.H, 2000)))
 	case "traqueurs":
 		f.traqueurs = p.Oui
 		for _, o := range f.onglets {
@@ -741,6 +749,11 @@ func (f *fenetreWeb) echelle() float64 {
 	return float64(max(d, 96)) / 96
 }
 
+var lance = time.Now()
+
+// etape note dans le journal le temps qu'il a fallu pour en arriver là : c'est là qu'on regarde quand l'appli s'ouvre lentement.
+func etape(quoi string) { log.Printf("%s : %d ms", quoi, time.Since(lance).Milliseconds()) }
+
 // naviguer ouvre la fenêtre du navigateur, et attend qu'on la ferme.
 // Une adresse demandée part tout de suite, sans attendre l'interface.
 func naviguer(jeton, adresse string) {
@@ -750,6 +763,7 @@ func naviguer(jeton, adresse string) {
 		log.SetOutput(j)
 		debug.SetCrashOutput(j, debug.CrashOptions{})
 	}
+	etape("fenêtre")
 	windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED)
 	f := &fenetreWeb{travaux: make(chan func(), 256), aOuvrir: adresse, traqueurs: true}
 	inst, _, _ := pGetModule.Call(0)
@@ -891,6 +905,7 @@ func naviguer(jeton, adresse string) {
 		f.ui.direTexte(5, "http://127.0.0.1:"+portLocal+"/entrer?"+url.Values{"jeton": {jeton}, "app": {"navigateur"}}.Encode())
 	}
 	environnement("sites", func(e *com) {
+		etape("moteur")
 		f.web = e
 		if pageSure(f.aOuvrir) {
 			f.ouvrir(f.aOuvrir, true, nil)

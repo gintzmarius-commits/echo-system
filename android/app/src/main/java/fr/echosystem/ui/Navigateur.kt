@@ -333,10 +333,9 @@ fun AccueilNavigateur() {
 
     // sur une page sombre, le verre et ce qu'on y lit passent en mode nuit, et l'inverse
     val sombre = if (maison || dessus || o.faute.isNotEmpty()) c.nuit else (o.pied ?: o.fond).luminance() < .3f
-    /** Le bas de la page seule : ce que le verre de la barre a derrière lui. */
-    val dessous = rememberDecor()
+    /** Le bas de l'écran : ce que le verre de la barre a derrière lui. Toujours le même calque : une page web dessinée ailleurs d'un coup reste blanche un moment. */
+    val dessous = rememberDecor(LocalFond.current)
     val calque = rememberGraphicsLayer()
-    val seule = !maison && !k.ouvert && o.faute.isEmpty()
     Ecran({ d ->
         if (maison && !k.ouvert) Voile()
         if (!k.ouvert && !maison) key(o.id) { Avancee(o, haut) }
@@ -348,7 +347,7 @@ fun AccueilNavigateur() {
             Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = cachee.value * 160.dp.toPx() + repli.value * 6.dp.toPx() + PRESQUE }.arrivee(y = 120.dp).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().height(54.dp),
             Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
         ) {
-            val v = if (seule && FLOU) dessous else d
+            val v = if (FLOU) dessous else d
             fun Modifier.rentre(sens: Float) = graphicsLayer { val r = maxOf(repli.value, seul.value); translationX = sens * 62.dp.toPx() * r + PRESQUE; val e = (1f - r).coerceIn(0f, 1.1f); scaleX = e; scaleY = e } // réduits à rien, ils ne se touchent plus
             if (dessus) BoutonVerre(v, Icones.Poubelle, "Tout fermer", Modifier.rentre(1f), 54.dp) { a.toutFermer = true }
             else BoutonVerre(v, Icones.Lignes, "Menu", Modifier.rentre(1f), 54.dp) { menu = true }
@@ -398,7 +397,7 @@ fun AccueilNavigateur() {
         val hauteur = with(dp) { bas + (PLACE + 26.dp).roundToPx() }
         Box(
             Modifier.fillMaxSize().onSizeChanged { taille = it }.drawWithContent {
-                if (!FLOU || !seule) return@drawWithContent drawContent()
+                if (!FLOU) return@drawWithContent drawContent()
                 // la page est dessinée telle quelle ; son bas l'est une fois de plus, à part, pour les trois pièces de verre
                 calque.record { this@drawWithContent.drawContent() }
                 drawLayer(calque)

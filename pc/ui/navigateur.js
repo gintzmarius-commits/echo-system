@@ -51,8 +51,10 @@ function icon(p) {
 /* ---- Le store */
 
 const store = $("#store"), page = $("main"), champ = $("#chercher input"), propositions = $("#chercher ul"), actions = $("#actions");
-let ouvert = null; // "chercher", "actions", ou rien
+let ouvert = null, bas = 0; // "chercher", "actions", ou rien ; où le bas du store en est
 function descendre(h) {
+  if (h === bas) return;
+  bas = h;
   ordre("store", { h });
   page.style.translate = `0 ${h}px`; // l'accueil descend comme une page
 }
@@ -81,7 +83,7 @@ function montrerActions(titre, lignes) {
   actions.querySelector("button").focus({ focusVisible: false });
 }
 addEventListener("pointerdown", (e) => { if (ouvert && !store.contains(e.target)) { fermerStore(); if (e.target.closest("#plus, #nouveau, [aria-current=true]")) e.target.closest("button").addEventListener("click", (c) => c.stopImmediatePropagation(), { capture: true, once: true }); } }, true);
-addEventListener("blur", () => setTimeout(() => document.hasFocus() || fermerStore(), 60)); // on a cliqué dans la page
+addEventListener("blur", () => setTimeout(() => document.hasFocus() || fermerStore(), 120)); // on a cliqué dans la page
 addEventListener("keydown", (e) => { if (e.key === "Escape" && ouvert) { e.preventDefault(); fermerStore(); } }, true);
 
 /* ---- Les onglets : une rangée. Celui qu'on regarde est large et porte l'adresse. */
@@ -251,7 +253,7 @@ async function proposer(q = champ.value) {
   if (q?.trim() && !/^https?:/i.test(q)) l.push({ ic: "Chercher", titre: q.trim(), detail: `Chercher avec ${cherche()[0]}`, faire: () => aller(pourChercher(q), ailleurs) });
   for (const o of onglets) if (o.id !== ici && va(o)) l.push({ page: o, titre: nomDe(o), detail: "Déjà ouvert", faire: () => choisir(o) });
   if (tel.connecte) for (const o of mots.length ? etat.lointain.filter(va) : etat.lointain.slice(0, 2)) l.push({ page: o, titre: nomDe(o), detail: `Sur ${tel.nom}`, faire: () => aller(o.url, ailleurs) });
-  const deja = new Set(l.map((x) => x.page?.url));
+  const deja = new Set([actuel()?.url, ...l.map((x) => x.page?.url)]);
   const h = await nav("proposer", { q: q ?? "", n: 8 }).catch(() => []);
   if (ouvert !== "chercher" || q !== null && q !== champ.value) return; // on a tapé autre chose entre-temps
   for (const v of h) if (!deja.has(v.url)) l.push({ page: { ...v, icone: iconeConnue(v.url) }, titre: v.titre || hote(v.url), detail: v.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""), faire: () => aller(v.url, ailleurs), oublier: () => nav("oublier", { url: v.url }).then(() => proposer()) });
@@ -262,7 +264,7 @@ async function proposer(q = champ.value) {
     li.querySelector("b").textContent = x.titre;
     li.querySelector("small").textContent = x.detail;
     li.onclick = () => valider(x);
-    li.onpointermove = () => viser(x.k);
+    li.onpointermove = (e) => (e.movementX || e.movementY) && viser(x.k); // la page qui descend sous une souris immobile ne choisit rien
   });
   viser(q?.trim() ? 0 : -1); // rien n'est choisi d'avance tant qu'on n'a rien tapé
   descendre($("#chercher").offsetHeight);
