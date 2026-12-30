@@ -563,7 +563,7 @@ fun BoxScope.BarreTransferts(d: Decor, l: List<Transfert>) {
     val a = LocalActivite.current
     val portee = rememberCoroutineScope()
     val part = animateFloatAsState(t.part, spring(1f, 60f), label = "part")
-    Row(Modifier.align(Alignment.BottomCenter).arrivee(y = 200.dp).imePadding().navigationBarsPadding().padding(bottom = 80.dp, start = 20.dp, end = 20.dp).height(56.dp).verre(d, teinte = couleurs.verreChamp, flou = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.align(Alignment.BottomCenter).arrivee(y = 200.dp).imePadding().navigationBarsPadding().padding(bottom = 80.dp, start = 20.dp, end = 20.dp).height(56.dp).verre(d, teinte = couleurs.fond.copy(alpha = .62f), flou = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         val lien = couleurs.lien
         val doux = couleurs.appui
         Canvas(Modifier.padding(start = 9.dp).size(38.dp).semantics { contentDescription = "${(t.part * 100).toInt()} %" }) {

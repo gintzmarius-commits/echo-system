@@ -2,12 +2,16 @@ package fr.echosystem
 
 import android.annotation.SuppressLint
 import android.app.SearchManager
+import android.app.WallpaperColors
+import android.app.WallpaperManager
 import android.app.role.RoleManager
 import android.bluetooth.BluetoothAdapter
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Rect
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
@@ -28,13 +32,16 @@ import androidx.activity.result.contract.ActivityResultContracts.StartIntentSend
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.core.content.IntentCompat
+import androidx.core.view.WindowCompat
 import fr.echosystem.ui.AccueilContacts
 import fr.echosystem.ui.AccueilEcho
 import fr.echosystem.ui.AccueilFichiers
@@ -44,9 +51,13 @@ import fr.echosystem.ui.AccueilNavigateur
 import fr.echosystem.ui.AccueilPay
 import fr.echosystem.ui.AccueilTelephone
 import fr.echosystem.ui.Activite
+import fr.echosystem.ui.BarreDescendue
 import fr.echosystem.ui.EcranAppel
 import fr.echosystem.ui.Route
+import fr.echosystem.ui.Socle
 import fr.echosystem.ui.dire
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 class MessagesActivity : Activite() {
@@ -227,6 +238,69 @@ class NavigateurActivity : Activite() {
         fichiers?.onReceiveValue(null)
         fichiers = r
         return runCatching { choix.launch(p.createIntent().putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE)) }.onFailure { fichiers = null; dire("Aucune appli ne sait choisir un fichier.") }.isSuccess
+    }
+}
+
+/** La barre de l'écran d'accueil, qu'on vient de toucher. Une fenêtre transparente : l'écran d'accueil reste derrière. */
+class RechercheActivity : Socle() {
+    val app get() = application as Echo
+    val id by lazy { intent.getIntExtra(BarreAccueil.ID, 0) }
+    /** Là où était le widget. */
+    lateinit var place: Rect
+        private set
+    var papier: Bitmap? = null
+        private set
+    @Volatile private var lu = false
+    private val reglages by lazy { getPreferences(MODE_PRIVATE) }
+    /** La hauteur du clavier la dernière fois. */
+    var clavier: Int
+        get() = reglages.getInt("clavier", BarreAccueil.ecran(this).y * 37 / 100)
+        set(n) = reglages.edit().putInt("clavier", n).apply()
+
+    @Composable override fun Ecrans() {
+        var la by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { // l'heure garde la couleur qu'elle a sur l'écran d'accueil
+            WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
+                Build.VERSION.SDK_INT >= 31 && WallpaperManager.getInstance(this@RechercheActivity).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.run { colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0 } == true
+        }
+        LaunchedEffect(Unit) { papier = withContext(Dispatchers.IO) { BarreAccueil.papier(this@RechercheActivity) }; la = true; withFrameNanos { }; lu = true }
+        if (la) BarreDescendue(this)
+    }
+    override fun pret() = lu
+
+    override fun onCreate(b: Bundle?) {
+        place = intent.sourceBounds ?: BarreAccueil.place(this, intent.getIntExtra(BarreAccueil.ID, 0))
+        super.onCreate(b)
+        if (Build.VERSION.SDK_INT >= 34) for (sens in intArrayOf(OVERRIDE_TRANSITION_OPEN, OVERRIDE_TRANSITION_CLOSE)) overrideActivityTransition(sens, 0, 0)
+        else @Suppress("DEPRECATION") overridePendingTransition(0, 0)
+    }
+
+    fun chercher(q: String) {
+        startActivity(Carnet.ouvrir(this, app.carnet.aller(q)))
+        BarreAccueil.rendre(this, id) { finish() }
+    }
+
+    /** Le widget reprend sa place, puis cette fenêtre s'efface sans que rien ne bouge. */
+    fun finir() = BarreAccueil.rendre(this, id) {
+        finish()
+        if (Build.VERSION.SDK_INT < 34) @Suppress("DEPRECATION") overridePendingTransition(0, 0)
+    }
+
+    /** 1 : Android demande si on peut voir les photos. 2 : on est dans ses réglages, pour les fichiers. */
+    private var etape = 0
+    private var parti = false
+    /** Le droit de voir le fond d'écran, pour que le verre le montre. */
+    fun voirLeFond() {
+        etape = 1
+        avec(*Fichiers.PHOTOS) { if (Build.VERSION.SDK_INT >= 33 && !Environment.isExternalStorageManager()) { etape = 2; lancer(Fichiers.reglages(this)) } }
+    }
+    override fun onResume() {
+        super.onResume()
+        if (etape == 1 || etape == 2 && parti) { etape = 0; BarreAccueil.repeindre(this); finir() }
+    }
+    override fun onStop() {
+        super.onStop()
+        if (etape == 2) { parti = true; BarreAccueil.rendre(this, id) { } } else if (!isFinishing) finir()
     }
 }
 

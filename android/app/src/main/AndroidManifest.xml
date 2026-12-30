@@ -52,6 +52,8 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <queries>
+        <!-- La barre de l'écran d'accueil : savoir si le fond d'écran est animé -->
+        <intent><action android:name="android.service.wallpaper.WallpaperService" /></intent>
         <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
         <!-- Echo-pay : l'appli qui paie en magasin, derrière son écran « Payer » -->
         <package android:name="com.google.android.apps.walletnfcrel" />
@@ -198,6 +200,17 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- La barre de recherche de l'écran d'accueil, et ce qu'elle devient quand on la touche -->
+        <activity android:name=".RechercheActivity" android:exported="false" android:launchMode="singleTask" android:excludeFromRecents="true" android:theme="@style/Posee" android:windowSoftInputMode="stateAlwaysVisible|adjustResize"
+            android:icon="@mipmap/ic_navigateur" android:label="Navigateur" android:taskAffinity="fr.echosystem.barre"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|density|uiMode|fontScale" />
+        <receiver android:name=".BarreAccueil" android:exported="false" android:label="Barre de recherche">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/barre" />
+        </receiver>
 
         <activity android:name=".AppelActivity" android:exported="false" android:launchMode="singleInstance" android:excludeFromRecents="true"
             android:icon="@mipmap/ic_telephone" android:label="Appel" android:taskAffinity="fr.echosystem.appel" android:screenOrientation="portrait"

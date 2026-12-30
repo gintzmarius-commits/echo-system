@@ -138,8 +138,10 @@ try:
     attendre("la carte jetée vers le haut est fermée", lambda: not any(e[0] == "Onglet Pignon" for e in elements()))
     capture(SORTIE, "10c-jetee")
     toucher("Onglets du PC")
-    toucher("Pignon")
-    voir("Le tour de l'étang*", 40)
+    time.sleep(2)
+    p = [e for e in elements() if e[0] == "Pignon"][-1]  # celui de la liste, pas ceux de la page derrière
+    adb("shell", "input", "tap", str(p[1]), str(p[2]))
+    voir("On part de la gare*", 40)
 
     # Des résultats de recherche : la barre du site a disparu, la nôtre montre les mots et les modifie
     toucher("10.0.2.2")
@@ -150,6 +152,8 @@ try:
     capture(SORTIE, "10d-recherche")
     assert not any(e[0] == "Logo" for e in elements()), "la barre du site est encore là"
     retour()
+    if any(e[0] == "Résultat 1 pour marees" for e in elements()):  # le premier n'a fait que ranger le clavier
+        retour()
     voir("Le tour de l'étang*", 40)
 
     # Les régies publicitaires ne sont pas appelées
@@ -203,6 +207,7 @@ try:
     retour()
     toucher("Menu")
     toucher("Tes favoris")
+    time.sleep(4)
     capture(SORTIE, "12e-favoris")
     retour()
     toucher("Ouvrir à part")

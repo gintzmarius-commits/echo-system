@@ -6,6 +6,7 @@ Sur le téléphone
 - Tire la barre du bas vers le haut, et la page devient une carte sous ton doigt. Glisse sur la barre pour passer d'un onglet à l'autre.
 - Plus de bandeau flou : la page va jusqu'en bas de l'écran, et la barre de verre flotte dessus.
 - Le menu a tous ses boutons : téléchargements, favoris, historique, imprimer, taille du texte, moteur de recherche…
+- Une barre de recherche en verre liquide pour ton écran d'accueil : elle courbe ton fond d'écran. Touche-la, elle descend au-dessus du clavier. Pour la poser : menu de Navigateur, « Mettre la recherche sur l'accueil ».
 - Un téléchargement se suit dans une barre de verre, et une goutte te dit quand il est là. La notification d'Android a disparu.
 
 Sur le PC

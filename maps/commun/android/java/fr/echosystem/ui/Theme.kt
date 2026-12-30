@@ -49,6 +49,8 @@ private val NUIT = Couleurs(
     verre = Color(0x57232832), verreChamp = Color(0x8C232832), verreCarte = Color(0x66262B36), reflet = Color(0x66FFFFFF), ombre = Color.Black,
 )
 
+internal fun couleursDe(nuit: Boolean) = if (nuit) NUIT else JOUR
+
 private val LocalCouleurs = staticCompositionLocalOf { JOUR }
 val couleurs: Couleurs @Composable @ReadOnlyComposable get() = LocalCouleurs.current
 
