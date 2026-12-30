@@ -1,0 +1,43 @@
+ok : le noyau répond
+ok : contacts, messages et appels créés
+2026/12/30 10:41:34 téléphone connecté : Wi-Fi
+2026/12/30 10:41:34 téléphone connecté : Bluetooth
+ok : téléphone relié
+ok : relié en Bluetooth
+ok : un SMS d'avant la liaison est là
+notification 06 39 98 12 04 71 0 false
+notification 06 39 98 12 04 71 0 false
+ok : un SMS reçu arrive sur le PC
+ok : lire sur le PC vaut lecture sur le téléphone
+envoi : True
+ok : le SMS envoyé du PC est dans le téléphone
+notification Ines RCS -3536955406 0 false
+ok : un RCS reçu arrive sur le PC
+ok : réponse impossible bien expliquée
+notification +10639981204 71 0 false
+notification +10639981204 71 0 false
+ok : le RCS rejoint la conversation des SMS
+ok : la photo du RCS est gardée
+ok : la réponse part par le bouton Répondre
+ok : pas de doublon entre SMS et notifications
+ok : contact modifié depuis le PC, dans le répertoire d'Android
+ok : le nouveau contact est dans la liste
+ok : supprimé du PC, il n'est plus dans la liste
+ok : recherche dans les messages
+ok : le PC lance un appel sur le téléphone et le suit
+ok : raccroché du PC, sans être l'appli d'appel
+2026/12/30 10:42:07 téléphone connecté : Bluetooth
+2026/12/30 10:42:07 téléphone connecté : Wi-Fi
+ok : la liaison revient toute seule
+alerte de l'émulateur : Pixel Launcher isn't responding
+capture 01-messages
+ok : touché Inès Martin
+capture 02-conversation
+ok : touché Photo
+capture 03-photo-en-grand
+ok : touché Enregistrer dans la galerie
+ok : touché Ajouter une pièce jointe
+capture 04-ajouter
+ok : touché Inès Martin
+capture 99-fin
+ÉCHEC : « ines.martin@example.com » n'est pas à l'écran. Il y a : ["Aujourd'hui 10:21", 'Photo', 'Regarde la vue', '😄', 'Parfait, à samedi', 'Et prends les billets ici : https://example.com/seance', '20 h 15, on se retrouve devant', "Oui ! C'est à quelle heure ?", "Aujourd'hui 07:31", 'Tu viens au ciné samedi ?', 'Un message un peu plus long que les autres, pour que les bulles prennent plusieurs lignes comme dans une vraie conversation.', 'Ancien message 1', 'Ancien message 2', 'Retour', 'I', 'Inès Martin', 'Appeler', 'Ajouter une pièce jointe', 'SMS']
