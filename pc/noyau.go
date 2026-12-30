@@ -55,7 +55,7 @@ type avis struct {
 	image  []byte
 	appel  bool   // le téléphone sonne ; sans nom : il ne sonne plus
 	casque bool   // les écouteurs viennent d'arriver ici
-	appli  string // la notification d'une autre appli de Windows : son identifiant
+	appli  string // la notification d'une autre appli de Windows : son identifiant ; ou « fichiers: » et le dossier où des fichiers viennent d'arriver
 }
 
 const (

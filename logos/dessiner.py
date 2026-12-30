@@ -169,6 +169,28 @@ def maps():
                  (BLANC, forme(cadre(512, 402, 150, 150, 75))))
 
 
+def fichiers():
+    """Un dossier : le dos foncé avec son onglet, la face devant, et le bout d'une feuille entre les deux."""
+    dos = forme(trace("M236 300H428C452 300 466 306 482 322L520 360H788V700H236Z", trait=88))
+    feuille = forme(cadre(512, 460, 440, 250, 48))
+    face = forme(cadre(512, 612, 640, 372, (92, 92, 116, 116)))
+    return poser((lueur(fondu(0, 256, 0, 600, (0, "#7d45fa"), (1, FONCE)), "#d9a6ff", flou(face, 40) * .9), dos),
+                 (fondu(0, 335, 0, 430, (0, "#ffffff"), (1, "#ecd6ff")), feuille),
+                 (fondu(512, 426, 512, 798, (0, LILAS), (.42, VIF), (.8, "#7d42fb"), (1, VIOLET)), face),
+                 (BLANC, forme(cadre(512, 708, 190, 54, 27))))
+
+
+def galerie():
+    """Deux photos l'une sur l'autre. Celle de devant montre un soleil et des collines."""
+    dessous = forme(cadre(592, 424, 484, 420, 112))
+    dessus = forme(cadre(448, 590, 540, 440, 116))
+    collines = forme(trace("M150 830L366 588L486 716L572 632L760 830Z", trait=56)) * dessus
+    return poser((lueur(fondu(700, 214, 760, 634, (0, "#8a4bfc"), (1, FONCE)), "#dcaaff", flou(dessus, 46) * 1.1), dessous),
+                 (fondu(448, 370, 448, 810, (0, LILAS), (.55, "#b272ff"), (1, VIF)), dessus),
+                 (fondu(0, 560, 0, 810, (0, "#8a4dfd"), (1, "#6a30ee")), collines),
+                 (BLANC, forme(cadre(566, 494, 104, 104, 52))))
+
+
 # ---- La tuile et les exports
 
 def tuile(s, echelle=1.):
@@ -183,7 +205,7 @@ def tuile(s, echelle=1.):
 
 
 def main():
-    for dessin in (echo, messages, telephone, contacts, pay, maps):
+    for dessin in (echo, messages, telephone, contacts, pay, maps, fichiers, galerie):
         nom = dessin.__name__
         s = dessin()
         entier = tuile(s)

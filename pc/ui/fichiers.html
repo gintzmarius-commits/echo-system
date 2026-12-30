@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fichiers for Windows</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="fenetre.css">
+<link rel="stylesheet" href="appareils.css">
+<link rel="stylesheet" href="fichiers.css">
+<body>
+<nav aria-label="Appareils">
+  <div id="liste">
+    <h1>Fichiers</h1>
+    <div id="reserves" role="tablist"></div>
+    <span id="choisi" hidden></span>
+    <ul id="lieux"></ul>
+    <p id="absent" class="discret" hidden></p>
+  </div>
+  <div class="bas"><button id="ouvert" class="verre touche" role="switch" aria-checked="false" hidden><span>Ouvrir ce PC au téléphone<small></small></span><i></i></button></div>
+</nav>
+<main>
+  <p id="bandeau" class="verre" role="status" hidden></p>
+</main>
+<div id="document" role="dialog" aria-label="Document" hidden><div></div><button class="rond verre touche" data-ic="Croix" aria-label="Fermer"></button><p class="verre"></p><a class="rond verre touche" data-ic="Enregistrer" title="Enregistrer" aria-label="Enregistrer"></a></div>
+<script type="module" src="verre.js"></script>
+<script type="module" src="fichiers.js"></script>

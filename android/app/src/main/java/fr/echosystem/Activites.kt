@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.provider.Settings
 import android.telecom.TelecomManager
 import androidx.activity.ComponentActivity
@@ -17,16 +18,20 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
 import fr.echosystem.ui.AccueilContacts
 import fr.echosystem.ui.AccueilEcho
+import fr.echosystem.ui.AccueilFichiers
+import fr.echosystem.ui.AccueilGalerie
 import fr.echosystem.ui.AccueilMessages
 import fr.echosystem.ui.AccueilPay
 import fr.echosystem.ui.AccueilTelephone
@@ -34,6 +39,7 @@ import fr.echosystem.ui.Activite
 import fr.echosystem.ui.EcranAppel
 import fr.echosystem.ui.Route
 import fr.echosystem.ui.dire
+import java.io.File
 
 class MessagesActivity : Activite() {
     @Composable override fun Accueil() = AccueilMessages()
@@ -75,6 +81,73 @@ class ContactsActivity : Activite() {
 
 class PayActivity : Activite() {
     @Composable override fun Accueil() = AccueilPay()
+}
+
+/** Des fichiers pris dans un dossier, à poser dans un autre. [garder] : les copier. */
+class Tenus(val ou: String, val chemins: List<String>, val garder: Boolean)
+
+class FichiersActivity : Activite() {
+    /** Avance quand on a changé quelque chose : les pages relisent leur dossier. */
+    var version by mutableIntStateOf(0)
+    var tenus by mutableStateOf<Tenus?>(null)
+    val reglages by lazy { getSharedPreferences("fichiers", MODE_PRIVATE) }
+
+    @Composable override fun Accueil() = AccueilFichiers()
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        if (b == null) recevoir(intent)
+    }
+
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i)
+        recevoir(i)
+    }
+
+    /** Montre le dossier où un fichier vient d'arriver. */
+    private fun recevoir(i: Intent) {
+        val f = i.takeIf { it.action == MONTRER }?.getStringExtra("chemin")?.let(::File)?.parentFile ?: return
+        version++
+        pile.depuisLeDebut(Route.Dossier("tel", f.path, f.name))
+    }
+
+    /** Depuis Android 11, c'est une page des réglages ; avant, une simple question. */
+    fun autoriser() { Fichiers.DEMANDE?.let { avec(*it) {} } ?: lancer(Fichiers.reglages(this)) }
+
+    companion object { const val MONTRER = "fr.echosystem.MONTRER" }
+}
+
+class GalerieActivity : Activite() {
+    /** Les photos de chaque appareil, « tel » et « pc », de la plus récente à la plus ancienne. */
+    val photos = mutableStateMapOf<String, List<Element>>()
+    /** Une photo qu'une autre appli demande à voir. */
+    var vue by mutableStateOf<Piece?>(null)
+    private var suite: () -> Unit = {}
+    private val jeter = registerForActivityResult(StartIntentSenderForResult()) { if (it.resultCode == RESULT_OK) suite() }
+
+    @Composable override fun Accueil() = AccueilGalerie()
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        if (b == null) recevoir(intent)
+    }
+
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i)
+        recevoir(i)
+    }
+
+    private fun recevoir(i: Intent) {
+        val u = i.data?.takeIf { i.action == Intent.ACTION_VIEW && it.scheme == "content" } ?: return
+        vue = Piece("$u", i.type ?: contentResolver.getType(u) ?: "image/jpeg")
+    }
+
+    /** Sans l'accès à tous les fichiers, c'est Android qui demande confirmation et qui met à sa corbeille. */
+    @RequiresApi(30)
+    fun jeter(l: List<Uri>, fait: () -> Unit) {
+        suite = fait
+        jeter.launch(IntentSenderRequest.Builder(MediaStore.createTrashRequest(contentResolver, l, true).intentSender).build())
+    }
 }
 
 class TelephoneActivity : Activite() {

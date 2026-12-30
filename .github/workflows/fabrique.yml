@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{ essai: android, api: 35 }, { essai: casque, api: 36 }, { essai: notifs, api: 34 }, { essai: maps, api: 35 }]
+        include: [{ essai: android, api: 35 }, { essai: casque, api: 36 }, { essai: notifs, api: 34 }, { essai: maps, api: 35 }, { essai: fichiers, api: 36 }]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -100,7 +100,7 @@ jobs:
         env: { PYTHONUTF8: 1 }
         run: |
           mkdir -p captures
-          (cd pc && ECHO_IMAGES=../captures go test -v -run 'TestGoutte|TestBluetooth' . | tee ../captures/windows-go.txt)
+          (cd pc && ECHO_IMAGES=../captures go test -v -run 'TestGoutte|TestBluetooth|TestFichiersWindows' . | tee ../captures/windows-go.txt)
           ./Echo-system-Installation.exe //S
           ./Echo-maps-Installation.exe //S
           python -u scripts/essai_windows.py > captures/windows-essai.txt 2>&1 || true # pas de « tee » : après un échec, il attendrait l'appli restée ouverte

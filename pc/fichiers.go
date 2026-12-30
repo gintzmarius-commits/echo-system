@@ -518,17 +518,27 @@ func (n *noyau) demandeDuTelephone(ctx context.Context, b json.RawMessage) {
 	rep := map[string]any{"n": d.N}
 	var r any
 	err := errors.New("Sur ton PC, ouvre Fichiers et active « Ouvrir ce PC au téléphone ».")
-	if ouvert {
-		if d.M == "transferer" {
-			var t transfert
-			if err = json.Unmarshal(d.P, &t); err == nil {
-				r, err = n.transferer(ctx, t, rangement{lieuxPC()})
+	var t transfert
+	switch {
+	case d.M == "annuler":
+		var a struct{ ID string }
+		if err = json.Unmarshal(d.P, &a); err == nil {
+			n.annuler(a.ID)
+			r = true
+		}
+	case d.M == "transferer":
+		// envoyer un fichier dans les téléchargements ne montre rien de ce PC : c'est toujours permis
+		if json.Unmarshal(d.P, &t) == nil && (ouvert || t.De == "tel" && t.Dossier == "") {
+			var a *avance
+			a, err = n.transferer(ctx, t, rangement{lieuxPC()})
+			if r = a; err == nil && t.De == "tel" {
+				n.annoncerArrivee(a)
 			}
-		} else {
-			var g geste
-			if err = json.Unmarshal(d.P, &g); err == nil {
-				r, err = rangement{lieuxPC()}.faire(d.M, g)
-			}
+		}
+	case ouvert:
+		var g geste
+		if err = json.Unmarshal(d.P, &g); err == nil {
+			r, err = rangement{lieuxPC()}.faire(d.M, g)
 		}
 	}
 	if err != nil {

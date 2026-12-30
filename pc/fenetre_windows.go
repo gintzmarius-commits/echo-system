@@ -7,6 +7,7 @@ import (
 	"log"
 	"runtime"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"unsafe"
 
@@ -133,6 +134,11 @@ func zoneNotification(n *noyau) {
 		}
 	}
 	ouvrirFil := func(fil int64, appli string) {
+		if d, ok := strings.CutPrefix(appli, "fichiers:"); ok {
+			n.diffuser("montrer", d) // si Fichiers est déjà ouvert
+			ouvrir("fichiers", "--chemin", d)
+			return
+		}
 		if appli != "" {
 			go ouvrirAppli(appli) // la fenêtre de la goutte n'attend pas qu'elle démarre
 			return
@@ -159,7 +165,7 @@ func zoneNotification(n *noyau) {
 	menu := func() {
 		m, _, _ := pCreatePopupMenu.Call()
 		defer pDestroyMenu.Call(m)
-		for i, t := range []string{"Ouvrir Echo-system", "Ouvrir Messages", "Ouvrir Contacts", "Ouvrir Téléphone", "Ouvrir Echo-maps", "Quitter"} {
+		for i, t := range []string{"Ouvrir Echo-system", "Ouvrir Messages", "Ouvrir Contacts", "Ouvrir Téléphone", "Ouvrir Fichiers", "Ouvrir Galerie", "Ouvrir Echo-maps", "Quitter"} {
 			pAppendMenu.Call(m, 0, uintptr(i+1), uintptr(unsafe.Pointer(u16(t))))
 		}
 		var p point
@@ -167,13 +173,13 @@ func zoneNotification(n *noyau) {
 		pSetForeground.Call(hwnd) // sinon le menu ne se ferme pas quand on clique ailleurs
 		r, _, _ := pTrackPopupMenu.Call(m, 0x100, uintptr(p.x), uintptr(p.y), 0, hwnd, 0)
 		switch r {
-		case 1, 2, 3, 4:
-			ouvrir([]string{"echo-system", "messages", "contacts", "telephone"}[r-1])
-		case 5:
+		case 1, 2, 3, 4, 5, 6:
+			ouvrir([]string{"echo-system", "messages", "contacts", "telephone", "fichiers", "galerie"}[r-1])
+		case 7:
 			if err := ouvrirMaps(); err != nil {
 				log.Print(err)
 			}
-		case 6:
+		case 8:
 			pDestroyWindow.Call(hwnd)
 		}
 	}
@@ -222,7 +228,7 @@ func zoneNotification(n *noyau) {
 			verre.arrivee <- r
 			return
 		}
-		if r.appli != "" {
+		if r.appli != "" && !strings.HasPrefix(r.appli, "fichiers:") {
 			return // Windows l'a déjà rangée dans son centre de notifications
 		}
 		dernierFil.Store(r.Fil)

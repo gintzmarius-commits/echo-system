@@ -6,6 +6,7 @@ import (
 	"embed"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -113,7 +114,7 @@ func (n *noyau) web() http.Handler {
 
 	// Ouvre une autre fenêtre de la suite, ou la remet devant. num : à qui écrire.
 	mux.HandleFunc("POST /api/ouvrir", func(w http.ResponseWriter, r *http.Request) {
-		var p struct{ App, Num string }
+		var p struct{ App, Num, Chemin string }
 		err := json.NewDecoder(r.Body).Decode(&p)
 		if err == nil && p.App == "maps" {
 			repondreJSON(w, true, ouvrirMaps())
@@ -126,7 +127,12 @@ func (n *noyau) web() http.Handler {
 		if p.Num != "" {
 			n.diffuser("ecrire", p.Num) // si Messages est déjà ouvert
 		}
-		err = lancer(p.App, "--num", p.Num)
+		if p.Chemin != "" && p.App == "fichiers" {
+			n.diffuser("montrer", p.Chemin)
+			err = lancer(p.App, "--chemin", p.Chemin)
+		} else {
+			err = lancer(p.App, "--num", p.Num)
+		}
 		if err != nil {
 			log.Print("ouverture : ", err)
 			err = fmt.Errorf("%s ne s'ouvre pas. Réinstalle Echo-system.", titres[p.App])
@@ -191,11 +197,7 @@ func (n *noyau) web() http.Handler {
 	mux.HandleFunc("POST /api/annuler", func(w http.ResponseWriter, r *http.Request) {
 		var id string
 		err := json.NewDecoder(r.Body).Decode(&id)
-		n.mu.Lock()
-		if stop := n.transferts[id]; stop != nil {
-			stop()
-		}
-		n.mu.Unlock()
+		n.annuler(id)
 		repondreJSON(w, true, err)
 	})
 	// Un fichier lâché dans la fenêtre depuis le bureau de Windows.
@@ -204,12 +206,18 @@ func (n *noyau) web() http.Handler {
 		repondreJSON(w, c, err)
 	})
 	mux.HandleFunc("POST /api/ouvrir-fichier", func(w http.ResponseWriter, r *http.Request) {
-		var c string
-		if json.NewDecoder(r.Body).Decode(&c) != nil || !filepath.IsAbs(c) {
-			http.Error(w, "requête invalide", http.StatusBadRequest)
-			return
+		var p struct{ Ou, Chemin string }
+		err := json.NewDecoder(r.Body).Decode(&p)
+		if err == nil && p.Ou == "tel" {
+			p.Chemin, err = n.apporter(r.Context(), p.Chemin)
 		}
-		repondreJSON(w, true, ouvrirFichierPC(c))
+		if err == nil && !filepath.IsAbs(p.Chemin) {
+			err = errors.New("chemin invalide")
+		}
+		if err == nil {
+			err = ouvrirFichierPC(p.Chemin)
+		}
+		repondreJSON(w, true, err)
 	})
 	mux.HandleFunc("POST /api/ouvert", func(w http.ResponseWriter, r *http.Request) {
 		var oui bool
@@ -341,7 +349,7 @@ func (n *noyau) appeler(ctx context.Context, m string, p json.RawMessage) (json.
 // premierePage : celle de l'appli qui ouvre sa fenêtre.
 func premierePage(q url.Values) string {
 	if app := q.Get("app"); app != "echo-system" && titres[app] != "" {
-		return "/" + app + ".html?" + url.Values{"fil": q["fil"], "num": q["num"]}.Encode()
+		return "/" + app + ".html?" + url.Values{"fil": q["fil"], "num": q["num"], "chemin": q["chemin"]}.Encode()
 	}
 	return "/"
 }

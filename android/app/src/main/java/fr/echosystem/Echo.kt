@@ -110,7 +110,7 @@ class EchoService : Service() {
     private lateinit var wifi: Lien
     private val lien get() = if (bt.connecte) bt else wifi
     private val app get() = application as Echo
-    private val envoi: (String, Any?) -> Unit = { ev, p -> if (ev == "recu" || ev == "change") lien.envoyer(ev, p) }
+    private val envoi: (String, Any?) -> Unit = { ev, p -> if (ev == "recu" || ev == "change") lien.envoyer(ev, p) else if (ev == "demande") (if (wifi.connecte) wifi else lien).envoyer(ev, p) }
     private val casque by lazy { Casque(this) { ev, p -> lien.envoyer(ev, p) } }
     private val portee = CoroutineScope(Dispatchers.IO)
     private val reseau = object : ConnectivityManager.NetworkCallback() {
@@ -131,7 +131,7 @@ class EchoService : Service() {
             getSystemService(NotificationManager::class.java).notify(1, notification())
             app.boite.annoncer("telephone")
             if (connecte && (Appels.liste.value.isNotEmpty() || Appels.lointain.value != null)) lien.envoyer("appels", Appels.json(this)) // l'appel a pu arriver avant la liaison
-            if (connecte) casque.parler(true) else Casque.vus.value = Casque.Vus()
+            if (connecte) casque.parler(true) else { Casque.vus.value = Casque.Vus(); SurPC.couper() }
         }
         bt = Lien(this, app.boite, true, change)
         wifi = Lien(this, app.boite, false, change)

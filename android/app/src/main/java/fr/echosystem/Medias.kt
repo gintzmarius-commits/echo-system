@@ -31,13 +31,15 @@ class Joint(val nom: String, val type: String, val octets: ByteArray)
 
 /**
  * Photos et pièces jointes. Un identifiant commence par sa provenance :
- * c = photo d'un contact, C = la même en grand (suivies du numéro de la photo, qui change avec elle), p = pièce d'un MMS, n = pièce reçue en RCS, f = fond d'écran d'une conversation, sinon l'adresse d'un fichier choisi sur le téléphone. « p12#3 » : la quatrième page de ce PDF.
+ * c = photo d'un contact, C = la même en grand (suivies du numéro de la photo, qui change avec elle), p = pièce d'un MMS, n = pièce reçue en RCS, f = fond d'écran d'une conversation, « pc: » puis un chemin = un fichier du PC, sinon l'adresse d'un fichier de ce téléphone. « p12#3 » : la quatrième page de ce PDF.
  */
 object Medias {
     /** Côté auquel les photos des conversations sont lues. La visionneuse part de cette image. */
     const val COTE = 1000
     /** Celui d'un fond d'écran de conversation. */
     const val ECRAN = 2400
+    /** Jusqu'à ce côté, un fichier se montre par la vignette qu'Android en garde déjà. */
+    const val VIGNETTE = 512
     /** Taille des photos dans la liste des conversations, en dp. */
     const val VISAGE = 54
 
@@ -47,11 +49,13 @@ object Medias {
     private val absentes: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val tailles = ConcurrentHashMap<String, Pair<Int, Int>>()
 
+    const val PC = "pc:"
     private val INTERNE = Regex("[cCpnf](\\d+)(\\.\\d+)?")
     /** Vrai pour nos identifiants, faux pour l'adresse d'un fichier. */
     fun interne(id: String) = INTERNE.matches(id)
 
     private fun flux(ctx: Context, id: String): InputStream? {
+        if (id.startsWith(PC)) return SurPC.copie(ctx, SurPC.chemin(id)).inputStream()
         val n = INTERNE.matchEntire(id)?.groupValues?.get(1)?.toLong() ?: return ctx.contentResolver.openInputStream(Uri.parse(id))
         return when (id[0]) {
             'c' -> Repertoire.flux(ctx, n, false)
@@ -96,6 +100,7 @@ object Medias {
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
         interne(id) && id[0] == 'n' -> (ctx.applicationContext as Echo).boite.notes.type(id.drop(1).toLong())
         id.startsWith("content:") -> ctx.contentResolver.getType(Uri.parse(id))
+        id.startsWith("file:") || id.startsWith(PC) -> typeDe(id.substringAfterLast('/'))
         else -> "image/jpeg"
     } ?: "application/octet-stream"
 
@@ -105,7 +110,8 @@ object Medias {
     fun lire(ctx: Context, id: String, cote: Int): Bitmap? {
         enMemoire(id, cote)?.let { return it }
         if (id in absentes) return null
-        return runCatching { if ('#' in id) feuille(ctx, id, cote) else if (type(ctx, id).startsWith("video/")) vignette(ctx, id, cote) else decoder(octets(ctx, id), cote) }.getOrNull()?.also { images.put("$id@$cote", it) } ?: run { absentes += id; null }
+        if (id.startsWith(PC) && cote <= COTE) return runCatching { SurPC.vignette(ctx, SurPC.chemin(id), cote) }.getOrNull()?.also { images.put("$id@$cote", it) } // sinon il reviendra peut-être avec la liaison
+        return runCatching { if (id.startsWith("file:") && '#' !in id && cote <= VIGNETTE) Fichiers.vignette(ctx, File(Uri.parse(id).path!!), cote) else if ('#' in id) feuille(ctx, id, cote) else if (type(ctx, id).startsWith("video/")) vignette(ctx, id, cote) else decoder(octets(ctx, id), cote) }.getOrNull()?.also { images.put("$id@$cote", it) } ?: run { absentes += id; null }
     }
 
     private fun <T> film(ctx: Context, id: String, f: (MediaMetadataRetriever) -> T): T {
@@ -148,7 +154,7 @@ object Medias {
     private fun copie(ctx: Context, id: String) = File(File(ctx.cacheDir, "pdf").apply { mkdirs() }, Integer.toHexString(id.hashCode()))
     /** PdfRenderer veut un vrai fichier, qu'il puisse lire dans tous les sens : on en garde une copie. */
     private fun <T> pdf(ctx: Context, id: String, f: (PdfRenderer) -> T): T {
-        val copie = copie(ctx, id)
+        val copie = if (id.startsWith("file:")) File(Uri.parse(id).path!!) else copie(ctx, id)
         if (!copie.exists()) File(copie.path + ".tmp").let { it.writeBytes(octets(ctx, id)); it.renameTo(copie) }
         return ParcelFileDescriptor.open(copie, ParcelFileDescriptor.MODE_READ_ONLY).use { d -> PdfRenderer(d).use(f) }
     }
@@ -357,6 +363,7 @@ object Medias {
     }
 
     private fun copie(ctx: Context, p: Piece): Uri {
+        if (p.id.startsWith("file:")) return FileProvider.getUriForFile(ctx, "${ctx.packageName}.fichiers", File(Uri.parse(p.id).path!!)) // un film n'a pas à être recopié
         val (f, uri) = fichier(ctx, nomSur(p.nom.ifEmpty { p.id }, p.type))
         f.writeBytes(octets(ctx, p.id))
         return uri
@@ -366,6 +373,15 @@ object Medias {
         val uri = copie(ctx, p)
         return Intent.createChooser(Intent(Intent.ACTION_SEND).setType(p.type).putExtra(Intent.EXTRA_STREAM, uri).apply {
             clipData = android.content.ClipData.newRawUri(null, uri)
+        }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)
+    }
+
+    fun partager(ctx: Context, l: List<Piece>): Intent {
+        if (l.size == 1) return partager(ctx, l[0])
+        val uris = ArrayList(l.map { copie(ctx, it) })
+        val type = l.map { it.type.substringBefore('/') }.distinct().singleOrNull()?.let { "$it/*" } ?: "*/*"
+        return Intent.createChooser(Intent(Intent.ACTION_SEND_MULTIPLE).setType(type).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris).apply {
+            clipData = android.content.ClipData.newRawUri(null, uris[0]).also { c -> uris.drop(1).forEach { c.addItem(android.content.ClipData.Item(it)) } }
         }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)
     }
 

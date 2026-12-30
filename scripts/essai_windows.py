@@ -1,9 +1,10 @@
 """Essai de la version installée sur un vrai Windows, avec un faux téléphone."""
-import ctypes, ctypes.wintypes, pathlib, subprocess, sys, tempfile, time, urllib.request, winreg
+import ctypes, ctypes.wintypes, os, pathlib, subprocess, sys, tempfile, time, urllib.parse, urllib.request, winreg
 
 from PIL import ImageGrab
 
 from pc import URL, api, attendre, dossier, jeton
+from photos import remplir
 
 SORTIE = pathlib.Path("captures")
 SORTIE.mkdir(exist_ok=True)
@@ -44,6 +45,11 @@ attendre("la lecture d'une autre appli est remarquée", lambda: "une lecture dé
 lecteur.kill()
 
 pousse = pathlib.Path(tempfile.mkdtemp()) / "pousse"
+os.environ["ECHO_TEL"] = str(TEL := pathlib.Path(tempfile.mkdtemp()).resolve())  # ce que le faux téléphone a en mémoire
+for d in "DCIM Pictures Download Documents Music".split():
+    (TEL / d).mkdir()
+remplir(TEL / "DCIM" / "Camera", 14)
+(TEL / "Download" / "Liste de courses.txt").write_text("Pain, lait, oranges.")
 subprocess.Popen([sys.executable, "scripts/faux_tel.py", api("associer", {})["code"], str(pousse)])
 attendre("téléphone relié", lambda: api("etat")["connecte"])
 time.sleep(4)
@@ -166,6 +172,34 @@ for i, app in enumerate(("messages", "contacts", "telephone", "maps")):
     capture(f"win-{4 + i if i < 3 else 11}-{app}")
 
 
+# Fichiers et Galerie : les vrais dossiers de Windows d'un côté, ceux du faux téléphone de l'autre.
+def gere(ou, m, **p):
+    r = api(f"fichiers/{ou}/{m}", p)
+    assert not isinstance(r, dict) or "erreur" not in r, (m, r)
+    return r
+
+
+ici = {l["genre"]: pathlib.Path(l["chemin"]) for l in gere("pc", "racines")["lieux"]}
+print(ici)
+remplir(ici["images"] / "Été 2026", 9, 500, pas=40 * 3600)
+(ici["telechargements"] / "Notes de cours.txt").write_text("La mer, les canaux et le port de Sète.", "utf-8")
+d = pathlib.Path(gere("pc", "creer", dossier=str(ici["telechargements"]), nom="Lycée")["chemin"])
+a = api("transferer", {"de": "tel", "vers": "pc", "chemins": [str(TEL / "DCIM" / "Camera")], "dossier": str(d)})
+assert a["n"] == len(list((d / "Camera").iterdir())) == 14 and not a.get("erreur"), a
+api("transferer", {"de": "pc", "vers": "tel", "chemins": [str(ici["telechargements"] / "Notes de cours.txt")]})
+assert (TEL / "Download" / "Notes de cours.txt").exists()
+v = urllib.request.urlopen(urllib.request.Request(f"{URL}/api/vignette/pc?cote=256&chemin=" + urllib.parse.quote(str(next((d / "Camera").glob("*.jpg")))), headers={"Cookie": "echo=" + jeton()})).read()
+assert v[:2] == b"\xff\xd8" and len(v) > 2000
+for i, app in enumerate(("fichiers", "galerie")):
+    assert api("ouvrir", {"app": app}) is True
+    time.sleep(10)
+    capture(f"win-{12 + i}-{app}")
+gere("pc", "supprimer", chemins=[str(d)])
+assert not d.exists()
+corbeille = subprocess.run(["powershell", "-c", "(New-Object -ComObject Shell.Application).NameSpace(10).Items() | Select -Expand Name"], capture_output=True).stdout
+assert b"Lyc" in corbeille, corbeille
+print("ok : fichiers des deux côtés, vignettes et corbeille")
+
 api("bluetooth", {})
 time.sleep(8)
 capture("win-7-bluetooth")
@@ -174,12 +208,12 @@ subprocess.run(["taskkill", "/F", "/IM", "SystemSettings.exe"], capture_output=T
 
 
 def fenetres():
-    t = subprocess.run(["powershell", "-c", "Get-Process echo-system,messages,contacts,telephone,echo-maps | Where MainWindowTitle | Select -Expand MainWindowTitle"], capture_output=True, text=True).stdout
+    t = subprocess.run(["powershell", "-c", "Get-Process echo-system,messages,contacts,telephone,fichiers,galerie,echo-maps | Where MainWindowTitle | Select -Expand MainWindowTitle"], capture_output=True, text=True).stdout
     return sorted(t.split("\n"))
 
 
 avant = fenetres()
-assert all(any(t in f for f in avant) for t in ("Messages for Windows", "Contacts for Windows", "Téléphone for Windows", "Echo-maps")), avant
+assert all(any(t in f for f in avant) for t in ("Messages for Windows", "Contacts for Windows", "Téléphone for Windows", "Fichiers for Windows", "Galerie for Windows", "Echo-maps")), avant
 subprocess.run([APPLI / "messages.exe"], timeout=20)
 assert fenetres() == avant, "une deuxième fenêtre s'est ouverte"
 print("ok : relancer Messages remet la fenêtre devant")

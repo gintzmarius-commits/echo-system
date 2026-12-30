@@ -15,6 +15,7 @@ private val JOUR_LONG = f("EEEE")
 private val MOIS = f("d MMM")
 private val MOIS_LONG = f("d MMMM")
 private val COMPLET = f("d MMM yyyy")
+private val MOIS_AN = f("MMMM yyyy")
 private val NAISSANCE = f("d MMMM yyyy")
 
 private fun local(ms: Long): LocalDateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), ZoneId.systemDefault())
@@ -34,17 +35,22 @@ fun quand(ms: Long): String {
 }
 
 /** Entre deux messages : Aujourd'hui 14:32. */
-fun moment(ms: Long): String {
+fun moment(ms: Long): String = "${jourDe(ms)} ${heure(ms)}"
+
+/** Aujourd'hui, Hier, Lundi, 12 décembre, 12 déc. 2024. */
+fun jourDe(ms: Long): String {
     val d = local(ms)
     val auj = LocalDate.now()
-    val jour = when (ChronoUnit.DAYS.between(d.toLocalDate(), auj)) {
+    return when (ChronoUnit.DAYS.between(d.toLocalDate(), auj)) {
         in Long.MIN_VALUE..0 -> "Aujourd'hui"
         1L -> "Hier"
         in 2..6 -> JOUR_LONG.format(d).replaceFirstChar { it.uppercase() }
         else -> (if (d.year == auj.year) MOIS_LONG else COMPLET).format(d)
     }
-    return "$jour ${HEURE.format(d)}"
 }
+
+/** Décembre 2025 */
+fun moisDe(ms: Long): String = MOIS_AN.format(local(ms)).replaceFirstChar { it.uppercase() }
 
 fun memeJour(a: Long, b: Long) = local(a).toLocalDate() == local(b).toLocalDate()
 

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,9 +25,10 @@ import fr.echosystem.EchoActivity
 import fr.echosystem.Fil
 import fr.echosystem.Journal
 import fr.echosystem.Piece
+import fr.echosystem.SurPC
 import fr.echosystem.permis
 
-/** Les pages de Messages, Téléphone, Contacts et Echo-pay. Accueil est propre à chaque appli. */
+/** Les pages de Messages, Téléphone, Contacts, Echo-pay, Fichiers et Galerie. Accueil est propre à chaque appli. */
 sealed interface Route {
     data object Accueil : Route
     data class Conversation(val fil: Fil, val texte: String = "", val ids: List<String> = emptyList()) : Route
@@ -39,6 +41,11 @@ sealed interface Route {
     data class Document(val piece: Piece) : Route
     data class Carte(val id: Long) : Route
     data object Payer : Route
+    /** Un dossier de ce téléphone (« tel ») ou du PC (« pc »). */
+    data class Dossier(val ou: String, val chemin: String, val nom: String) : Route
+    data object Corbeille : Route
+    /** Un dossier de photos, dans Galerie. */
+    data class Album(val ou: String, val dossier: String, val nom: String) : Route
     /** Une carte neuve a son code, sauf si on le tape. */
     data class EditionCarte(val id: Long, val code: String = "", val forme: BarcodeFormat = BarcodeFormat.CODE_128) : Route
 }
@@ -60,9 +67,10 @@ abstract class Activite : Socle() {
     @Composable override fun Ecrans() {
         CompositionLocalProvider(LocalActivite provides this) {
             val tout = rememberDecor()
+            val transferts by SurPC.transferts.collectAsState()
             Box(Modifier.fillMaxSize()) {
                 // Ce que la goutte d'une annonce laisse voir : la page entière, verre compris. Enregistré seulement tant qu'elle est là.
-                Box(if (annonces.ici != null) Modifier.fillMaxSize().decor(tout) else Modifier.fillMaxSize()) {
+                Box(if (annonces.ici != null || transferts.isNotEmpty()) Modifier.fillMaxSize().decor(tout) else Modifier.fillMaxSize()) {
                     Pages(pile) { r ->
                         when (r) {
                             Route.Accueil -> Accueil()
@@ -73,10 +81,14 @@ abstract class Activite : Socle() {
                             is Route.Document -> PageDocument(r.piece)
                             is Route.Carte -> PageCarte(r.id)
                             Route.Payer -> PagePayer()
+                            is Route.Dossier -> PageDossier(r.ou, r.chemin, r.nom)
+                            Route.Corbeille -> PageCorbeille()
+                            is Route.Album -> PageAlbum(r.ou, r.dossier, r.nom)
                             is Route.EditionCarte -> PageEditionCarte(r.id, r.code, r.forme)
                         }
                     }
                 }
+                BarreTransferts(tout, transferts.values.toList())
                 GoutteAnnonce(annonces, tout, WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), "annonce") { if (it.ouvrir != null) it.ouvrir.invoke() else if (it.fil == 0L) startActivity(Intent(this@Activite, EchoActivity::class.java)) else pile.ouvrir(Route.Conversation(app.boite.fil(it)), "annonce") }
             }
         }

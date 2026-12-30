@@ -225,13 +225,27 @@ func TestTransferts(t *testing.T) {
 	if r := demande("racines", "{}"); !bytes.Contains(r.P, []byte(`"e":"Sur ton PC`)) || bytes.Contains(r.P, []byte("lieux")) {
 		t.Fatalf("%s", r.P)
 	}
+	arrives := make(chan avis, 1)
+	n.notifier = func(m avis) { arrives <- m }
+	p, _ := json.Marshal(transfert{De: "tel", Vers: "pc", Chemins: []string{video}})
+	if r := demande("transferer", string(p)); bytes.Contains(r.P, []byte(`"e":`)) {
+		t.Fatalf("envoyer dans les téléchargements est toujours permis : %s", r.P)
+	}
+	if m := <-arrives; m.Nom != "plage.mp4" || m.appli != "fichiers:"+filepath.Join(pc, "Téléchargements") {
+		t.Fatalf("%+v", m)
+	}
+	n.notifier = func(avis) {}
+	p, _ = json.Marshal(transfert{De: "tel", Vers: "pc", Chemins: []string{video}, Dossier: filepath.Join(pc, "Images")})
+	if r := demande("transferer", string(p)); !bytes.Contains(r.P, []byte(`"e":"Sur ton PC`)) {
+		t.Fatalf("%s", r.P)
+	}
 	if w := demander("POST", "/api/ouvert", "true", ""); w.Code != 200 || !n.etat().Ouvert {
 		t.Fatal(w.Body)
 	}
 	if r := demande("racines", "{}"); !bytes.Contains(r.P, []byte("Documents")) || bytes.Contains(r.P, []byte("Disque")) {
 		t.Fatalf("%s", r.P)
 	}
-	p, _ := json.Marshal(geste{Chemin: tel})
+	p, _ = json.Marshal(geste{Chemin: tel})
 	if r := demande("lister", string(p)); !bytes.Contains(r.P, []byte("pas ouvert au téléphone")) {
 		t.Fatalf("%s", r.P)
 	}
