@@ -1,0 +1,37 @@
+ok : Google Messages prévient
+capture 1-goutte
+ok : la nôtre est là
+ok : une seule par discussion, avec son vrai numéro
+ok : celle de Google est partie
+[('fr.echosystem', 'fil2', 'messages'), ('fr.echosystem', 'fil1', 'messages'), ('android', 'ranker_group', 'DEVELOPER'), ('android', 'null', 'DEVELOPER'), ('android', 'null', 'PHYSICAL_KEYBOARD')]
+capture 2-boutons
+ok : touché Répondre
+ok : touché Send
+ok : la réponse part en SMS
+ok : un RCS aussi
+ok : et sa notification d'origine est partie
+capture 2-volet
+ok : marqué comme lu, elle s'en va
+capture 3-messages
+ok : écran éteint, elle est là aussi
+capture 4-verrouille
+ok : retour à l'écran d'accueil
+ok : le canal ne fait plus surgir de bulle
+ok : la goutte de verre arrive
+capture 5-autre
+ok : la toucher ouvre ce que la notification ouvrait
+ok : elle est remontée
+ok : une notification qui sonne sans bulle a aussi sa goutte
+ok : puis elle remonte
+ok : un appel sur un canal baissé se voit quand même
+ok : et son canal est remis
+ok : un autre canal est baissé
+capture 6-accueil
+ok : touché Remettre les bulles d'Android
+capture 7-remettre
+ok : touché Remettre
+ok : les bulles d'Android sont remises
+capture 8-etape
+TOUT EST BON
+[('fr.echosystem', 'ranker_group', 'colis'), ('fr.echosystem', 'fil3', 'messages'), ('fr.echosystem', 'null', 'colis'), ('fr.echosystem', 'null', 'appels'), ('fr.echosystem', 'null', 'banque'), ('fr.echosystem', 'null', 'colis'), ('fr.echosystem', 'null', 'colis'), ('fr.echosystem', 'fil1', 'messages'), ('com.android.shell', 'majs', 'shell_cmd'), ('android', 'ranker_group', 'DEVELOPER'), ('android', 'null', 'DEVELOPER'), ('android', 'null', 'PHYSICAL_KEYBOARD')]
+capture 9-fin
