@@ -55,7 +55,7 @@ attendre("le noyau démarre", lambda: api("etat")["pc"])
 tel = subprocess.Popen([sys.executable, "-u", "scripts/faux_tel.py", api("associer", {})["code"], "pousse"], stdout=open(SORTIE / "nav-tel.txt", "w"))
 attendre("téléphone relié", lambda: api("etat")["connecte"])
 try:
-    subprocess.Popen([APPLI / "navigateur.exe", SITE + "/mer"])
+    fen = subprocess.Popen([APPLI / "navigateur.exe", SITE + "/mer"], stderr=open(SORTIE / "nav-erreurs.txt", "w"))
     attendre("la page s'ouvre et le noyau la retient", lambda: session() == ["La Criée"], 60)
     assert fenetre()
     capture("1-page")
@@ -108,7 +108,8 @@ try:
     print("TOUT EST BON")
 finally:
     capture("fin")
-    print(subprocess.run(["tasklist", "/FI", "IMAGENAME eq navigateur.exe"], capture_output=True, text=True).stdout)
+    print("fenêtre :", fen.poll())
+    print(subprocess.run(["powershell", "-c", "Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2} -MaxEvents 4 | Format-List TimeCreated, Message"], capture_output=True, text=True).stdout[:3000])
     for f in ("navigateur.exe", "echo-system.exe"):
         subprocess.run(["taskkill", "/F", "/T", "/IM", f], capture_output=True)
     tel.kill()
