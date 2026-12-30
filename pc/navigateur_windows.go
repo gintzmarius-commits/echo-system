@@ -160,7 +160,7 @@ type fenetreWeb struct {
 	devant    *onglet // celui dont la page est devant : l'ancien, le temps que le nouveau se dessine
 	suivant   int
 	store     float64      // de combien la page est descendue, en points de l'interface
-	ouvert    bool    // l'interface montre quelque chose dessous, et a le clavier
+	ouvert    bool         // l'interface montre quelque chose dessous, et a le clavier
 	course    atomic.Int32 // la dernière descente demandée
 	enRoute   atomic.Bool
 	reduite   bool
