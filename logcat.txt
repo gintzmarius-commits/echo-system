@@ -1,0 +1,78 @@
+12-30 20:18:16.229 I/dyndbg  (    0): Ignore empty _ddebug table in a CONFIG_DYNAMIC_DEBUG_CORE build
+12-30 20:19:31.010 I/ActivityManager(  607): Start proc 2239:com.google.android.webview:webview_service/u0a165 for service {com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+12-30 20:19:38.585 W/JobServiceContext(  607): Sending onNetworkChanged for a job that isn't started. JobStatus{e1cf6aa #u0a165/83 com.google.android.webview/org.chromium.android_webview.services.AwVariationsSeedFetcher u=0 s=10165 NET CHARGING READY}
+12-30 20:19:48.537 I/UserRestrictionsPolicyHandler( 2633): Build type DEBUG = true
+12-30 20:20:12.488 I/ActivityManager(  607): Start proc 3531:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {fr.echosystem/org.chromium.content.app.SandboxedProcessService0:0}
+12-30 20:20:14.026 I/ActivityManager(  607): Start proc 3604:com.google.android.webview:webview_apk/u0a165 for service {com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+12-30 20:20:30.406 W/libc    ( 3560): Access denied finding property "persist.adb.tls_server.enable"
+12-30 20:20:30.406 W/libc    ( 3560): Access denied finding property "service.adb.tls.port"
+12-30 20:20:37.286 W/libc    ( 1758): Access denied finding property "ro.hardware.chipname"
+12-30 20:20:51.373 D/nativeloader( 4016): Load /system/lib64/libwebviewchromium_plat_support.so using class loader ns clns-12 (caller=/data/app/~~IbmXaOXt-tk7hsaLwvBrew==/com.google.android.webview-DXsMn6S_M-VJxL0ZLK95pg==/WebViewGoogle.apk): ok
+12-30 20:20:51.525 I/chromium( 4016): [1230/202051.513968:INFO:variations_seed_loader.cc(67)] Failed to open file for reading.: No such file or directory (2)
+12-30 20:20:51.528 I/chromium( 4016): [1230/202051.528125:INFO:variations_seed_loader.cc(67)] Failed to open file for reading.: No such file or directory (2)
+12-30 20:20:51.550 W/libc    ( 3560): Access denied finding property "persist.adb.tls_server.enable"
+12-30 20:20:51.563 W/libc    ( 3560): Access denied finding property "service.adb.tls.port"
+12-30 20:20:52.522 I/ActivityManager(  607): Start proc 4321:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i1 for  {com.google.android.googlequicksearchbox/org.chromium.content.app.SandboxedProcessService0:0}
+12-30 20:20:54.476 I/cr_WebViewApkApp( 4321): version=133.0.6943.137 (694313738) minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-30 20:21:02.889 W/chromium( 4321): [WARNING:runtime_features.cc(560)] Fenced frames cannot be enabled in this configuration. Use --enable-features=FencedFrames instead.
+12-30 20:21:02.942 W/chromium( 4321): [WARNING:runtime_features.cc(585)] Topics cannot be enabled in this configuration. Use --enable-features=BrowsingTopics in addition.
+12-30 20:21:02.942 W/chromium( 4321): [WARNING:runtime_features.cc(606)] SharedStorage cannot be enabled in this configuration. Use --enable-features=SharedStorageAPI in addition.
+12-30 20:21:03.174 W/libc    ( 4016): Access denied finding property "vendor.mesa.log"
+12-30 20:21:03.174 W/libc    ( 4016): Access denied finding property "vendor.mesa.log.file"
+12-30 20:21:04.118 W/libc    ( 4016): Access denied finding property "vendor.mesa.vk.trace.per.submit"
+12-30 20:21:04.121 W/libc    ( 4016): Access denied finding property "vendor.mesa.gallium.print.optio"
+12-30 20:21:04.121 W/libc    ( 4016): Access denied finding property "vendor.mesa.vk.trace.frame"
+12-30 20:21:04.214 W/libc    ( 4016): Access denied finding property "vendor.mesa.vk.wsi.headless.swa"
+12-30 20:21:05.108 W/chromium( 4016): [WARNING:viz_main_impl.cc(85)] VizNullHypothesis is disabled (not a warning)
+12-30 20:21:09.326 W/chbox:googleapp( 4016): Verification of int org.chromium.net.NetworkChangeNotifier.getCurrentConnectionCost() took 102.623ms (29.23 bytecodes/s) (0B arena alloc)
+12-30 20:21:10.412 W/chromium( 4016): [1230/202110.411819:WARNING:components/cronet/url_request_context_config.cc:769] Unrecognized Cronet experimental option "enable_telemetry" with params "false
+12-30 20:21:10.412 W/chromium( 4016): 
+12-30 20:21:16.241 W/libc    ( 3560): Access denied finding property "persist.adb.tls_server.enable"
+12-30 20:21:16.241 W/libc    ( 3560): Access denied finding property "service.adb.tls.port"
+12-30 20:21:37.285 W/libc    ( 3560): Access denied finding property "persist.adb.tls_server.enable"
+12-30 20:21:37.286 W/libc    ( 3560): Access denied finding property "service.adb.tls.port"
+12-30 20:21:38.601 I/cn_CronetUrlRequestContext( 4115): destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@37f4a1f
+12-30 20:21:39.506 I/cn_CronetUrlRequestContext( 4115): destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@f4ad5cc
+12-30 20:21:45.192 W/libc    ( 3560): Access denied finding property "persist.adb.tls_server.enable"
+12-30 20:21:45.204 W/libc    ( 3560): Access denied finding property "service.adb.tls.port"
+12-30 20:21:48.442 W/libc    ( 3560): Access denied finding property "persist.adb.tls_server.enable"
+12-30 20:21:48.442 W/libc    ( 3560): Access denied finding property "service.adb.tls.port"
+12-30 20:22:24.375 W/libc    ( 1758): Access denied finding property "ro.hardware.chipname"
+12-30 20:22:24.967 W/libc    ( 1758): Access denied finding property "ro.hardware.chipname"
+12-30 20:22:26.352 D/ActivityManager(  607): freezing 4321 com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-30 20:22:27.053 W/libc    ( 3560): Access denied finding property "persist.adb.tls_server.enable"
+12-30 20:22:27.056 W/libc    ( 3560): Access denied finding property "service.adb.tls.port"
+12-30 20:22:35.033 W/libc    ( 3560): Access denied finding property "persist.adb.tls_server.enable"
+12-30 20:22:35.033 W/libc    ( 3560): Access denied finding property "service.adb.tls.port"
+12-30 20:22:44.497 W/libc    ( 3560): Access denied finding property "persist.adb.tls_server.enable"
+12-30 20:22:44.497 W/libc    ( 3560): Access denied finding property "service.adb.tls.port"
+12-30 20:23:03.628 W/libc    ( 3560): Access denied finding property "persist.adb.tls_server.enable"
+12-30 20:23:03.643 W/libc    ( 3560): Access denied finding property "service.adb.tls.port"
+12-30 20:23:04.143 W/libc    ( 3560): Access denied finding property "persist.adb.tls_server.enable"
+12-30 20:23:04.146 W/libc    ( 3560): Access denied finding property "service.adb.tls.port"
+12-30 20:23:05.013 I/cn_CronetUrlRequestContext( 1758): destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@d22d922
+12-30 20:23:22.691 W/chromium( 5444): [1230/202322.689669:WARNING:url_request_context_config.cc(715)] Unrecognized Cronet experimental option "enable_telemetry" with params "true
+12-30 20:23:22.691 W/chromium( 5444): 
+12-30 20:23:47.745 W/libc    ( 3560): Access denied finding property "persist.adb.tls_server.enable"
+12-30 20:23:47.746 W/libc    ( 3560): Access denied finding property "service.adb.tls.port"
+12-30 20:24:16.733 D/ActivityManager(  607): sync unfroze 4321 com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 for 5
+12-30 20:24:17.098 I/ActivityManager(  607): Process com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 (pid 4321) has died: fg  SVC 
+12-30 20:25:54.752 W/libc    ( 3560): Access denied finding property "persist.adb.tls_server.enable"
+12-30 20:25:54.753 W/libc    ( 3560): Access denied finding property "service.adb.tls.port"
+12-30 20:28:39.739 E/chromium( 3531): [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 20:28:40.159 E/chromium( 3531): [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 20:28:40.666 E/chromium( 3531): [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 20:28:41.169 E/chromium( 3531): [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 20:28:41.190 E/chromium( 3531): [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 20:28:41.191 E/chromium( 3531): [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 20:28:41.513 E/chromium( 3531): [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 20:28:41.927 E/chromium( 3531): [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 20:28:42.541 E/chromium( 3531): [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 20:28:42.949 E/chromium( 3531): [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 20:28:43.718 E/chromium( 3531): [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 20:28:44.245 E/chromium( 3531): [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 20:28:44.738 E/chromium( 3531): [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 20:28:45.432 E/chromium( 3531): [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 20:30:12.375 W/libc    ( 3560): Access denied finding property "persist.adb.tls_server.enable"
+12-30 20:30:12.375 W/libc    ( 3560): Access denied finding property "service.adb.tls.port"
+12-30 20:30:53.555 E/chromium( 3531): [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
