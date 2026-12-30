@@ -129,7 +129,7 @@ fun BarreDescendue(a: RechercheActivity) {
                 val marge = 12.dp.roundToPx()
                 val x = m.measure(Constraints(maxOf(0, k.maxWidth - 2 * marge), maxOf(0, k.maxWidth - 2 * marge), 0, maxOf(BarreAccueil.HAUT.dp.roundToPx(), k.maxHeight - cible.value.roundToInt() - 70.dp.roundToPx())))
                 layout(k.maxWidth, k.maxHeight) { x.place(marge, lerp(a.place.bottom.toFloat(), k.maxHeight - cible.value - 10.dp.toPx(), descend.value).roundToInt() - x.height) }
-            }.verre(if (papier == null) null else d, teinte = c.fond.copy(alpha = lerp(c.verreChamp.alpha, if (c.nuit) .62f else .6f, ouvre.value.coerceIn(0f, 1f))), flou = 9.dp, ombre = (22 * descend.value.coerceIn(0f, 1f)).dp, cadre = { z ->
+            }.verre(if (papier == null) null else d, teinte = androidx.compose.ui.graphics.lerp(c.verreChamp, c.fond.copy(alpha = if (c.nuit) .62f else .6f), ouvre.value.coerceIn(0f, 1f)), flou = 9.dp, ombre = (22 * descend.value.coerceIn(0f, 1f)).dp, cadre = { z ->
                 val k = descend.value
                 val marge = 12.dp.toPx()
                 val h = lerp(a.place.height().toFloat(), BarreAccueil.HAUT.dp.toPx(), k.coerceIn(0f, 1f)) * (1f + (abs(descend.velocity) * .018f).coerceAtMost(.12f)) // elle s'étire un peu en route

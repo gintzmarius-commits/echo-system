@@ -264,6 +264,8 @@ class RechercheActivity : Socle() {
     override fun onCreate(b: Bundle?) {
         place = intent.sourceBounds ?: BarreAccueil.place(this, intent.getIntExtra(BarreAccueil.ID, 0))
         super.onCreate(b)
+        if (Build.VERSION.SDK_INT >= 34) for (sens in intArrayOf(OVERRIDE_TRANSITION_OPEN, OVERRIDE_TRANSITION_CLOSE)) overrideActivityTransition(sens, 0, 0)
+        else @Suppress("DEPRECATION") overridePendingTransition(0, 0)
     }
 
     fun chercher(q: String) {
@@ -274,7 +276,7 @@ class RechercheActivity : Socle() {
     /** Le widget reprend sa place, puis cette fenêtre s'efface sans que rien ne bouge. */
     fun finir() = BarreAccueil.rendre(this, id) {
         finish()
-        @Suppress("DEPRECATION") overridePendingTransition(0, 0)
+        if (Build.VERSION.SDK_INT < 34) @Suppress("DEPRECATION") overridePendingTransition(0, 0)
     }
 
     /** 1 : Android demande si on peut voir les photos. 2 : on est dans ses réglages, pour les fichiers. */

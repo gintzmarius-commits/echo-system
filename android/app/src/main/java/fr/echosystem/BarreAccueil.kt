@@ -128,8 +128,9 @@ class BarreAccueil : AppWidgetProvider() {
             return runCatching {
                 val b = (m.drawable as? BitmapDrawable)?.bitmap ?: return null
                 val k = maxOf(e.x.toFloat() / b.width, e.y.toFloat() / b.height)
+                // shortcut: plus large que l'écran, il est calé à gauche, comme Android le fait sur la première page. Sur les suivantes, il peut avoir glissé, et rien ne dit de combien.
                 createBitmap(e.x, e.y).also { r ->
-                    Canvas(r).run { translate((e.x - b.width * k) / 2, (e.y - b.height * k) / 2); scale(k, k); drawBitmap(b, 0f, 0f, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)) }
+                    Canvas(r).run { translate(0f, (e.y - b.height * k) / 2); scale(k, k); drawBitmap(b, 0f, 0f, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)) }
                     garde = cle to SoftReference(r)
                 }
             }.onFailure { Log.w("Echo", "fond d'écran", it) }.getOrNull().also { m.forgetLoadedWallpaper() }

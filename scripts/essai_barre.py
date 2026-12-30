@@ -85,7 +85,7 @@ try:
     rafale("remonte", lambda: adb("shell", "input", "keyevent", "BACK"))
     time.sleep(4)
     ralentir(1)
-    adb("shell", "input", "tap", str(x[1]), str(x[2]))
+    rafale("normal", lambda: adb("shell", "input", "tap", str(x[1]), str(x[2])))
     time.sleep(4)
     ecrire("obs")
     time.sleep(3)

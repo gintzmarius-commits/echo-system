@@ -141,7 +141,7 @@ try:
     time.sleep(2)
     p = [e for e in elements() if e[0] == "Pignon"][-1]  # celui de la liste, pas ceux de la page derrière
     adb("shell", "input", "tap", str(p[1]), str(p[2]))
-    voir("Le tour de l'étang*", 40)
+    voir("On part de la gare*", 40)
 
     # Des résultats de recherche : la barre du site a disparu, la nôtre montre les mots et les modifie
     toucher("10.0.2.2")
