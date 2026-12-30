@@ -323,6 +323,7 @@ fun AccueilNavigateur() {
     val dessus by remember { derivedStateOf { k.v > .5f } }
     /** Elle a quitté le haut de l'écran. */
     val partie by remember { derivedStateOf { k.v > .05f } }
+    val decouverte by remember { derivedStateOf { k.v > .2f } }
     // l'heure et la batterie se lisent sur la couleur de la page
     val claire = (if (partie || maison || o.faute.isNotEmpty()) c.fond else o.couleur ?: c.fond).luminance() > .4f
     LaunchedEffect(claire, c.nuit) { WindowCompat.getInsetsController(a.window, a.window.decorView).isAppearanceLightStatusBars = claire }
@@ -332,7 +333,7 @@ fun AccueilNavigateur() {
     Retour(k.pose) { k.fermer() }
 
     // sur une page sombre, le verre et ce qu'on y lit passent en mode nuit, et l'inverse
-    val sombre = if (maison || dessus || o.faute.isNotEmpty()) c.nuit else (o.pied ?: o.fond).luminance() < .3f
+    val sombre = if (maison || decouverte || o.faute.isNotEmpty()) c.nuit else (o.pied ?: o.fond).luminance() < .3f
     /** Le bas de l'écran : ce que le verre de la barre a derrière lui. Toujours le même calque : une page web dessinée ailleurs d'un coup reste blanche un moment. */
     val dessous = rememberDecor(LocalFond.current)
     val calque = rememberGraphicsLayer()
@@ -465,7 +466,7 @@ private fun Modifier.cartes(k: Carrousel) = pointerInput(k) {
         when (sens) {
             0 -> k.fermer(carte ?: return@awaitEachGesture k.fermer())
             1 -> k.lancer(-v.x / pas)
-            else -> if (carte!!.leve > size.height * .2f && v.y < 300f || v.y < -1000f) k.jeter(carte, size.height.toFloat(), -v.y) else k.reposer(carte, -v.y)
+            else -> if (carte!!.leve > size.height * .16f && v.y < 300f || v.y < -800f) k.jeter(carte, size.height.toFloat(), -v.y) else k.reposer(carte, -v.y)
         }
     }
 }

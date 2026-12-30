@@ -4,7 +4,7 @@ import ctypes, json, pathlib, subprocess, sys, time
 from PIL import Image, ImageGrab
 
 import faux_site
-from pc import api, attendre
+from pc import api, attendre, dossier
 
 SITE = "http://localhost:8099"
 APPLI = pathlib.Path(r"C:\Program Files\Echo-system")
@@ -88,4 +88,6 @@ film("ferme-onglet", 0x11, "W")
 u.PostMessageW(u.FindWindowW(None, "Navigateur for Windows"), 0x10, 0, 0)
 time.sleep(5)
 print("  rouvert :", ouvrir("encore"), flush=True)
+for l in (dossier() / "navigateur.txt").read_text().splitlines():
+    print("   ", l, flush=True)
 print("TOUT EST BON")

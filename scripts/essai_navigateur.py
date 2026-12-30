@@ -133,7 +133,7 @@ try:
     time.sleep(1)
     capture(SORTIE, "10b-trois")
     with Ralenti(SORTIE, "jette"):
-        adb("shell", "input", "swipe", "600", "1200", "600", "700", "250")
+        adb("shell", "input", "swipe", "600", "1200", "600", "560", "250")
         time.sleep(12)
     attendre("la carte jetée vers le haut est fermée", lambda: not any(e[0] == "Onglet Pignon" for e in elements()))
     capture(SORTIE, "10c-jetee")

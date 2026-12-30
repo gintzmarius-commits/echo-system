@@ -31,6 +31,8 @@ jobs:
         include:
           - { api: 36, vers: vues, essai: navigateur }
           - { api: 34, vers: vues-34, essai: navigateur }
+          - { api: 36, vers: vues-m36, essai: mesure }
+          - { api: 34, vers: vues-m34, essai: mesure }
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
