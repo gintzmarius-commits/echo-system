@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Essais automatiques seulement. Absent de la version publiée. Les faux services répondent sans TLS. -->
+    <application android:usesCleartextTraffic="true">
+        <activity android:name=".EssaiActivity" android:exported="true" android:taskAffinity="fr.echosystem.maps.essai" />
+    </application>
+</manifest>

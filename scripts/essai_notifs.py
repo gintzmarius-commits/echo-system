@@ -182,4 +182,4 @@ try:
 finally:
     print(notifs())
     capture(SORTIE, "9-fin")
-    (SORTIE / "notifs-android.txt").write_bytes(adb("logcat", "-d", "servicemanager:S", "SurfaceFlinger:S", "*:V")[-6000000:])
+    (SORTIE / "notifs-android.txt").write_bytes(adb("logcat", "-d", "-s", "Echo:*", "AndroidRuntime:E")[-30000:])

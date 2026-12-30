@@ -1,4 +1,4 @@
-package fr.echosystem.ui
+package fr.echosystem.maps
 
 import android.Manifest
 import android.content.Context
@@ -85,18 +85,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import fr.echosystem.BuildConfig
-import fr.echosystem.Etape
-import fr.echosystem.Lieu
-import fr.echosystem.MapsActivity
-import fr.echosystem.Mode
-import fr.echosystem.Plan
-import fr.echosystem.Point
 import fr.echosystem.Position
-import fr.echosystem.Suivi
-import fr.echosystem.Trajet
 import fr.echosystem.joliNumero
 import fr.echosystem.permis
+import fr.echosystem.ui.*
 import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
@@ -110,9 +102,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 private val RAPIDES = listOf(
     Triple(Icones.Restaurant, "Restaurants", "amenity:restaurant"), Triple(Icones.Cafe, "Cafés", "amenity:cafe"), Triple(Icones.Courses, "Courses", "shop:supermarket"),
-    Triple(Icones.Essence, "Essence", "amenity:fuel"), Triple(Icones.Pharmacie, "Pharmacies", "amenity:pharmacy"), Triple(Icones.Parking, "Parkings", "amenity:parking"),
+    Triple(Icones.Bus, "Arrêts", "arrets"), Triple(Icones.Colis, "Points relais", "colis"), Triple(Icones.Essence, "Essence", "amenity:fuel"), Triple(Icones.Pharmacie, "Pharmacies", "amenity:pharmacy"), Triple(Icones.Parking, "Parkings", "amenity:parking"),
 )
-private val MODES = mapOf(Mode.VOITURE to Icones.Voiture, Mode.VELO to Icones.Velo, Mode.PIED to Icones.Pied)
+private val MODES = mapOf(Mode.VOITURE to Icones.Voiture, Mode.TRANSPORTS to Icones.Bus, Mode.VELO to Icones.Velo, Mode.PIED to Icones.Pied)
 /** Les manœuvres de Valhalla. Les autres vont tout droit. */
 private val VIRAGES = mapOf(
     4 to Icones.Drapeau, 5 to Icones.Drapeau, 6 to Icones.Drapeau, 9 to Icones.LegerDroite, 10 to Icones.Droite, 11 to Icones.Droite, 12 to Icones.DemiTour, 13 to Icones.DemiTour, 14 to Icones.Gauche, 15 to Icones.Gauche,
@@ -128,12 +120,12 @@ private sealed interface Vue {
     class Chemin(val vers: Lieu) : Vue
 }
 
-private suspend fun <T> ailleurs(f: () -> T): Result<T> = withContext(Dispatchers.IO) { runCatching(f) }
+internal suspend fun <T> ailleurs(f: () -> T): Result<T> = withContext(Dispatchers.IO) { runCatching(f) }
 
 /** L'accueil d'Echo-maps : la carte partout, et du verre posé dessus. */
 @Composable
 fun AccueilMaps() {
-    val a = LocalActivite.current as MapsActivity
+    val a = LocalActivite.current
     val portee = rememberCoroutineScope()
     val foyer = LocalFocusManager.current
     val champ = remember { FocusRequester() }
@@ -156,6 +148,8 @@ fun AccueilMaps() {
     var choisirDepart by remember { mutableStateOf<Lieu?>(null) } // la destination du trajet dont on cherche le départ
     var mode by remember { mutableStateOf(Mode.entries[reglages.getInt("mode", 0)]) }
     var trajet by remember { mutableStateOf<Trajet?>(null) }
+    var voyages by remember { mutableStateOf<Voyages?>(null) }
+    var voyage by remember { mutableStateOf<Voyage?>(null) } // celui dont on lit le détail
     var souci by remember { mutableStateOf<String?>(null) }
 
     // ---- Où l'on est
@@ -191,7 +185,7 @@ fun AccueilMaps() {
             val t = SystemClock.elapsedRealtime()
             if (s.perdu && t > recalcul[0]) {
                 recalcul[0] = t + 10_000
-                launch { ailleurs { Plan.trajet(Point(l.longitude, l.latitude), vers, mode) }.onSuccess { voix.dire("Nouvel itinéraire. ${it.etapes[0].dit}"); trajet = it; plan.tracer(it.ligne); suivi = Suivi(it, mode) } }
+                launch { ailleurs { Plan.trajet(Point(l.longitude, l.latitude), vers, mode) }.onSuccess { voix.dire("Nouvel itinéraire. ${it.etapes[0].dit}"); trajet = it; plan.tracer(it); suivi = Suivi(it, mode) } }
             }
         }
     }
@@ -225,7 +219,7 @@ fun AccueilMaps() {
         choisirDepart = null
         ouvrir(Vue.Chemin(vers))
     }
-    fun autour(nom: String, tag: String) { portee.launch { ailleurs { Plan.autour(a, tag, plan.centre, ici?.let { Point(it.longitude, it.latitude) }) }.onSuccess { ouvrir(Vue.Liste(nom, it)) }.onFailure { a.dire(it.message ?: "Réessaie.") } } }
+    fun autour(nom: String, tag: String) { portee.launch { val moi = ici?.let { Point(it.longitude, it.latitude) }; ailleurs { when (tag) { "arrets" -> Transports.autour(plan.centre, moi); "colis" -> Relais.autour(plan.centre, moi); else -> Plan.autour(a, tag, plan.centre, moi) } }.onSuccess { ouvrir(Vue.Liste(nom, it)) }.onFailure { a.dire(it.message ?: "Réessaie.") } } }
     fun chercher(q: String, pres: Point = plan.centre, seul: Boolean = false) {
         portee.launch {
             ailleurs { Plan.chercher(a, q, pres, plan.echelle) }
@@ -240,6 +234,7 @@ fun AccueilMaps() {
         val vers = choisirDepart
         when {
             suivi != null -> arreter()
+            voyage != null -> voyage = null
             vers != null -> { choisirDepart = null; ouvrir(Vue.Chemin(vers)) }
             saisie -> { foyer.clearFocus(); texte = (v as? Vue.Fiche)?.lieu?.nom ?: (v as? Vue.Liste)?.titre ?: "" }
             v is Vue.Chemin -> ouvrir(Vue.Fiche(v.vers))
@@ -250,10 +245,11 @@ fun AccueilMaps() {
     BackHandler(vue != null || saisie || choisirDepart != null, ::revenir)
     SideEffect {
         plan.tenir = { if (suivi == null) quoi(it) }
-        plan.toucher = { rang, nom, p ->
+        plan.toucher = { rang, nom, p, arret ->
             if (saisie && choisirDepart == null) foyer.clearFocus()
             else if (suivi != null) Unit
             else if (rang != null) (vue as? Vue.Liste)?.lieux?.getOrNull(rang)?.let(::choisir)
+            else if (nom != null && arret.isNotEmpty()) choisir(Lieu(nom, p, if (arret == "railway") "Gare" else if (arret == "railway:tram_stop") "Arrêt de tram" else "Arrêt de bus", cle = arret.substringBefore(':'), valeur = arret.substringAfter(':', "station")))
             else if (nom != null) portee.launch {
                 // la carte ne donne que son nom : la recherche le retrouve à cet endroit
                 val l = ailleurs { Plan.chercher(a, nom, p, 17.0) }.getOrNull()?.filter { it.nom == nom }?.minByOrNull { it.point.loin(p) }
@@ -274,7 +270,7 @@ fun AccueilMaps() {
     LaunchedEffect(vue, plan.style) {
         if (plan.style == null) return@LaunchedEffect
         val v = vue
-        if (v !is Vue.Chemin) plan.tracer(emptyList())
+        if (v !is Vue.Chemin) plan.tracer()
         if (v is Vue.Liste) { launch { plan.planter(null) }; if (v.lieux.isNotEmpty()) plan.cadrer(v.lieux.take(12).map { it.point }); plan.semer(v.lieux) }
         else {
             launch { plan.semer(emptyList()) }
@@ -286,11 +282,24 @@ fun AccueilMaps() {
         val v = vue as? Vue.Chemin ?: return@LaunchedEffect
         if (plan.style == null) return@LaunchedEffect
         trajet = null
+        voyages = null
+        voyage = null
         souci = null
-        plan.tracer(emptyList())
+        plan.tracer()
         val de = depart?.point ?: if (!permise) null else withTimeoutOrNull(9000) { snapshotFlow { ici }.filterNotNull().first() }?.let { Point(it.longitude, it.latitude) }
         if (de == null) { souci = if (permise) "Ton téléphone n'arrive pas à se situer. Tu peux choisir un autre départ." else "Autorise la position, ou choisis un autre départ."; return@LaunchedEffect }
-        ailleurs { Plan.trajet(de, v.vers.point, mode) }.onSuccess { trajet = it; plan.tracer(it.ligne); plan.cadrer(it.ligne) }.onFailure { souci = it.message }
+        if (mode == Mode.TRANSPORTS) ailleurs { Transports.voyages(de, v.vers.point) }.onSuccess { voyages = it }.onFailure { souci = it.message }
+        else ailleurs { Plan.trajet(de, v.vers.point, mode) }.onSuccess { trajet = it; plan.tracer(it); plan.cadrer(it.ligne) }.onFailure { souci = it.message }
+    }
+    // le trajet qu'on lit, sinon le premier de la liste
+    LaunchedEffect(voyage, voyages, plan.style) {
+        val v = voyage ?: voyages?.liste?.firstOrNull() ?: return@LaunchedEffect
+        plan.tracer(v)
+        plan.cadrer(v.troncons.flatMap { it.trace })
+    }
+    fun plusTard(v: Voyages) {
+        val (de, vers) = v.liste[0].troncons[0].trace.firstOrNull() to (vue as? Vue.Chemin)?.vers?.point
+        if (de != null && vers != null) portee.launch { ailleurs { Transports.voyages(depart?.point ?: ici?.let { Point(it.longitude, it.latitude) } ?: de, vers, v.suite) }.onSuccess { if (voyages === v) voyages = Voyages(v.liste + it.liste, it.suite) }.onFailure { a.dire(it.message ?: "Réessaie.") } }
     }
 
     Ecran({ d ->
@@ -335,11 +344,11 @@ fun AccueilMaps() {
         Volet(vue != null && suivi == null, false) {
             Feuillet(d, vue, Modifier.onSizeChanged { if (suivi == null) feuille.floatValue = it.height.toFloat() }) { v ->
                 when (v) {
-                    is Vue.Liste -> VueListe(v.titre, v.lieux, ::choisir)
+                    is Vue.Liste -> VueListe(v, ::choisir)
                     is Vue.Fiche -> VueFiche(v.lieu, ici) { depart = null; ouvrir(Vue.Chemin(v.lieu)); if (!permise) a.avec(*Position.PERMISSION) {} }
                     is Vue.Chemin -> VueChemin(
-                        v.vers, depart?.nom, mode, trajet, souci, { if (it != mode) { reglages.edit().putInt("mode", it.ordinal).apply(); mode = it } },
-                        { choisirDepart = v.vers; texte = ""; vue = null; portee.launch { attendre(60); champ.requestFocus() } }, { ouvrir(Vue.Fiche(v.vers)) }, if (depart == null) ::partir else null, { plan.cadrer(listOf(it)) },
+                        v.vers, depart?.nom, mode, trajet, voyages, voyage, souci, { if (it != mode) { reglages.edit().putInt("mode", it.ordinal).apply(); mode = it } },
+                        { choisirDepart = v.vers; texte = ""; vue = null; portee.launch { attendre(60); champ.requestFocus() } }, { ouvrir(Vue.Fiche(v.vers)) }, if (depart == null) ::partir else null, { voyage = it }, ::plusTard, plan::cadrer,
                     )
                 }
             }
@@ -435,13 +444,15 @@ private fun Propositions(d: Decor, trouves: Result<List<Lieu>>?, depart: Boolean
 }
 
 @Composable
-private fun hauteurMax() = LocalConfiguration.current.screenHeightDp.dp * .42f
+internal fun hauteurMax() = LocalConfiguration.current.screenHeightDp.dp * .42f
 
 @Composable
-private fun VueListe(titre: String, l: List<Lieu>, choisir: (Lieu) -> Unit) {
-    Texte(titre, Modifier.padding(start = 12.dp, top = 8.dp, bottom = 6.dp), Style.page, lignes = 1)
+private fun ColumnScope.VueListe(v: Vue.Liste, choisir: (Lieu) -> Unit) {
+    val l = v.lieux
+    Texte(v.titre, Modifier.padding(start = 12.dp, top = 8.dp, bottom = 6.dp), Style.page, lignes = 1)
     if (l.isEmpty()) Texte("Rien trouvé près d'ici. Déplace la carte, puis recommence.", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), couleur = couleurs.doux)
-    LazyColumn(Modifier.heightIn(max = hauteurMax())) { items(l) { LigneLieu(it, choisir) } }
+    LazyColumn(Modifier.weight(1f, false).heightIn(max = hauteurMax())) { items(l) { LigneLieu(it, choisir) } }
+    if (l.firstOrNull()?.cle == "colis") Texte("Sources : La Poste, Mondial Relay et OpenStreetMap", Modifier.padding(horizontal = 12.dp, vertical = 9.dp), Style.mini, couleurs.doux, 1)
 }
 
 @Composable
@@ -459,12 +470,13 @@ private fun ColumnScope.VueFiche(l: Lieu, moi: Location?, aller: () -> Unit) {
         }
     }
     if (l.adresse.isNotEmpty()) Renseignement(Icones.Lieu, l.adresse) { a.copier(l.adresse) }
-    plus["opening_hours"]?.let { Renseignement(Icones.Horloge, Plan.horaires(it)) }
-    (plus["phone"] ?: plus["contact:phone"])?.substringBefore(';')?.trim()?.let { n -> Renseignement(Icones.Appeler, joliNumero(n)) { a.appeler(n) } }
+    (plus["opening_hours"]?.let(Plan::horaires) ?: l.horaires.ifEmpty { null })?.let { Renseignement(Icones.Horloge, it) }
+    (plus["phone"] ?: plus["contact:phone"])?.substringBefore(';')?.trim()?.let { n -> Renseignement(Icones.Appeler, joliNumero(n)) { a.lancer(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", n, null))) } }
     (plus["website"] ?: plus["contact:website"])?.let { s ->
         val u = if (Regex("^https?://", RegexOption.IGNORE_CASE).containsMatchIn(s)) s else "https://$s"
         Renseignement(Icones.Site, u.substringAfter("://").removePrefix("www.").removeSuffix("/")) { a.lancer(Intent(Intent.ACTION_VIEW, Uri.parse(u))) }
     }
+    if (Transports.estArret(l)) Passages(l)
 }
 
 @Composable
@@ -476,7 +488,8 @@ private fun Renseignement(icone: ImageVector, texte: String, clic: (() -> Unit)?
 /** [partir] : vide quand le départ est ailleurs qu'ici, on ne peut pas y guider. */
 @Composable
 private fun ColumnScope.VueChemin(
-    vers: Lieu, depart: String?, mode: Mode, trajet: Trajet?, souci: String?, changer: (Mode) -> Unit, choisirDepart: () -> Unit, fermer: () -> Unit, partir: ((Trajet) -> Unit)?, montrer: (Point) -> Unit,
+    vers: Lieu, depart: String?, mode: Mode, trajet: Trajet?, voyages: Voyages?, voyage: Voyage?, souci: String?, changer: (Mode) -> Unit, choisirDepart: () -> Unit, fermer: () -> Unit, partir: ((Trajet) -> Unit)?,
+    lire: (Voyage?) -> Unit, plusTard: (Voyages) -> Unit, montrer: (List<Point>) -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -485,15 +498,17 @@ private fun ColumnScope.VueChemin(
         }
         Icone(Icones.Croix, "Fermer l'itinéraire", Modifier.touche(clic = fermer).padding(13.dp), couleurs.doux, 22.dp)
     }
-    // les trois façons d'y aller : une goutte de couleur glisse de l'une à l'autre
+    // les façons d'y aller : une goutte de couleur glisse de l'une à l'autre
     val x = animateFloatAsState(mode.ordinal.toFloat(), DOUX, label = "mode")
     Box(Modifier.padding(horizontal = 6.dp, vertical = 8.dp).fillMaxWidth().background(couleurs.lien.copy(alpha = .1f), CircleShape)) {
-        Box(Modifier.fillMaxWidth(1f / 3).graphicsLayer { translationX = x.value * size.width }.padding(4.dp).height(42.dp).gel(couleurs.accent))
+        Box(Modifier.fillMaxWidth(1f / Mode.entries.size).graphicsLayer { translationX = x.value * size.width }.padding(4.dp).height(42.dp).gel(couleurs.accent))
         Row {
             for (m in Mode.entries) Box(Modifier.weight(1f).touche { changer(m) }.height(50.dp).semantics { selected = m == mode }, Alignment.Center) { Icone(MODES.getValue(m), m.nom, couleur = if (m == mode) Color.White else couleurs.texte, taille = 22.dp) }
         }
     }
-    if (trajet == null) Texte(souci ?: "Recherche du chemin…", Modifier.padding(horizontal = 12.dp, vertical = 12.dp), couleur = couleurs.doux)
+    if (voyage != null) DetailVoyage(voyage, vers.nom, { lire(null) }, montrer)
+    else if (voyages != null) ListeVoyages(voyages.liste, lire, if (voyages.suite.isEmpty()) null else ({ plusTard(voyages) }))
+    else if (trajet == null) Texte(souci ?: if (mode == Mode.TRANSPORTS) "Recherche des horaires…" else "Recherche du chemin…", Modifier.padding(horizontal = 12.dp, vertical = 12.dp), couleur = couleurs.doux)
     else {
         Row(Modifier.padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 6.dp).arrivee(y = 40.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -504,7 +519,7 @@ private fun ColumnScope.VueChemin(
         }
         LazyColumn(Modifier.heightIn(max = hauteurMax() * .5f).arrivee(y = 60.dp)) {
             items(trajet.etapes) { e ->
-                Rangee({ montrer(trajet.ligne[e.rang]) }) {
+                Rangee({ montrer(listOf(trajet.ligne[e.rang])) }) {
                     Icone(e.dessin, null, Modifier.padding(12.dp), couleurs.lien, 21.dp)
                     Column(Modifier.weight(1f).padding(vertical = 9.dp)) {
                         Texte(e.dit, style = Style.petit)

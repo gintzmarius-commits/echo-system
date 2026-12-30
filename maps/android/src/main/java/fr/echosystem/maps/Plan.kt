@@ -1,6 +1,7 @@
-package fr.echosystem
+package fr.echosystem.maps
 
 import android.content.Context
+import fr.echosystem.objets
 import java.io.IOException
 import java.net.URLDecoder
 import java.util.Locale
@@ -25,8 +26,8 @@ data class Point(val lon: Double, val lat: Double) {
     fun loin(p: Point) = hypot((lon - p.lon) * cos(Math.toRadians(lat)), lat - p.lat) * 111_195
 }
 
-/** Ce qu'on trouve sur la carte. [cle] et [valeur] : son genre dans OpenStreetMap. [type] et [id] : de quoi demander sa fiche. [cadre] : ouest, sud, est, nord d'une ville ou d'une rue. */
-data class Lieu(val nom: String, val point: Point, val genre: String, val adresse: String = "", val cle: String = "", val valeur: String = "", val type: String = "", val id: Long = 0, val cadre: List<Double>? = null, val loin: Double? = null)
+/** Ce qu'on trouve sur la carte. [horaires] : ceux que sa source donne déjà, prêts à lire. [cle] et [valeur] : son genre dans OpenStreetMap. [type] et [id] : de quoi demander sa fiche. [cadre] : ouest, sud, est, nord d'une ville ou d'une rue. */
+data class Lieu(val nom: String, val point: Point, val genre: String, val adresse: String = "", val cle: String = "", val valeur: String = "", val type: String = "", val id: Long = 0, val cadre: List<Double>? = null, val loin: Double? = null, val horaires: String = "")
 
 /** Une manœuvre. [rang] : son point sur le tracé. [m] et [s] : la distance et la durée jusqu'à la suivante. */
 data class Etape(val type: Int, val dit: String, val rang: Int, val m: Double, val s: Double)
@@ -38,10 +39,10 @@ class Trajet(val ligne: List<Point>, val etapes: List<Etape>) {
     val m get() = cumul.last()
 }
 
-enum class Mode(val cout: String, val nom: String) { VOITURE("auto", "En voiture"), VELO("bicycle", "À vélo"), PIED("pedestrian", "À pied") }
+enum class Mode(val cout: String, val nom: String) { VOITURE("auto", "En voiture"), TRANSPORTS("", "En transports"), VELO("bicycle", "À vélo"), PIED("pedestrian", "À pied") }
 
 /**
- * La recherche, les itinéraires et les fiches des lieux d'Echo-maps. Tout vient de services libres, sans compte ni clé, comme sur le PC (pc/carte.go).
+ * La recherche, les itinéraires et les fiches des lieux d'Echo-maps. Tout vient de services libres, sans compte ni clé, comme sur le PC (maps/pc/carte.go).
  * Seuls le texte cherché et les deux bouts d'un trajet leur sont envoyés.
  */
 object Plan {
@@ -58,12 +59,13 @@ object Plan {
     private lateinit var genres: JSONObject
     private var dernier = 0L
 
-    private fun demander(r: Request.Builder): JSONObject = try {
+    /** [refus] : ce que veut dire « demande incorrecte » pour ce service. */
+    internal fun demander(r: Request.Builder, refus: String = "Ce service de carte n'a pas compris la demande."): String = try {
         client.newCall(r.header("User-Agent", "Echo-maps/${BuildConfig.VERSION_NAME} (+https://github.com/gintzmarius-commits/echo-system)").build()).execute().use {
             when (it.code) {
-                200 -> JSONObject(it.body!!.string())
+                200 -> it.body!!.string()
                 429 -> error("Trop de demandes d'affilée. Attends quelques secondes, puis réessaie.")
-                400 -> error("Aucun chemin trouvé entre ces deux endroits.")
+                400, 422 -> error(refus)
                 else -> error("Ce service de carte est en panne pour l'instant. Réessaie plus tard.")
             }
         }
@@ -74,7 +76,7 @@ object Plan {
     private fun lieux(ctx: Context, chemin: String, autour: Point, plus: HttpUrl.Builder.() -> Unit): List<Lieu> {
         if (!::genres.isInitialized) genres = JSONObject(ctx.assets.open("carte/types.json").use { it.readBytes().decodeToString() })
         val u = "${adresse(LIEUX)}/$chemin".toHttpUrl().newBuilder().addQueryParameter("lang", "fr").addQueryParameter("lat", nombre(autour.lat)).addQueryParameter("lon", nombre(autour.lon)).apply(plus).build()
-        return demander(Request.Builder().url(u)).getJSONArray("features").objets().map { lire(it) { c, v -> genres.optString("$c:$v").ifEmpty { genres.optString(c, "Lieu") } } }
+        return JSONObject(demander(Request.Builder().url(u))).getJSONArray("features").objets().map { lire(it) { c, v -> genres.optString("$c:$v").ifEmpty { genres.optString(c, "Lieu") } } }
     }
 
     fun chercher(ctx: Context, texte: String, autour: Point, zoom: Double) =
@@ -95,19 +97,27 @@ object Plan {
         val bout = { p: Point -> JSONObject().put("lat", p.lat).put("lon", p.lon) }
         val q = JSONObject().put("locations", JSONArray().put(bout(de)).put(bout(vers))).put("costing", mode.cout).put("language", "fr-FR").put("units", "kilometers")
         try {
-            return lireTrajet(demander(Request.Builder().url("${adresse(TRAJETS)}/route").post("$q".toRequestBody("application/json".toMediaType()))))
+            return lireTrajet(JSONObject(demander(Request.Builder().url("${adresse(TRAJETS)}/route").post("$q".toRequestBody("application/json".toMediaType())), "Aucun chemin trouvé entre ces deux endroits.")))
         } finally { dernier = System.currentTimeMillis() }
     }
 
     /** Ses horaires, son numéro et son site, si quelqu'un les a notés dans OpenStreetMap. */
     fun fiche(l: Lieu): Map<String, String> {
         val type = mapOf("N" to "node", "W" to "way", "R" to "relation")[l.type] ?: return emptyMap()
-        val r = demander(Request.Builder().url("${adresse(FICHES)}/api/interpreter").post(FormBody.Builder().add("data", "[out:json][timeout:15];$type(${l.id});out tags;").build()))
-        val t = r.optJSONArray("elements")?.optJSONObject(0)?.optJSONObject("tags") ?: return emptyMap()
+        val t = overpass("[out:json][timeout:15];$type(${l.id});out tags;").optJSONArray("elements")?.optJSONObject(0)?.optJSONObject("tags") ?: return emptyMap()
         return t.keys().asSequence().associateWith { t.getString(it) }
     }
 
-    private fun nombre(d: Double) = "%.6f".format(Locale.US, d)
+    internal fun overpass(q: String) = JSONObject(demander(Request.Builder().url("${adresse(FICHES)}/api/interpreter").post(FormBody.Builder().add("data", q).build())))
+
+    /** La ville et le code postal de cet endroit, et son pays. */
+    internal fun commune(p: Point): Triple<String, String, String> {
+        val u = "${adresse(LIEUX)}/reverse".toHttpUrl().newBuilder().addQueryParameter("lat", nombre(p.lat)).addQueryParameter("lon", nombre(p.lon)).addQueryParameter("limit", "1").build()
+        val o = JSONObject(demander(Request.Builder().url(u))).getJSONArray("features").optJSONObject(0)?.getJSONObject("properties") ?: JSONObject()
+        return Triple(o.optString("city"), o.optString("postcode"), o.optString("countrycode"))
+    }
+
+    internal fun nombre(d: Double) = "%.6f".format(Locale.US, d)
 
     // ---- Lire leurs réponses
 
@@ -131,8 +141,8 @@ object Plan {
         return Trajet(derouler(l.getString("shape")).also { check(it.size > 1) { "Tu y es déjà." } }, l.getJSONArray("maneuvers").objets().map { Etape(it.getInt("type"), it.getString("instruction"), it.getInt("begin_shape_index"), it.getDouble("length") * 1000, it.getDouble("time")) })
     }
 
-    /** Un tracé de Valhalla : des différences, à six décimales. */
-    internal fun derouler(s: String): List<Point> = buildList {
+    /** Un tracé de Valhalla ou de Transitous : des différences, à six décimales. */
+    internal fun derouler(s: String, precision: Double = 1e6): List<Point> = buildList {
         val yx = intArrayOf(0, 0)
         var i = 0
         var k = 0
@@ -141,7 +151,7 @@ object Plan {
             var pas = 0
             do { val c = s[i++].code - 63; v = v or ((c and 31) shl pas); pas += 5 } while (c >= 32)
             yx[k] += if (v and 1 != 0) (v shr 1).inv() else v shr 1
-            if (k == 1) add(Point(yx[1] / 1e6, yx[0] / 1e6))
+            if (k == 1) add(Point(yx[1] / precision, yx[0] / precision))
             k = 1 - k
         }
     }
@@ -184,8 +194,8 @@ class Suivi(val trajet: Trajet, private val mode: Mode) {
     val perdu get() = ecarts >= 3
 
     // d'abord une annonce de loin, puis l'ordre lui-même
-    private val loin = when (mode) { Mode.VOITURE -> 400.0; Mode.VELO -> 150.0; Mode.PIED -> 60.0 }
-    private val pres = when (mode) { Mode.VOITURE -> 70.0; Mode.VELO -> 35.0; Mode.PIED -> 18.0 }
+    private val loin = when (mode) { Mode.VOITURE -> 400.0; Mode.VELO -> 150.0; else -> 60.0 }
+    private val pres = when (mode) { Mode.VOITURE -> 70.0; Mode.VELO -> 35.0; else -> 18.0 }
 
     /** [vitesse] : en mètres par seconde. Sur une autoroute, il faut prévenir de plus loin. */
     fun avancer(p: Point, precision: Double, vitesse: Double = 0.0): Etat {

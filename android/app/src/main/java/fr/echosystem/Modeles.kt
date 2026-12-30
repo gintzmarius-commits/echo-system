@@ -1,11 +1,7 @@
 package fr.echosystem
 
-import android.content.Context
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
-import androidx.core.content.ContextCompat
-import java.text.Normalizer
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -90,10 +86,6 @@ class Page(val liste: List<Message>, val suite: Boolean)
 data class Appel(val id: Long, val num: String, val type: Int, val date: Long, val duree: Long, val nombre: Int)
 
 fun JSONArray.textes(): List<String> = List(length()) { getString(it) }
-fun JSONArray.objets(): List<JSONObject> = List(length()) { getJSONObject(it) }
-
-fun sansAccent(s: String): String = if (s.all { it.code < 128 }) s else Normalizer.normalize(s, Normalizer.Form.NFD).replace(ACCENTS, "")
-private val ACCENTS = Regex("\\p{M}+")
 
 /** +33 6 12… et 06 12… ont la même clé. */
 fun cleNumero(n: String): String {
@@ -109,18 +101,5 @@ fun memeNumero(a: String, b: String): Boolean = a.isNotBlank() && cleNumero(a) =
 
 /** Un vrai numéro, à qui on peut répondre (et pas « Chronopost »). */
 fun estNumero(n: String): Boolean = n.any(Char::isDigit) && n.none(Char::isLetter)
-
-/** 0612345678 devient 06 12 34 56 78. Les numéros qu'on ne sait pas découper restent tels quels. */
-fun joliNumero(n: String): String {
-    val d = n.filter { it.isDigit() || it == '+' }
-    val fr = when {
-        d.length == 10 && d[0] == '0' -> d
-        d.length == 12 && d.startsWith("+33") -> "0" + d.substring(3)
-        else -> return n
-    }
-    return fr.chunked(2).joinToString(" ")
-}
-
-fun Context.permis(vararg p: String): Boolean = p.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
 
 fun numeroUri(num: String): Uri = Uri.fromParts("tel", num, null)

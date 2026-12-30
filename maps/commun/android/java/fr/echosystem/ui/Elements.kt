@@ -43,14 +43,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -77,10 +75,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -89,12 +85,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -102,16 +95,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import fr.echosystem.Medias
 import kotlin.math.abs
 import kotlin.math.tanh
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 // Tout bouge avec des ressorts, rien n'apparaît en fondu. Mêmes réglages que sur le PC (mouvement.js).
 /** Ce qui traverse l'écran : dépasse de 4 %, puis se pose. */
@@ -128,18 +118,6 @@ internal val GELEE_2D = spring(.36f, 460f, Offset(.4f, .4f))
 
 /** Une attente entre deux mouvements. Elle suit la vitesse d'animation réglée dans Android. */
 suspend fun attendre(ms: Long) = delay((ms * (currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f)).toLong())
-
-private val lecteurs = Dispatchers.IO.limitedParallelism(4)
-
-/** L'image demandée, dès qu'elle est lue. Celles déjà vues s'affichent dès la première image. */
-@Composable
-fun image(id: String?, cote: Int): ImageBitmap? {
-    if (id == null) return null
-    val ctx = LocalContext.current.applicationContext
-    var b by remember(id, cote) { mutableStateOf(Medias.enMemoire(id, cote)?.asImageBitmap()) }
-    LaunchedEffect(id, cote) { if (b == null) b = withContext(lecteurs) { Medias.lire(ctx, id, cote)?.asImageBitmap() } }
-    return b
-}
 
 @Composable
 fun Icone(v: ImageVector, nom: String?, modifier: Modifier = Modifier, couleur: Color = couleurs.texte, taille: Dp = 24.dp) =
@@ -232,22 +210,6 @@ fun Rangee(
             .combinedClickable(source, null, onLongClick = tenir, onClick = clic),
         verticalAlignment = Alignment.CenterVertically, content = contenu,
     )
-}
-
-/** La photo, sinon la première lettre du prénom dans sa couleur. [vol] : son nom si elle peut s'envoler vers la page suivante. */
-@Composable
-fun Avatar(nom: String, photo: String?, taille: Dp, modifier: Modifier = Modifier, groupe: Boolean = false, vol: Any? = null, nuit: Boolean = couleurs.nuit) {
-    val cote = with(LocalDensity.current) { taille.roundToPx() }
-    val i = image(photo, cote)
-    val (disque, lettre) = teintes(nom, nuit)
-    Box(modifier.then(if (vol == null) Modifier else Modifier.envolable(vol)).size(taille).clip(CircleShape).background(disque), Alignment.Center) {
-        val l = if (groupe) null else initiale(nom)
-        when {
-            i != null -> Image(i, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            l != null -> Texte(l, style = Style.nom, couleur = lettre, graisse = FontWeight.SemiBold, taille = with(LocalDensity.current) { (taille * .43f).toSp() })
-            else -> Icone(if (groupe) Icones.Gens else Icones.Personne, null, couleur = lettre, taille = taille * .5f)
-        }
-    }
 }
 
 @Composable
@@ -452,15 +414,6 @@ class Pile<T : Any>(premiere: T) {
         val c = photos[e.vol ?: return null]?.takeIf { it.isAttached } ?: return null
         return e.sous?.coin?.takeIf { it.isAttached }?.localBoundingBoxOf(c, false)
     }
-}
-
-/** Une photo qui peut s'envoler vers la page suivante. Pendant ce temps, sa place reste vide : une seule photo à l'écran. */
-@Composable
-fun Modifier.envolable(vol: Any): Modifier {
-    val pile = LocalActivite.current.pile
-    val moi = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    DisposableEffect(vol) { onDispose { if (pile.photos[vol] === moi[0]) pile.photos.remove(vol) } }
-    return onGloballyPositioned { moi[0] = it; pile.photos[vol] = it }.graphicsLayer { alpha = if (pile.entrees.any { it.vol == vol && it.enVol }) 0f else 1f }
 }
 
 private val COURBES = arrayOf(Triple(-.1f, -.066f, .8f), Triple(1.046f, .61f, .73f), Triple(.146f, 1.07f, .8f))

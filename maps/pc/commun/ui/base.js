@@ -6,7 +6,7 @@ export function el(nom, props = {}, ...enfants) {
   return e;
 }
 
-// Les icônes de icones.svg, produites par logos/icones.py.
+// Les icônes de icones.svg, produites par maps/commun/icones.py.
 export function icone(nom, plein = false) {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   s.setAttribute("class", plein ? "ic plein" : "ic");

@@ -5,7 +5,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -52,7 +51,7 @@ object Notifs {
 
     /** Un lieu envoyé par le PC : il tombe en goutte de verre, et reste dans le volet jusqu'à ce qu'on l'ouvre. */
     fun lieu(ctx: Context, nom: String, lon: Double, lat: Double, adresse: String) {
-        val i = MapsActivity.ouvrir(ctx, "geo:$lat,$lon?q=" + Uri.encode("$lat,$lon($nom)"))
+        val i = Cartes.montrer(ctx, "geo:$lat,$lon?q=" + Uri.encode("$lat,$lon($nom)"))
         val texte = adresse.ifEmpty { "Envoyé depuis ton PC" }
         service(ctx).run {
             createNotificationChannel(NotificationChannel("lieux", "Lieux envoyés par le PC", NotificationManager.IMPORTANCE_DEFAULT))
@@ -60,7 +59,7 @@ object Notifs {
                 .setContentIntent(PendingIntent.getActivity(ctx, 0, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
         }
         val cote = (46 * ctx.resources.displayMetrics.density).toInt()
-        (ctx.applicationContext as Echo).boite.montrer(Annonce(0, nom, texte, null, app = "Echo-maps", image = ctx.packageManager.getActivityIcon(ComponentName(ctx, MapsActivity::class.java)).toBitmap(cote, cote)) { service(ctx).cancel("lieu", 1); ctx.startActivity(i) })
+        (ctx.applicationContext as Echo).boite.montrer(Annonce(0, nom, texte, null, app = "Echo-maps", image = ctx.packageManager.getApplicationIcon(if (Cartes.installee(ctx)) Cartes.MAPS else ctx.packageName).toBitmap(cote, cote)) { service(ctx).cancel("lieu", 1); runCatching { ctx.startActivity(i) } })
     }
 
     /** Cette discussion a changé de numéro : sa notification doit ouvrir la bonne. */

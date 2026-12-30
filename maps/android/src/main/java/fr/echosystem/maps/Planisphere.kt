@@ -1,4 +1,4 @@
-package fr.echosystem.ui
+package fr.echosystem.maps
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -37,10 +37,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import fr.echosystem.Lieu
-import fr.echosystem.Mode
-import fr.echosystem.Plan
-import fr.echosystem.Point
+import fr.echosystem.ui.DOUX
+import fr.echosystem.ui.Icones
+import fr.echosystem.ui.REBOND
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -57,6 +56,8 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style as StyleCarte
+import org.maplibre.android.style.expressions.Expression.coalesce
+import org.maplibre.android.style.expressions.Expression.color
 import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.expressions.Expression.interpolate
 import org.maplibre.android.style.expressions.Expression.linear
@@ -85,10 +86,14 @@ import org.maplibre.geojson.Point as PointGeo
 private val GENRES = mapOf(
     "amenity:restaurant" to Icones.Restaurant, "amenity:fast_food" to Icones.Restaurant, "amenity:cafe" to Icones.Cafe, "amenity:bar" to Icones.Cafe, "amenity:pub" to Icones.Cafe,
     "shop" to Icones.Courses, "amenity:fuel" to Icones.Essence, "amenity:pharmacy" to Icones.Pharmacie, "amenity:hospital" to Icones.Pharmacie, "amenity:doctors" to Icones.Pharmacie,
-    "amenity:parking" to Icones.Parking, "tourism:hotel" to Icones.Hotel,
+    "amenity:parking" to Icones.Parking, "tourism:hotel" to Icones.Hotel, "colis" to Icones.Colis, "arret:BUS" to Icones.Bus, "arret:TRAM" to Icones.Tram, "arret:METRO" to Icones.Train, "arret:TRAIN" to Icones.Train, "arret:BATEAU" to Icones.Bateau,
+    "highway:bus_stop" to Icones.Bus, "amenity:bus_station" to Icones.Bus, "railway:tram_stop" to Icones.Tram, "railway" to Icones.Train,
 )
 private val DESSINS = (listOf(Icones.Lieu) + GENRES.values).distinct()
 internal val Lieu.dessin: ImageVector get() = GENRES["$cle:$valeur"] ?: GENRES[cle] ?: Icones.Lieu
+
+/** Les arrêts dessinés sur la carte (« kind » dans les carreaux), tels qu'OpenStreetMap les nomme. */
+private val ARRETS = mapOf("bus_stop" to "highway:bus_stop", "tram_stop" to "railway:tram_stop", "station" to "railway", "halt" to "railway")
 
 private val LILAS = Color(0xFFA566FF)
 private val VIOLET = Color(0xFF7438F6)
@@ -123,7 +128,7 @@ internal fun rememberReperes(): Map<String, Bitmap> {
 /** La carte elle-même, et ce qu'on y dessine. Les morceaux de verre posés dessus sont dans Maps.kt. */
 @SuppressLint("MissingPermission") // on lui donne la position, elle ne la demande jamais
 @Stable
-internal class Planisphere(private val a: Activite, private val reperes: Map<String, Bitmap>) {
+internal class Planisphere(private val a: MapsActivity, private val reperes: Map<String, Bitmap>) {
     private val garde = a.getSharedPreferences("maps", Context.MODE_PRIVATE)
     private val dp = a.resources.displayMetrics.density
     /** Faux la toute première fois : on n'a encore rien regardé. */
@@ -142,8 +147,8 @@ internal class Planisphere(private val a: Activite, private val reperes: Map<Str
     /** De combien elle est tournée, en degrés. */
     var cap by mutableFloatStateOf(0f)
         private set
-    /** On a touché une pastille, un nom écrit sur la carte, ou rien. */
-    var toucher: (rang: Int?, nom: String?, ici: Point) -> Unit = { _, _, _ -> }
+    /** On a touché une pastille, un nom écrit sur la carte, ou rien. arret : son genre dans OpenStreetMap, si c'est un arrêt ou une gare. */
+    var toucher: (rang: Int?, nom: String?, ici: Point, arret: String) -> Unit = { _, _, _, _ -> }
     var tenir: (Point) -> Unit = {}
 
     init {
@@ -178,7 +183,7 @@ internal class Planisphere(private val a: Activite, private val reperes: Map<Str
             for ((nom, i) in reperes) f.addImage(nom, i)
             f.addSource(GeoJsonSource("trajet"))
             for ((id, couleur, k) in listOf(Triple("trajet-bord", if (nuit) Color(0xFF0B0D11) else Color.White, 1.55f), Triple("trajet-ligne", if (nuit) Color(0xFF8F6BFF) else VIOLET, 1f)))
-                f.addLayerBelow(LineLayer(id, "trajet").withProperties(lineCap("round"), lineJoin("round"), lineColor(couleur.toArgb()), lineWidth(interpolate(linear(), zoom(), stop(8, 4 * k), stop(14, 7 * k), stop(18, 15 * k)))), "slot-below-symbols")
+                f.addLayerBelow(LineLayer(id, "trajet").withProperties(lineCap("round"), lineJoin("round"), lineColor(if (id == "trajet-ligne") coalesce(get("couleur"), color(couleur.toArgb())) else color(couleur.toArgb())), lineWidth(interpolate(linear(), zoom(), stop(8, 4 * k), stop(14, 7 * k), stop(18, 15 * k)))), "slot-below-symbols")
             f.addSource(GeoJsonSource("pastilles"))
             f.addLayer(SymbolLayer("pastilles", "pastilles").withProperties(iconImage(get("dessin")), iconAllowOverlap(true), iconIgnorePlacement(true)))
             f.addSource(GeoJsonSource("cible"))
@@ -209,9 +214,9 @@ internal class Planisphere(private val a: Activite, private val reperes: Map<Str
         val e = c.projection.toScreenLocation(p)
         val r = 14 * dp
         val zone = RectF(e.x - r, e.y - r, e.x + r, e.y + r)
-        c.queryRenderedFeatures(zone, "pastilles").firstOrNull()?.let { return toucher(it.getNumberProperty("rang").toInt(), null, p.point()) }
+        c.queryRenderedFeatures(zone, "pastilles").firstOrNull()?.let { return toucher(it.getNumberProperty("rang").toInt(), null, p.point(), "") }
         val f = c.queryRenderedFeatures(zone, *noms).firstOrNull { it.hasNonNullValueForProperty("name") }
-        toucher(null, f?.getStringProperty("name"), (f?.geometry() as? PointGeo)?.let { Point(it.longitude(), it.latitude()) } ?: p.point())
+        toucher(null, f?.getStringProperty("name"), (f?.geometry() as? PointGeo)?.let { Point(it.longitude(), it.latitude()) } ?: p.point(), ARRETS[f?.takeIf { it.hasNonNullValueForProperty("kind") }?.getStringProperty("kind")].orEmpty())
     }
 
     // ---- Ce qu'on y pose
@@ -219,7 +224,11 @@ internal class Planisphere(private val a: Activite, private val reperes: Map<Str
     private fun poser(source: String, l: List<Feature>) { style?.getSourceAs<GeoJsonSource>(source)?.setGeoJson(FeatureCollection.fromFeatures(l)) }
     private fun geo(p: Point) = PointGeo.fromLngLat(p.lon, p.lat)
 
-    fun tracer(l: List<Point>) = poser("trajet", if (l.isEmpty()) emptyList() else listOf(Feature.fromGeometry(LineString.fromLngLats(l.map(::geo)))))
+    private fun trait(l: List<Point>) = Feature.fromGeometry(LineString.fromLngLats(l.map(::geo)))
+    fun tracer() = poser("trajet", emptyList())
+    fun tracer(t: Trajet) = poser("trajet", listOf(trait(t.ligne)))
+    /** Chaque ligne dans sa couleur, la marche en gris. */
+    fun tracer(v: Voyage) = poser("trajet", v.troncons.filter { it.trace.size > 1 }.map { t -> trait(t.trace).apply { t.couleur?.let { addStringProperty("couleur", "#%06X".format(it.toArgb() and 0xFFFFFF)) } } })
 
     /** Une pastille par lieu. Elles grossissent en rebondissant. */
     suspend fun semer(l: List<Lieu>) {
@@ -260,7 +269,7 @@ internal class Planisphere(private val a: Activite, private val reperes: Map<Str
     fun guider(mode: Mode) {
         val m = moteur ?: return
         m.renderMode = RenderMode.GPS
-        m.setCameraMode(CameraMode.TRACKING_GPS, 1000, when (mode) { Mode.VOITURE -> 16.8; Mode.VELO -> 17.2; Mode.PIED -> 17.8 }, null, 52.0, object : OnLocationCameraTransitionListener {
+        m.setCameraMode(CameraMode.TRACKING_GPS, 1000, when (mode) { Mode.VOITURE -> 16.8; Mode.VELO -> 17.2; else -> 17.8 }, null, 52.0, object : OnLocationCameraTransitionListener {
             override fun onLocationCameraTransitionFinished(mode: Int) = m.paddingWhileTracking(doubleArrayOf(0.0, vue.height * .34, 0.0, 0.0))
             override fun onLocationCameraTransitionCanceled(mode: Int) = Unit
         })

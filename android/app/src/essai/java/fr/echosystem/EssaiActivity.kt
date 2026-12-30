@@ -60,7 +60,6 @@ class EssaiActivity : Activity() {
         intent.getStringExtra("casque")?.let { Log.i("Echo", "appairage : ${Bluetooth.radio(this)?.getRemoteDevice(it)?.createBond()}") }
         if (intent.hasExtra("musique")) musique()
         intent.getIntExtra("niveau", -1).let { if (it >= 0) Fluidite.niveau = it }
-        intent.getStringExtra("carte")?.let { Plan.simule = it }
         intent.getStringExtra("paiement")?.let { Paiement.simulee = Paiement.Situation(Paiement.Etat.valueOf(it)) }
         intent.getStringExtra("autre")?.let { autre(it, intent.hasExtra("appel")) }
         intent.getStringExtra("rcs")?.let { rcs(it, intent.getStringExtra("num")!!) }

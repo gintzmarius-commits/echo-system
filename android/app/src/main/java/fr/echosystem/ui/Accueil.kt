@@ -1,6 +1,7 @@
 package fr.echosystem.ui
 
 import android.content.Intent
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -51,12 +52,14 @@ import fr.echosystem.Association
 import fr.echosystem.Bluetooth
 import fr.echosystem.BuildConfig
 import fr.echosystem.Bulles
+import fr.echosystem.Cartes
 import fr.echosystem.Casque
 import fr.echosystem.ContactsActivity
 import fr.echosystem.EchoActivity
-import fr.echosystem.MapsActivity
 import fr.echosystem.MessagesActivity
 import fr.echosystem.PayActivity
+import fr.echosystem.Position
+import fr.echosystem.R
 import fr.echosystem.TelephoneActivity
 import fr.echosystem.permis
 import kotlin.math.roundToInt
@@ -83,7 +86,7 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
     val sms = remember(a.autorisations) { a.permis(*Activite.SMS) }
     // L'écran sait faire mieux que ce que le téléphone accorde à l'appli : Xiaomi bloque parfois les applis qu'il ne connaît pas à 60.
     val bride = Fluidite.rythme > 0 && Fluidite.rythme < Fluidite.maximum * .8f
-    val etapes = remember(a.autorisations, sms, bride, a.bluetooth, pc) { etapes(a, bride) }
+    val etapes = remember(a.autorisations, sms, bride, a.bluetooth, pc) { etapes(a, bride, pc != null) }
 
     Ecran({ d ->
         Voile()
@@ -162,7 +165,7 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
                 Raccourci(Modifier.weight(1f), TelephoneActivity::class.java, "Téléphone")
                 Raccourci(Modifier.weight(1f), ContactsActivity::class.java, "Contacts")
                 Raccourci(Modifier.weight(1f), PayActivity::class.java, "Echo-pay")
-                Raccourci(Modifier.weight(1f), MapsActivity::class.java, "Echo-maps")
+                Tuile(Modifier.weight(1f), "Echo-maps", remember(a.autorisations) { runCatching { a.packageManager.getApplicationIcon(Cartes.MAPS) }.getOrElse { a.getDrawable(R.mipmap.ic_maps)!! } }) { a.lancer(Cartes.ouvrir(a)) }
             }
             if (etapes.isNotEmpty()) {
                 Texte("À activer", Modifier.padding(start = 28.dp, top = 8.dp, bottom = 8.dp).fillMaxWidth(), Style.petit, couleurs.doux, graisse = FontWeight.SemiBold)
@@ -188,7 +191,7 @@ fun AccueilEcho(pc: String?, connecte: Boolean, parBluetooth: Boolean) {
 
 private fun options() = ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Vise le code affiché par Echo-system sur le PC").setBeepEnabled(false).setOrientationLocked(true)
 
-private fun etapes(a: EchoActivity, bride: Boolean): List<Etape> = buildList {
+private fun etapes(a: EchoActivity, bride: Boolean, relie: Boolean): List<Etape> = buildList {
     when (a.bluetooth) {
         Bluetooth.Etat.INTERDIT, Bluetooth.Etat.A_APPAIRER -> add(Etape(Icones.Bluetooth, "Relier le PC en Bluetooth", "Sans Wi-Fi, et avec le son des appels sur le PC. Ouvre d'abord les réglages Bluetooth du PC, puis accepte le même code sur les deux écrans.") { a.relierBluetooth() })
         Bluetooth.Etat.ETEINT -> add(Etape(Icones.Bluetooth, "Allumer le Bluetooth", "Il relie ton téléphone au PC.") { a.relierBluetooth() })
@@ -207,6 +210,8 @@ private fun etapes(a: EchoActivity, bride: Boolean): List<Etape> = buildList {
     if (survol && rcs && (if (Bulles.associe(a)) !Bulles.voulues(a) else a.bluetooth == Bluetooth.Etat.PRET)) add(Etape(Icones.Goutte, "Toutes les notifications en goutte de verre", "WhatsApp, Gmail et toutes les autres." + if (Bulles.associe(a)) "" else " Android te demande d'abord d'associer Echo-system à ton PC : accepte.") { a.bulles(true) })
     if ((!sms || !rcs || !survol && Build.VERSION.SDK_INT >= 35) && Build.VERSION.SDK_INT >= 33) add(Etape(Icones.Bouclier, "Débloquer les autorisations", "Si Android refuse : dans cette fiche, les trois points en haut, puis « Autoriser les paramètres restreints ».") { a.ouvrirFiche() })
     if (!a.permis(*Activite.CONTACTS)) add(Etape(Icones.Gens, "Voir et modifier tes contacts", "Pour les noms, les photos et l'appli Contacts.") { a.avec(*Activite.CONTACTS) {} })
+    if (!Cartes.installee(a)) add(Etape(Icones.Lieu, "Installer Echo-maps", "La carte, les transports et les points relais sont maintenant une appli à part, libre et gratuite.") { a.lancer(Cartes.ouvrir(a)) })
+    if (relie && !Position.permise(a)) add(Etape(Icones.Position, "Te situer depuis le PC", "Pour qu'Echo-maps, sur ton PC, montre où est ton téléphone. La position ne va qu'à ton PC, quand il la demande.") { a.avec(*Position.PERMISSION) {} })
     if (!a.permis(*Activite.APPELS)) add(Etape(Icones.Appeler, "Passer des appels", "Pour Téléphone, et pour appeler depuis ton PC.") { a.avec(*Activite.APPELS) {} })
     else if (!Appels.parDefaut(a)) add(Etape(Icones.Appeler, "Répondre avec Téléphone", "Pour que rien ne s'ouvre ici quand tu appelles depuis ton PC. Sinon, l'écran d'appel reste celui de Google.") { a.startActivity(Intent(a, TelephoneActivity::class.java)) })
     if (bride) add(Etape(Icones.Eclair, "Passer à ${Fluidite.maximum} images par seconde", "Ton écran peut le faire, mais le téléphone limite l'appli à ${Fluidite.rythme}. Dans Affichage, choisis le taux de rafraîchissement le plus élevé.") { a.lancer(Intent(Settings.ACTION_DISPLAY_SETTINGS)) })
@@ -219,9 +224,14 @@ private fun etapes(a: EchoActivity, bride: Boolean): List<Etape> = buildList {
 @Composable
 private fun Raccourci(modifier: Modifier, c: Class<*>, nom: String) {
     val a = LocalActivite.current
+    Tuile(modifier, nom, remember { a.packageManager.getActivityIcon(android.content.ComponentName(a, c)) }) { a.startActivity(Intent(a, c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+@Composable
+private fun Tuile(modifier: Modifier, nom: String, icone: Drawable, clic: () -> Unit) {
     val cote = with(LocalDensity.current) { 58.dp.roundToPx() }
-    val i = remember { a.packageManager.getActivityIcon(android.content.ComponentName(a, c)).toBitmap(cote, cote).asImageBitmap() }
-    Column(modifier.touche { a.startActivity(Intent(a, c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    val i = remember(icone) { icone.toBitmap(cote, cote).asImageBitmap() }
+    Column(modifier.touche(clic = clic).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Image(i, null, Modifier.size(58.dp))
         Texte(nom, Modifier.padding(top = 8.dp), Style.mini, lignes = 1)
     }
