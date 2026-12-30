@@ -6,6 +6,7 @@ import (
 	"embed"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -200,12 +201,18 @@ func (n *noyau) web() http.Handler {
 		repondreJSON(w, c, err)
 	})
 	mux.HandleFunc("POST /api/ouvrir-fichier", func(w http.ResponseWriter, r *http.Request) {
-		var c string
-		if json.NewDecoder(r.Body).Decode(&c) != nil || !filepath.IsAbs(c) {
-			http.Error(w, "requête invalide", http.StatusBadRequest)
-			return
+		var p struct{ Ou, Chemin string }
+		err := json.NewDecoder(r.Body).Decode(&p)
+		if err == nil && p.Ou == "tel" {
+			p.Chemin, err = n.apporter(r.Context(), p.Chemin)
 		}
-		repondreJSON(w, true, ouvrirFichierPC(c))
+		if err == nil && !filepath.IsAbs(p.Chemin) {
+			err = errors.New("chemin invalide")
+		}
+		if err == nil {
+			err = ouvrirFichierPC(p.Chemin)
+		}
+		repondreJSON(w, true, err)
 	})
 	mux.HandleFunc("POST /api/ouvert", func(w http.ResponseWriter, r *http.Request) {
 		var oui bool

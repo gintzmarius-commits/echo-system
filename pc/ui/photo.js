@@ -1,21 +1,24 @@
-// La photo ou la vidéo en grand : elle part de sa place dans la conversation et y retourne.
-import { $, garnir, signe } from "./base.js";
-import { DOUX, REBOND, venir, partir } from "./mouvement.js";
+// La photo ou la vidéo en grand : elle part de sa place dans la conversation, dans un dossier ou dans la galerie, et y retourne.
+import { $, el, garnir, icone, signe } from "./base.js";
+import { DOUX, NET, REBOND, venir, partir } from "./mouvement.js";
 import { vitrer } from "./verre.js";
 
 document.body.insertAdjacentHTML("beforeend", `<div id="photo" role="dialog" aria-label="En grand" hidden><img alt=""><video playsinline hidden></video>
   <button class="rond verre touche" data-ic="Croix" aria-label="Fermer"></button><a class="rond verre touche" data-ic="Enregistrer" title="Enregistrer" aria-label="Enregistrer"></a>
+  <span id="gestes"></span><button class="rond verre touche cote avant" data-ic="Retour" aria-label="Précédente" hidden></button><button class="rond verre touche cote" data-ic="Suivant" aria-label="Suivante" hidden></button>
   <div id="lecture" class="verre" hidden><button aria-label="Lire"></button><input type="range" min="0" max="1" step="any" value="0" aria-label="Avancer dans la vidéo"><span></span><button data-ic="HautParleur" title="Couper le son" aria-label="Couper le son"></button></div></div>`);
 garnir($("#photo"));
 $("#photo").querySelectorAll(".verre").forEach(vitrer);
-const boite = $("#photo"), lien = boite.querySelector("a"), film = boite.querySelector("video"), barre = $("#lecture"), temps = barre.querySelector("input");
+const [avant, apres] = $("#photo").querySelectorAll(".cote");
+const boite = $("#photo"), lien = boite.querySelector("a"), image = boite.querySelector("img"), film = boite.querySelector("video"), barre = $("#lecture"), temps = barre.querySelector("input");
 barre.querySelector("button").append(signe());
+let autour = null; // ce que Fichiers et Galerie savent des voisines
 let grande = null, origine = null, base = null, zoom = 1, x = 0, y = 0;
 
 const poser = () => (grande.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`);
-function mesurer() {
-  const [L, H] = [origine.naturalWidth || origine.videoWidth, origine.naturalHeight || origine.videoHeight];
-  const k = Math.min(innerWidth / L, innerHeight / H, grande === film ? 4 : 1.5);
+function mesurer(source = origine) {
+  const [L, H] = [source.naturalWidth || source.videoWidth || 4, source.naturalHeight || source.videoHeight || 3];
+  const k = Math.min(innerWidth / L, innerHeight / H, grande === film ? 4 : autour && source === origine ? 99 : 1.5); // d'une vignette, on ne connaît pas encore la vraie taille
   const [l, h] = [L * k, H * k];
   base = { x: (innerWidth - l) / 2, y: (innerHeight - h) / 2, l, h };
   grande.style.cssText = `left:${base.x}px;top:${base.y}px;width:${l}px;height:${h}px`;
@@ -32,38 +35,78 @@ function reduite() {
 }
 const PLEIN = { clipPath: "inset(0 round 0)" };
 
-/** vignette : l'image ou la vidéo de la conversation d'où elle part. */
-export function ouvrirPhoto(vignette, nom) {
+/**
+ * vignette : l'image ou la vidéo de la conversation d'où elle part.
+ * plus, pour Fichiers et Galerie : { source, video, voisine(-1 ou 1), gestes: [[icône, titre, action]] }. La vignette montre l'image en attendant la vraie ;
+ * voisine rend { vignette, nom, plus } ou null.
+ */
+export function ouvrirPhoto(vignette, nom, plus) {
+  montrer(vignette, nom, plus);
+  boite.hidden = false;
+  const r = reduite();
+  boite.animate([r.fond, PLEIN], DOUX);
+  venir(grande, r.image, DOUX);
+  for (const b of boite.querySelectorAll(".rond")) venir(b, { translate: b.classList.contains("cote") ? (b === avant ? "-90px 0" : "90px 0") : "0 -80px" }, REBOND, { delay: 180 });
+  if (grande === film) venir(barre, { translate: "0 120px" }, REBOND, { delay: 180 });
+  boite.querySelector("button").focus({ preventScroll: true });
+}
+function montrer(vignette, nom, plus) {
   origine = vignette;
-  const video = vignette.tagName === "VIDEO";
-  grande = video ? film : boite.querySelector("img");
-  for (const e of [film, boite.querySelector("img")]) e.hidden = e !== grande;
-  if (video) {
+  autour = plus ?? null;
+  const video = plus ? plus.video : vignette.tagName === "VIDEO";
+  grande = video ? film : image;
+  for (const e of [film, image]) e.hidden = e !== grande;
+  if (plus) film.poster = vignette.src;
+  else if (video) {
     // l'image de la bulle fait le lien, le temps que la vidéo soit prête
     const c = Object.assign(document.createElement("canvas"), { width: vignette.videoWidth, height: vignette.videoHeight });
     c.getContext("2d").drawImage(vignette, 0, 0);
     film.poster = c.toDataURL("image/jpeg");
   }
-  grande.src = lien.href = vignette.src.split("#")[0];
+  grande.src = lien.href = plus && video ? plus.source : vignette.src.split("#")[0];
   lien.download = nom;
-  boite.hidden = false;
+  if (plus) lien.href = plus.source + "&enregistrer";
   boite.classList.remove("calme");
   barre.hidden = !video;
   mesurer();
-  const r = reduite();
-  boite.animate([r.fond, PLEIN], DOUX);
-  venir(grande, r.image, DOUX);
-  for (const b of boite.querySelectorAll(".rond")) venir(b, { translate: "0 -80px" }, REBOND, { delay: 180 });
-  if (video) { venir(barre, { translate: "0 120px" }, REBOND, { delay: 180 }); film.play().catch(() => {}); }
-  boite.querySelector("button").focus({ preventScroll: true });
+  if (plus && !video) {
+    const vraie = Object.assign(new Image(), { src: plus.source });
+    vraie.decode().then(() => {
+      if (origine !== vignette || autour !== plus) return; // on est déjà passé à une autre
+      if (zoom === 1) mesurer(vraie);
+      grande.src = plus.source;
+    }).catch(() => {}); // un format que Windows ne montre pas ici : sa vignette reste
+  }
+  if (video) film.play().catch(() => {});
+  $("#gestes").replaceChildren(...(plus?.gestes ?? []).map(([ic, titre, action]) => vitrer(el("button", { className: "rond verre touche", title: titre, ariaLabel: titre, onclick: () => action(fermer, passer) }, icone(ic)))));
+  avant.hidden = !plus?.voisine(-1);
+  apres.hidden = !plus?.voisine(1);
 }
+/** Glisse vers la voisine : l'ancienne sort d'un côté, la nouvelle entre de l'autre. Sans voisine, rien ne bouge et on répond non. */
+function passer(sens) {
+  const v = autour?.voisine(sens);
+  if (!v) return false;
+  const sortante = grande.cloneNode(true); // une vidéo sort avec sa première image
+  sortante.removeAttribute("id");
+  if (grande === film) { film.pause(); sortante.removeAttribute("src"); }
+  boite.prepend(sortante);
+  v.vignette.scrollIntoView?.({ block: "nearest" });
+  montrer(v.vignette, v.nom, v.plus);
+  for (const a of grande.getAnimations()) a.cancel();
+  partir(sortante, { translate: `${-sens * (innerWidth + 24)}px 0` }, NET, { fill: "forwards" }).then(() => sortante.remove());
+  venir(grande, { translate: `${sens * (innerWidth + 24)}px 0` }, NET);
+  return true;
+}
+avant.onclick = () => passer(-1);
+apres.onclick = () => passer(1);
+boite.querySelector("button").onclick = () => fermer();
 async function fermer() {
   if (!origine || boite.hidden) return;
   film.pause();
   const o = origine;
-  origine = null;
+  origine = autour = null;
   if (o.isConnected) {
-    if (grande === film && film.readyState > 1) o.currentTime = film.currentTime; // la bulle garde la dernière image vue
+    if (grande === film && film.readyState > 1 && o.tagName === "VIDEO") o.currentTime = film.currentTime; // la bulle garde la dernière image vue
     origine = o;
     const r = reduite();
     origine = null;
@@ -100,19 +143,20 @@ for (const g of boite.querySelectorAll("img, video")) {
 const basculer = () => (film.paused ? film.play().catch(() => {}) : film.pause());
 boite.onclick = (e) => {
   if (e.target === film) return void (bouge || basculer());
-  if (!e.target.closest("a, #lecture") && !bouge && !(zoom > 1 && e.target === grande)) fermer();
+  if (!e.target.closest("a, button, #lecture") && !bouge && !(zoom > 1 && e.target === grande)) fermer();
 };
 addEventListener("keydown", (e) => {
   if (boite.hidden) return;
   const pas = { ArrowLeft: -5, ArrowRight: 5 }[e.key];
   if (e.key === "Escape") fermer();
+  else if (autour && pas) passer(Math.sign(pas));
   else if (grande === film && e.key === " ") basculer();
   else if (grande === film && pas) film.currentTime += pas;
   else return;
   e.preventDefault();
   e.stopImmediatePropagation();
 }, true);
-addEventListener("resize", () => boite.hidden || !origine || mesurer());
+addEventListener("resize", () => boite.hidden || !origine || mesurer(grande.naturalWidth ? grande : origine));
 
 /* ---- La barre de lecture. Elle se retire pendant la vidéo quand la souris ne bouge plus. */
 

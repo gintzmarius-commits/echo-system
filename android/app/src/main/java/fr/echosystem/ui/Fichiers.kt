@@ -191,8 +191,8 @@ private fun Reserve(eau: Eau, icone: ImageVector, nom: String, detail: String, p
                             x += 6f
                         }
                         trace.lineTo(x, center.y + 2 * r); trace.lineTo(de, center.y + 2 * r); trace.close()
-                        drawPath(trace, if (couche == 0) Brush.verticalGradient(listOf(Color(0xFFECB4FF), Color(0xFFA566FF)), y - 10, center.y + r, alpha = .55f)
-                            else Brush.verticalGradient(listOf(Color(0xFFB678FF), Color(0xFF7438F6)), y - 10, center.y + r, alpha = if (c.nuit) .72f else .62f))
+                        val teintes = if (couche == 0) listOf(Color(0xFFECB4FF), Color(0xFFA566FF)) else listOf(Color(0xFFB678FF), Color(0xFF7438F6))
+                        drawPath(trace, Brush.verticalGradient(teintes, y - 10, center.y + r), if (couche == 0) .55f else if (c.nuit) .72f else .62f)
                     }
                 }
             }

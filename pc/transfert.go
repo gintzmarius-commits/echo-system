@@ -7,8 +7,10 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -330,4 +332,28 @@ func (n *noyau) annoncerArrivee(a *avance) {
 	}
 	m.image, _ = vignettePC(a.Chemin, 256)
 	notifier(m)
+}
+
+// Ouvrir un programme venu du téléphone d'un double clic, comme un document, serait trop facile à piéger.
+var programmes = regexp.MustCompile(`(?i)\.(exe|msi|msix|appx|bat|cmd|com|scr|pif|ps1|psm1|vbs?|vbe|jse?|wsf|wsh|hta|lnk|url|reg|cpl|jar|iso|img|vhdx?)$`)
+
+// apporter copie un fichier du téléphone dans un dossier à nous, le temps de l'ouvrir avec une appli de ce PC.
+func (n *noyau) apporter(ctx context.Context, chemin string) (string, error) {
+	if programmes.MatchString(chemin) {
+		return "", errors.New("Un programme ne s'ouvre pas depuis le téléphone. Copie-le d'abord sur ce PC si tu lui fais confiance.")
+	}
+	d := filepath.Join(dossier(), "ouverts")
+	if l, err := os.ReadDir(d); err == nil {
+		for _, x := range l {
+			if i, err := x.Info(); err == nil && time.Since(i.ModTime()) > 24*time.Hour {
+				os.RemoveAll(filepath.Join(d, x.Name()))
+			}
+		}
+	}
+	d = filepath.Join(d, hex.EncodeToString(alea(6)))
+	if err := os.MkdirAll(d, 0o700); err != nil {
+		return "", err
+	}
+	a := n.appareils(rangement{})
+	return passer(ctx, a["tel"], a["pc"], aCopier{element{Chemin: chemin, Nom: base(chemin)}, d}, n.grandeur, func(int64) {})
 }

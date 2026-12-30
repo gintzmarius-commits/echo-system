@@ -99,9 +99,16 @@ nav li .tenu:not([aria-current=true]) { background: var(--appui); }
 #photo .rond { --verre: #ffffff1f; --reflet: #ffffffa6; --reflet-2: #ffffff73; position: absolute; top: 16px; color: #fff; }
 #photo > button { right: 16px; }
 #photo a { right: 74px; }
+#gestes .rond { right: calc(74px + 58px * var(--i, 1)); }
+#gestes .rond:nth-child(2) { --i: 2; }
+#gestes .rond:nth-child(3) { --i: 3; }
+#photo .cote { top: calc(50% - 24px); }
+#photo .avant { left: 16px; right: auto; }
 #photo video { cursor: pointer; }
 #photo > .verre { transition: translate .4s var(--glisse); }
-.calme > .verre { translate: 0 -90px; }
+.calme > .verre, .calme #gestes .verre { translate: 0 -90px; }
+.calme > .cote { translate: 90px 0; }
+.calme > .avant { translate: -90px 0; }
 .calme { cursor: none !important; }
 #lecture { --verre: #1b1f2873; --reflet: #ffffffa6; --reflet-2: #ffffff73; position: absolute; left: 0; right: 0; bottom: 18px; margin: auto; width: min(720px, 100% - 36px); height: 58px; border-radius: 29px; display: flex; align-items: center; gap: 14px; color: #fff; padding: 0 4px; }
 .calme > #lecture { translate: 0 110px; }
