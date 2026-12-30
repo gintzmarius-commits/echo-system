@@ -78,6 +78,7 @@ try:
     retour()
     time.sleep(3)
     capture(SORTIE, "5-revenue")
+    adb("pull", "/sdcard/Android/data/fr.echosystem/files/papier.png", str(SORTIE / "papier.png"))
     x = voir("Chercher sur le web")
     ralentir(10)
     rafale("descend", lambda: adb("shell", "input", "tap", str(x[1]), str(x[2])))

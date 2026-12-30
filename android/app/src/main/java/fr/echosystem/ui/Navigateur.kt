@@ -177,6 +177,9 @@ internal fun Site(url: String, taille: Dp, modifier: Modifier = Modifier, b: Bit
     }
 }
 
+@Composable
+private fun Rond(icone: ImageVector, nom: String?, modifier: Modifier = Modifier) = Box(modifier.size(52.dp).background(couleurs.verreCarte, CircleShape), Alignment.Center) { Icone(icone, nom, taille = 22.dp) }
+
 private class Bouton(val icone: ImageVector, val nom: String, val clic: () -> Unit)
 private class Faute(val icone: ImageVector, val titre: String, val texte: String)
 private fun faute(o: Onglet) = hoteDe(o.url).let { h ->
@@ -402,7 +405,7 @@ fun AccueilNavigateur() {
                 Row(Modifier.fillMaxWidth()) {
                     l.forEach { b ->
                         Column(Modifier.weight(1f).touche { menu = false; b.clic() }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(52.dp).background(c.verreCarte, CircleShape), Alignment.Center) { Icone(b.icone, null, taille = 22.dp) }
+                            Rond(b.icone, null)
                             Texte(b.nom, Modifier.padding(top = 6.dp), Style.mini, lignes = 1)
                         }
                     }
@@ -418,9 +421,9 @@ fun AccueilNavigateur() {
         Feuille(d, lettres, { lettres = false }) {
             Texte("Taille du texte", Modifier.padding(12.dp), Style.page)
             Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                BoutonVerre(d, Icones.Moins, "Plus petit", taille = 56.dp) { t.ecrireEn(t.lettres - 10) }
+                Rond(Icones.Moins, "Plus petit", Modifier.touche { t.ecrireEn(t.lettres - 10) })
                 Texte("${t.lettres} %", Modifier.touche { t.ecrireEn(100) }.padding(14.dp), Style.page)
-                BoutonVerre(d, Icones.Plus, "Plus grand", taille = 56.dp) { t.ecrireEn(t.lettres + 10) }
+                Rond(Icones.Plus, "Plus grand", Modifier.touche { t.ecrireEn(t.lettres + 10) })
             }
         }
         Feuille(d, effacer, { effacer = false }) { Effacer(t) { effacer = false } }
@@ -747,7 +750,7 @@ private fun BoxScope.Palette(d: Decor, t: Toile, ouverte: Boolean, fermer: () ->
                 val k = p.value
                 val cote = 64.dp.toPx() * (1f - k)
                 RoundRect(cote, lerp(z.height - 54.dp.toPx(), 0f, k), z.width - cote, z.height, CornerRadius(lerp(27f, 30f, k) * density))
-            }).pointerInput(Unit) { detectTapGestures { } }.animateContentSize(spring(.8f, 420f)),
+            }).pointerInput(Unit) { detectTapGestures { } }.animateContentSize(spring(.8f, 420f), Alignment.BottomStart),
     ) {
         if (q.isEmpty() && t.ici.url.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(5.dp)) {
             Geste(Icones.Copier, "Copier le lien") { a.copier(t.ici.url); fermer() }

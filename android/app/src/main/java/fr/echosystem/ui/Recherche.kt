@@ -1,8 +1,5 @@
 package fr.echosystem.ui
 
-import android.app.WallpaperColors
-import android.app.WallpaperManager
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -25,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
@@ -40,7 +38,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import fr.echosystem.BarreAccueil
 import fr.echosystem.PageWeb
 import fr.echosystem.RechercheActivity
@@ -63,10 +60,8 @@ private fun lerp(a: Float, b: Float, k: Float) = a + (b - a) * k
 fun BarreDescendue(a: RechercheActivity) {
     val papier = remember { a.papier?.asImageBitmap() }
     val nuit = remember { a.papier?.let { BarreAccueil.sombre(it, a.place) } }
-    LaunchedEffect(Unit) { // l'heure garde la couleur qu'elle a sur l'écran d'accueil
-        WindowCompat.getInsetsController(a.window, a.window.decorView).isAppearanceLightStatusBars =
-            Build.VERSION.SDK_INT >= 31 && WallpaperManager.getInstance(a).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.run { colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0 } == true
-    }
+    /** Là où elle descend, le fond n'a pas la même clarté : il faut plus de teinte pour y lire. */
+    val contraire = remember { a.papier?.let { BarreAccueil.sombre(it, android.graphics.Rect(0, it.height / 3, it.width, it.height * 3 / 5)) != nuit } == true }
     Theme(nuit ?: couleurs.nuit) {
         val c = couleurs
         val dp = LocalDensity.current
@@ -117,8 +112,8 @@ fun BarreDescendue(a: RechercheActivity) {
             launch { descend.animateTo(1f, spring(.7f, 210f, .0005f)) }
             delay(170)
             launch { ouvre.animateTo(1f, spring(.74f, 330f, .0005f)) }
-            delay(900)
-            if (!vu) sans = true
+            delay(1500)
+            if (!vu) sans = true // un clavier branché au téléphone
         }
         BackHandler { remonter() }
 
@@ -129,12 +124,12 @@ fun BarreDescendue(a: RechercheActivity) {
                 val marge = 12.dp.roundToPx()
                 val x = m.measure(Constraints(maxOf(0, k.maxWidth - 2 * marge), maxOf(0, k.maxWidth - 2 * marge), 0, maxOf(BarreAccueil.HAUT.dp.roundToPx(), k.maxHeight - cible.value.roundToInt() - 70.dp.roundToPx())))
                 layout(k.maxWidth, k.maxHeight) { x.place(marge, lerp(a.place.bottom.toFloat(), k.maxHeight - cible.value - 10.dp.toPx(), descend.value).roundToInt() - x.height) }
-            }.verre(if (papier == null) null else d, teinte = androidx.compose.ui.graphics.lerp(c.verreChamp, c.fond.copy(alpha = if (c.nuit) .62f else .6f), ouvre.value.coerceIn(0f, 1f)), flou = 9.dp, ombre = (22 * descend.value.coerceIn(0f, 1f)).dp, cadre = { z ->
+            }.verre(if (papier == null) null else d, teinte = androidx.compose.ui.graphics.lerp(c.verreChamp, c.fond.copy(alpha = if (contraire) .84f else if (c.nuit) .62f else .6f), ouvre.value.coerceIn(0f, 1f)), flou = 9.dp, ombre = (22 * descend.value.coerceIn(0f, 1f)).dp, cadre = { z ->
                 val k = descend.value
                 val marge = 12.dp.toPx()
                 val h = lerp(a.place.height().toFloat(), BarreAccueil.HAUT.dp.toPx(), k.coerceIn(0f, 1f)) * (1f + (abs(descend.velocity) * .018f).coerceAtMost(.12f)) // elle s'étire un peu en route
                 RoundRect(lerp(a.place.left - marge, 0f, k).coerceAtLeast(0f), lerp(z.height - h, 0f, ouvre.value).coerceAtLeast(0f), lerp(a.place.right - marge, z.width, k).coerceAtMost(z.width), z.height, CornerRadius(lerp(28f, 30f, ouvre.value) * density))
-            }).pointerInput(Unit) { detectTapGestures { } }.animateContentSize(spring(.8f, 420f)),
+            }).pointerInput(Unit) { detectTapGestures { } }.animateContentSize(spring(.8f, 420f), Alignment.BottomStart),
         ) {
             Column(Modifier.padding(horizontal = 6.dp).padding(top = 6.dp)) {
                 if (FLOU && !permis) Choix(Icones.Goutte, "Voir ton fond d'écran dans le verre", "Android demande ton accord", c.lien) { part = true; a.voirLeFond() }

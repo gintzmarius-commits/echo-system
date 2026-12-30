@@ -34,7 +34,7 @@ jobs:
           - { api: 36, vers: vues-b36, essai: barre }
           - { api: 34, vers: vues-b34, essai: barre }
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

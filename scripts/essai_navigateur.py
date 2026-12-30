@@ -205,6 +205,7 @@ try:
     retour()
     toucher("Menu")
     toucher("Tes favoris")
+    time.sleep(4)
     capture(SORTIE, "12e-favoris")
     retour()
     toucher("Ouvrir à part")

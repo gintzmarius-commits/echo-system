@@ -2,6 +2,8 @@ package fr.echosystem
 
 import android.annotation.SuppressLint
 import android.app.SearchManager
+import android.app.WallpaperColors
+import android.app.WallpaperManager
 import android.app.role.RoleManager
 import android.bluetooth.BluetoothAdapter
 import android.content.ComponentCallbacks2
@@ -39,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.core.content.IntentCompat
+import androidx.core.view.WindowCompat
 import fr.echosystem.ui.AccueilContacts
 import fr.echosystem.ui.AccueilEcho
 import fr.echosystem.ui.AccueilFichiers
@@ -256,6 +259,10 @@ class RechercheActivity : Socle() {
 
     @Composable override fun Ecrans() {
         var la by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { // l'heure garde la couleur qu'elle a sur l'écran d'accueil
+            WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
+                Build.VERSION.SDK_INT >= 31 && WallpaperManager.getInstance(this@RechercheActivity).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.run { colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0 } == true
+        }
         LaunchedEffect(Unit) { papier = withContext(Dispatchers.IO) { BarreAccueil.papier(this@RechercheActivity) }; la = true; withFrameNanos { }; lu = true }
         if (la) BarreDescendue(this)
     }

@@ -1,10 +1,12 @@
 package fr.echosystem
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.media.MediaDataSource
 import android.net.Uri
+import androidx.core.graphics.drawable.toBitmap
 import java.io.File
 import java.io.IOException
 import java.util.Base64
@@ -73,7 +75,7 @@ object SurPC {
 
     /** Une goutte de verre annonce un fichier ; la toucher le montre dans Fichiers. */
     fun arrive(ctx: Context, f: File, nom: String, texte: String, seul: Boolean = true) {
-        val image = if (seul) runCatching { Fichiers.vignette(ctx, f, 256) }.getOrNull() else null
+        val image = (if (seul) runCatching { Fichiers.vignette(ctx, f, 256) }.getOrNull() else null) ?: ctx.packageManager.getActivityIcon(ComponentName(ctx, FichiersActivity::class.java)).toBitmap(144, 144)
         val ouvrir = Intent(ctx, FichiersActivity::class.java).setAction(FichiersActivity.MONTRER).putExtra("chemin", f.path).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         (ctx.applicationContext as Echo).boite.montrer(Annonce(0, nom, texte, null, image = image) { ctx.startActivity(ouvrir) })
     }
