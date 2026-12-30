@@ -1,6 +1,8 @@
 """Navigateur : un vrai Android (émulateur) et le noyau du PC, sur trois petits sites inventés."""
 import os, pathlib, subprocess, sys, time
 
+from PIL import Image
+
 import faux_site
 from android import Film, adb, capture, ecrire, elements, fluidite, ouvrir, retour, toucher, voir
 from pc import api, attendre
@@ -153,6 +155,10 @@ try:
     assert not any(e[0] == "Logo" for e in elements()), "la barre du site est encore là"
     retour()
     capture(SORTIE, "10e-retour")
+    r, _, b, *_ = Image.open(SORTIE / "10e-retour.png").getpixel((540, 200))
+    assert r > 150 and b < 90, "la page d'avant n'est pas revenue"
+    toucher("Menu")  # uiautomator, lui, verrait encore l'autre page tant qu'elle n'est pas rechargée
+    toucher("Recharger")
     voir("Le tour de l'étang*", 40)
 
     # Les régies publicitaires ne sont pas appelées
