@@ -8,7 +8,7 @@ nav > * { width: 286px; }
   radial-gradient(circle 340px at 108% 16%, color-mix(in srgb, var(--ambiance) 30%, transparent) 99.6%, transparent),
   radial-gradient(circle 300px at -6% 84%, color-mix(in srgb, var(--ambiance) 21%, transparent) 99.6%, transparent),
   color-mix(in srgb, var(--ambiance) 9%, transparent); }
-body:not(.replie) #teinte { width: 100vw; }
+#teinte { width: 100vw; }
 #commandes { display: flex; padding: 0 12px 8px 14px; gap: 2px; }
 #commandes .rond { width: 40px; height: 40px; }
 #commandes .rond:hover:enabled { background: color-mix(in srgb, var(--texte) 8%, transparent); }
@@ -38,7 +38,7 @@ nav li button.onglet { grid-template-columns: 22px 1fr; gap: 12px; padding: 0 38
 nav li .nom { font-size: 14.5px; grid-area: 1 / 2; }
 nav li .site { grid-area: 1 / 1; }
 .dort { opacity: .62; }
-.fermer { position: absolute; right: 7px; top: 7px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--doux); scale: 0; transition: scale var(--ressort-duree) var(--ressort) !important; }
+.fermer { padding: 0 !important; grid-template-columns: 1fr !important; position: absolute; right: 7px; top: 7px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--doux); scale: 0; transition: scale var(--ressort-duree) var(--ressort) !important; }
 .fermer .ic { width: 15px; height: 15px; }
 .fermer:hover { background: color-mix(in srgb, var(--texte) 11%, transparent); color: var(--texte); }
 li:hover .fermer, li:has([aria-current=true]) .fermer, .fermer:focus-visible { scale: 1; }
@@ -56,14 +56,24 @@ li:hover .fermer, li:has([aria-current=true]) .fermer, .fermer:focus-visible { s
 #bandeau { left: 12px; right: auto; width: auto; max-width: 262px; bottom: 74px; z-index: 6; margin: 0; }
 
 main { padding: 8px 8px 8px 0; z-index: 1; }
-.replie { grid-template-columns: 0 1fr; }
-.replie main { padding: 0; }
 .plein main { padding: 0; }
+/* repliée : une fine colonne, avec l'icône de chaque onglet */
+body.replie { grid-template-columns: 62px 1fr; }
+.replie nav > * { width: 62px; }
+.replie :is(#barre, #favoris, #avancer, nav .nom, nav .fermer) { display: none; }
+.replie #commandes { flex-direction: column; align-items: center; padding: 0 0 6px; }
+.replie #replier { margin: 0; order: -1; }
+.replie #liste { padding: 4px 10px 130px; scrollbar-width: none; }
+.replie nav li button.onglet { grid-template-columns: 22px; padding: 0 10px; }
+.replie #la-bas { font-size: 0; padding: 16px 0 6px 13px; gap: 0; }
+.replie .bas { flex-direction: column; left: 10px; }
+.replie #nouveau { width: 42px; height: 42px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+.replie #envoyer { width: 42px; height: 42px; }
+.replie #bandeau { width: max-content; bottom: 112px; }
+body.plein { grid-template-columns: 0 1fr; }
 #page { position: relative; width: 100%; height: 100%; border-radius: 14px; overflow: hidden; background: light-dark(#fff, #16191f); box-shadow: 0 0 0 1px light-dark(#1b2a4414, #ffffff12), 0 6px 22px -12px var(--ombre); }
-.replie #page { border-radius: 0; }
 #image { position: absolute; inset: 0; width: 100%; height: 100%; }
 #accueil, #erreur { position: absolute; inset: 8px 8px 8px 0; border-radius: 14px; overflow: hidden auto; background: var(--fond); }
-.replie :is(#accueil, #erreur) { inset: 0; border-radius: 0; }
 .courbes { position: absolute; inset: 0; overflow: hidden; }
 .courbes i { position: absolute; border-radius: 50%; width: 92vmin; height: 92vmin; background: color-mix(in srgb, #b678ff 17%, var(--fond)); left: -22vmin; top: -30vmin; }
 .courbes i:nth-child(2) { background: color-mix(in srgb, #5b8dff 14%, var(--fond)); left: auto; right: -26vmin; top: 24vmin; }
@@ -92,7 +102,6 @@ main { padding: 8px 8px 8px 0; z-index: 1; }
 #erreur .ic { width: 52px; height: 52px; stroke-width: 1.5; color: var(--lien); margin-bottom: 6px; }
 #erreur .bouton { margin-top: 14px; }
 
-#deplier { position: fixed; left: 12px; bottom: 14px; z-index: 7; }
 #palette { --verre: color-mix(in srgb, var(--fond) 80%, transparent); --flou: 9; position: fixed; z-index: 15; top: 13vh; left: 0; right: 0; margin: auto; width: min(680px, 100vw - 48px); border-radius: 34px; padding: 6px; overflow: hidden; }
 .leger #palette { --verre: color-mix(in srgb, var(--fond) 94%, transparent); }
 #palette label { display: flex; align-items: center; gap: 16px; height: 62px; padding: 0 22px; }

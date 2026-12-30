@@ -42,6 +42,8 @@ class Site(http.server.BaseHTTPRequestHandler):
             c, t = page(n).encode(), "text/html; charset=utf-8"
         elif n.startswith("icone/") and n[6:-4] in SITES:
             c, t = icone(n[6:-4]), "image/png"
+        elif n == "ailleurs":  # toute la page est un lien qui ouvre une autre fenêtre
+            c, t = b'<!doctype html><title>Ailleurs</title><a href="/velo" target="_blank" style="position:fixed;inset:0;background:#dff">Ouvrir Pignon</a>', "text/html; charset=utf-8"
         elif n == "horaires.pdf":
             c, t = b"%PDF-1.4\n" + b"0" * 40000, "application/pdf"
         elif n == "lent":

@@ -87,6 +87,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -360,7 +361,7 @@ private fun Page(t: Toile, o: Onglet, teinte: Color, replie: Boolean, palette: B
                 val y = size.height - libre
                 reflet.renderEffect = trouble
                 reflet.record(IntSize(size.width.toInt(), libre)) { drawRect(fond); translate(0f, -y) { scale(1f, -1f, Offset(0f, y)) { drawLayer(calque) } } }
-                translate(0f, y) { drawLayer(reflet) }
+                clipRect(top = y) { translate(0f, y) { drawLayer(reflet) } }
                 drawRect(Brush.verticalGradient(listOf(fond.copy(alpha = .1f), fond.copy(alpha = .8f)), y, size.height), Offset(0f, y), Size(size.width, libre.toFloat()))
             }
         },
@@ -454,7 +455,7 @@ private fun Pilule(
                 else if (o.url.isEmpty()) Icone(Icones.Chercher, null, couleur = couleurs.doux, taille = 19.dp)
                 else Site(t, o.url, 21.dp, b = o.icone)
                 Texte(nom, Modifier.weight(1f, false), if (repli() > .5f) Style.petit else Style.nom, if (o.url.isEmpty() && !dessus) couleurs.doux else couleurs.texte, 1)
-                if (clair && !dessus && repli() < .5f) Texte("non chiffré", style = Style.mini, couleur = couleurs.rouge, lignes = 1)
+                if (clair && !dessus && repli() < .5f) Texte("non sécurisé", style = Style.mini, couleur = couleurs.rouge, lignes = 1)
             }
         }
     }
