@@ -1,0 +1,194 @@
+--------- beginning of crash
+12-30 05:03:20.973  2072  2072 E AndroidRuntime: FATAL EXCEPTION: main
+12-30 05:03:20.973  2072  2072 E AndroidRuntime: Process: fr.echosystem, PID: 2072
+12-30 05:03:20.973  2072  2072 E AndroidRuntime: android.app.RemoteServiceException$ForegroundServiceDidNotStartInTimeException: Context.startForegroundService() did not then call Service.startForeground(): ServiceRecord{8af73fa u0 fr.echosystem/.EchoService c:fr.echosystem}
+12-30 05:03:20.973  2072  2072 E AndroidRuntime: 	at android.app.ActivityThread.generateForegroundServiceDidNotStartInTimeException(ActivityThread.java:2391)
+12-30 05:03:20.973  2072  2072 E AndroidRuntime: 	at android.app.ActivityThread.throwRemoteServiceException(ActivityThread.java:2359)
+12-30 05:03:20.973  2072  2072 E AndroidRuntime: 	at android.app.ActivityThread.-$$Nest$mthrowRemoteServiceException(Unknown Source:0)
+12-30 05:03:20.973  2072  2072 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2741)
+12-30 05:03:20.973  2072  2072 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:110)
+12-30 05:03:20.973  2072  2072 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:248)
+12-30 05:03:20.973  2072  2072 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:338)
+12-30 05:03:20.973  2072  2072 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:9067)
+12-30 05:03:20.973  2072  2072 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-30 05:03:20.973  2072  2072 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:593)
+12-30 05:03:20.973  2072  2072 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:932)
+--------- beginning of main
+12-30 05:03:35.118  1174  1363 I BluetoothBondStateMachine: Bond address is:XX:XX:XX:XX:00:00, transport is: 0
+12-30 05:03:35.118  2300  2300 I Echo    : appairage : true
+12-30 05:03:35.199  1174  1363 I BluetoothBondStateMachine: Entering PendingCommandState State
+12-30 05:03:35.214  1174  1344 I BluetoothBondStateMachine: bondStateChangeCallback: Status: 0 Address: XX:XX:XX:XX:00:00 newState: 1 hciReason: 0
+12-30 05:03:35.645  1174  1363 I BluetoothBondStateMachine: Bond State Change Intent:XX:XX:XX:XX:00:00 BOND_NONE => BOND_BONDING
+12-30 05:03:37.284  1174  1344 I BluetoothBondStateMachine: sspRequestCallback: XX:XX:XX:XX:00:00 pairingVariant 2 passkey: 27
+12-30 05:03:37.284  1174  1363 I BluetoothBondStateMachine: sendDisplayPinIntent: device=XX:XX:XX:XX:00:00, variant=3
+12-30 05:03:39.022  1284  1284 D BluetoothPairingRequest: Receive ACTION_PAIRING_REQUEST pairingVariant=3 canBondWithoutDialog=false isOngoingPairByCsip=false isLateBonding=false
+12-30 05:03:46.293  1174  1344 I BluetoothBondStateMachine: bondStateChangeCallback: Status: 0 Address: XX:XX:XX:XX:00:00 newState: 2 hciReason: 0
+12-30 05:03:46.555  1174  1363 I BluetoothBondStateMachine: XX:XX:XX:XX:00:00 is bonded, wait for SDP complete to broadcast bonded intent
+12-30 05:03:46.555  1174  1363 I BluetoothBondStateMachine: StableState(): Entering Off State
+12-30 05:03:46.737  1174  1363 I BluetoothBondStateMachine: Bond State Change Intent:XX:XX:XX:XX:00:00 BOND_BONDING => BOND_BONDED
+12-30 05:03:46.744  1174  1344 E BluetoothPhonePolicy: shouldEnableHapByDefault: No HapClientService
+12-30 05:03:46.909  1174  1344 I BluetoothBondStateMachine: bondStateChangeCallback: Status: 0 Address: XX:XX:XX:XX:00:00 newState: 1 hciReason: 0
+12-30 05:03:46.909  1174  1344 I BluetoothBondStateMachine: bondStateChangeCallback: Status: 0 Address: XX:XX:XX:XX:00:00 newState: 2 hciReason: 0
+12-30 05:03:46.909  1174  1363 I BluetoothBondStateMachine: Entering PendingCommandState State
+12-30 05:03:46.987  1174  1363 I BluetoothBondStateMachine: Bond State Change Intent:XX:XX:XX:XX:00:00 BOND_BONDED => BOND_BONDING
+12-30 05:03:47.036  1174  1363 I BluetoothBondStateMachine: Bond State Change Intent:XX:XX:XX:XX:00:00 BOND_BONDING => BOND_BONDED
+12-30 05:03:47.036  1174  1363 I BluetoothBondStateMachine: StableState(): Entering Off State
+12-30 05:03:50.309  1174  1174 I A2dpStateMachine: Enter Disconnected(XX:XX:XX:XX:00:00): -2
+12-30 05:03:50.310  1174  1174 I A2dpStateMachine: Connecting to XX:XX:XX:XX:00:00
+12-30 05:03:50.312  1174  1174 I A2dpService: okToConnect: device XX:XX:XX:XX:00:00 isOutgoingRequest: true
+12-30 05:03:50.312  1174  1174 I A2dpStateMachine: Enter Connecting(XX:XX:XX:XX:00:00): CONNECT
+12-30 05:03:50.741  1174  1174 E A2dpStateMachine: Incorrect event: 1
+12-30 05:03:50.741  1174  1174 W A2dpStateMachine: Connecting: CONNECT ignored: XX:XX:XX:XX:00:00
+12-30 05:03:50.846  1174  1174 I A2dpStateMachine: Enter Connected(XX:XX:XX:XX:00:00): STACK_EVENT
+12-30 05:03:52.796  1174  1174 E A2dpStateMachine:  - unhandledMessage: msg.what=1
+12-30 05:03:53.092  1174  1174 E A2dpStateMachine:  - unhandledMessage: msg.what=1
+12-30 05:04:07.206  2300  2300 I Echo    : musique : joue
+12-30 05:04:07.283  2300  2406 I Echo    : casque : une lecture commence
+12-30 05:04:07.284  1174  1174 I A2dpStateMachine: Connected: started playing: XX:XX:XX:XX:00:00
+12-30 05:04:07.285  2300  2406 I Echo    : casque : une lecture commence
+12-30 05:04:07.301  2300  2406 I Echo    : casque : une lecture commence
+12-30 05:04:10.860  1174  1174 I A2dpStateMachine: Connected: stopped playing: XX:XX:XX:XX:00:00
+12-30 05:04:17.348  2300  2300 I Echo    : musique : en pause
+12-30 05:04:17.352  2300  2406 I Echo    : casque : plus de lecture
+12-30 05:04:17.538  2300  2485 I Echo    : écouteurs, 0.0 s : flux fermé
+12-30 05:04:17.600  2300  2485 I Echo    : casque : BluetoothHeadset.disconnect false
+12-30 05:04:17.625  2300  2485 I Echo    : casque : BluetoothA2dp.disconnect true
+12-30 05:04:17.635  1174  1174 I A2dpStateMachine: Disconnecting from XX:XX:XX:XX:00:00
+12-30 05:04:17.636  1174  1174 I A2dpStateMachine: Enter Disconnecting(XX:XX:XX:XX:00:00): DISCONNECT
+12-30 05:04:17.684  1174  1174 E A2dpStateMachine: Incorrect event: 3
+12-30 05:04:17.792  1174  1174 I A2dpStateMachine: Disconnected: XX:XX:XX:XX:00:00
+12-30 05:04:17.792  1174  1174 I A2dpStateMachine: Enter Disconnected(XX:XX:XX:XX:00:00): STACK_EVENT
+12-30 05:04:21.914  2300  4191 I Echo    : écouteurs, 4.2 s : liaison coupée
+12-30 05:04:30.233  2300  2300 I Echo    : musique : joue
+12-30 05:04:30.235  2300  2406 I Echo    : casque : une lecture commence
+12-30 05:04:30.241  2300  2406 I Echo    : casque : une lecture commence
+12-30 05:04:30.243  2300  2406 I Echo    : casque : une lecture commence
+12-30 05:04:30.837  2300  2300 I Echo    : musique : en pause
+12-30 05:04:30.911  2300  2406 I Echo    : casque : plus de lecture
+12-30 05:04:30.996  2300  2485 I Echo    : casque : BluetoothA2dp.connect true
+12-30 05:04:30.999  1174  1174 I A2dpStateMachine: Connecting to XX:XX:XX:XX:00:00
+12-30 05:04:31.007  1174  1174 I A2dpService: okToConnect: device XX:XX:XX:XX:00:00 isOutgoingRequest: true
+12-30 05:04:31.040  1174  1174 I A2dpStateMachine: Enter Connecting(XX:XX:XX:XX:00:00): CONNECT
+12-30 05:04:31.159  1174  1174 E A2dpStateMachine: Incorrect event: 1
+12-30 05:04:32.825  1174  1174 I A2dpStateMachine: Enter Connected(XX:XX:XX:XX:00:00): STACK_EVENT
+12-30 05:04:33.148  2300  2485 I Echo    : écouteurs, 2.2 s : connectés
+12-30 05:04:33.149  2300  2406 I Echo    : casque : une lecture commence
+12-30 05:04:33.382  2300  2300 I Echo    : musique : joue
+12-30 05:04:33.527  2300  2406 I Echo    : casque : une lecture commence
+12-30 05:04:33.527  2300  2406 I Echo    : casque : une lecture commence
+12-30 05:04:33.722  1174  1174 I A2dpStateMachine: Connected: started playing: XX:XX:XX:XX:00:00
+12-30 05:04:33.726  2300  2406 I Echo    : casque : une lecture commence
+12-30 05:04:37.095  1174  1174 I A2dpStateMachine: Connected: stopped playing: XX:XX:XX:XX:00:00
+12-30 05:04:49.735  2300  2300 I Echo    : musique : en pause
+12-30 05:04:49.752  2300  4181 I Echo    : écouteurs, 0.0 s : flux fermé
+12-30 05:04:49.761  2300  2406 I Echo    : casque : plus de lecture
+12-30 05:04:49.801  2300  4181 I Echo    : casque : BluetoothHeadset.disconnect false
+12-30 05:04:49.871  2300  4181 I Echo    : casque : BluetoothA2dp.disconnect true
+12-30 05:04:49.898  1174  1174 I A2dpStateMachine: Disconnecting from XX:XX:XX:XX:00:00
+12-30 05:04:49.899  1174  1174 I A2dpStateMachine: Enter Disconnecting(XX:XX:XX:XX:00:00): DISCONNECT
+12-30 05:04:49.912  1174  1174 E A2dpStateMachine: Incorrect event: 3
+12-30 05:04:50.015  1174  1174 I A2dpStateMachine: Disconnected: XX:XX:XX:XX:00:00
+12-30 05:04:50.129  1174  1174 I A2dpStateMachine: Enter Disconnected(XX:XX:XX:XX:00:00): STACK_EVENT
+12-30 05:04:50.157  2300  2485 I Echo    : écouteurs, 0.0 s : flux fermé
+12-30 05:04:50.206  2300  2485 I Echo    : casque : BluetoothA2dp.disconnect true
+12-30 05:04:50.243  1174  1174 W A2dpStateMachine: Disconnected: DISCONNECT ignored: XX:XX:XX:XX:00:00
+12-30 05:04:54.133  2300  4744 I Echo    : écouteurs, 3.9 s : liaison coupée
+12-30 05:04:54.140  2300  4741 I Echo    : écouteurs, 4.2 s : liaison coupée
+12-30 05:04:58.502  1174  1174 I A2dpStateMachine: Connecting to XX:XX:XX:XX:00:00
+12-30 05:04:58.518  1174  1174 I A2dpService: okToConnect: device XX:XX:XX:XX:00:00 isOutgoingRequest: true
+12-30 05:04:58.518  1174  1174 I A2dpStateMachine: Enter Connecting(XX:XX:XX:XX:00:00): CONNECT
+12-30 05:04:58.530  2300  2485 I Echo    : casque : BluetoothA2dp.connect true
+12-30 05:04:58.671  1174  1174 E A2dpStateMachine: Incorrect event: 1
+12-30 05:05:00.187  1174  1174 I A2dpStateMachine: Enter Connected(XX:XX:XX:XX:00:00): STACK_EVENT
+12-30 05:05:00.590  2300  2485 I Echo    : écouteurs, 2.1 s : connectés
+12-30 05:05:09.482  2300  4181 I Echo    : écouteurs, 0.0 s : flux fermé
+12-30 05:05:09.523  2300  4181 I Echo    : casque : BluetoothHeadset.disconnect false
+12-30 05:05:09.539  1174  1174 I A2dpStateMachine: Disconnecting from XX:XX:XX:XX:00:00
+12-30 05:05:09.540  1174  1174 I A2dpStateMachine: Enter Disconnecting(XX:XX:XX:XX:00:00): DISCONNECT
+12-30 05:05:09.555  1174  1174 E A2dpStateMachine: Incorrect event: 3
+12-30 05:05:09.556  2300  4181 I Echo    : casque : BluetoothA2dp.disconnect true
+12-30 05:05:09.748  1174  1174 I A2dpStateMachine: Disconnected: XX:XX:XX:XX:00:00
+12-30 05:05:09.748  1174  1174 I A2dpStateMachine: Enter Disconnected(XX:XX:XX:XX:00:00): STACK_EVENT
+12-30 05:05:13.698  2300  5221 I Echo    : écouteurs, 4.1 s : liaison coupée
+12-30 05:05:21.443  2300  2300 I Echo    : musique : joue
+12-30 05:05:21.452  2300  2406 I Echo    : casque : une lecture commence
+12-30 05:05:21.457  2300  2406 I Echo    : casque : une lecture commence
+12-30 05:05:21.462  2300  2406 I Echo    : casque : une lecture commence
+12-30 05:05:30.515  2300  2406 I Echo    : casque : plus de lecture
+12-30 05:05:38.743  2300  2485 W Echo    : casque : [fr.echosystem] ne se met pas en pause
+12-30 05:05:38.748  2300  2485 I Echo    : casque : BluetoothA2dp.connect true
+12-30 05:05:38.748  1174  1174 I A2dpStateMachine: Connecting to XX:XX:XX:XX:00:00
+12-30 05:05:38.749  1174  1174 I A2dpService: okToConnect: device XX:XX:XX:XX:00:00 isOutgoingRequest: true
+12-30 05:05:38.749  1174  1174 I A2dpStateMachine: Enter Connecting(XX:XX:XX:XX:00:00): CONNECT
+12-30 05:05:38.753  1174  1174 E A2dpStateMachine: Incorrect event: 1
+12-30 05:05:40.334  1174  1174 I A2dpStateMachine: Enter Connected(XX:XX:XX:XX:00:00): STACK_EVENT
+12-30 05:05:40.692  2300  2485 I Echo    : écouteurs, 1.9 s : connectés
+12-30 05:06:00.638  2300  4181 W Echo    : casque : [fr.echosystem] ne se met pas en pause
+12-30 05:06:00.639  2300  4181 I Echo    : écouteurs, 0.0 s : flux fermé
+12-30 05:06:00.641  2300  4181 I Echo    : casque : BluetoothHeadset.disconnect false
+12-30 05:06:00.642  2300  4181 I Echo    : casque : BluetoothA2dp.disconnect true
+12-30 05:06:00.642  1174  1174 I A2dpStateMachine: Disconnecting from XX:XX:XX:XX:00:00
+12-30 05:06:00.643  1174  1174 I A2dpStateMachine: Enter Disconnecting(XX:XX:XX:XX:00:00): DISCONNECT
+12-30 05:06:00.648  1174  1174 E A2dpStateMachine: Incorrect event: 3
+12-30 05:06:00.675  1174  1174 I A2dpStateMachine: Disconnected: XX:XX:XX:XX:00:00
+12-30 05:06:00.675  1174  1174 I A2dpStateMachine: Enter Disconnected(XX:XX:XX:XX:00:00): STACK_EVENT
+12-30 05:06:04.803  2300  5753 I Echo    : écouteurs, 4.1 s : liaison coupée
+12-30 05:06:09.717  2300  4181 W Echo    : casque : [fr.echosystem] ne se met pas en pause
+12-30 05:06:09.730  2300  4181 I Echo    : casque : BluetoothA2dp.connect true
+12-30 05:06:09.731  1174  1174 I A2dpStateMachine: Connecting to XX:XX:XX:XX:00:00
+12-30 05:06:09.731  1174  1174 I A2dpService: okToConnect: device XX:XX:XX:XX:00:00 isOutgoingRequest: true
+12-30 05:06:09.731  1174  1174 I A2dpStateMachine: Enter Connecting(XX:XX:XX:XX:00:00): CONNECT
+12-30 05:06:09.735  1174  1174 E A2dpStateMachine: Incorrect event: 1
+12-30 05:06:11.325  1174  1174 I A2dpStateMachine: Enter Connected(XX:XX:XX:XX:00:00): STACK_EVENT
+12-30 05:06:11.665  2300  4181 I Echo    : écouteurs, 1.9 s : connectés
+12-30 05:06:19.444  2300  2406 I Echo    : casque : une lecture commence
+12-30 05:06:19.469  2300  2300 I Echo    : musique : joue
+12-30 05:06:19.470  2300  2406 I Echo    : casque : une lecture commence
+12-30 05:06:19.502  2300  2406 I Echo    : casque : une lecture commence
+12-30 05:06:19.648  1174  1174 I A2dpStateMachine: Connected: started playing: XX:XX:XX:XX:00:00
+12-30 05:06:23.075  1174  1174 I A2dpStateMachine: Connected: stopped playing: XX:XX:XX:XX:00:00
+12-30 05:06:26.622  2300  2300 I Echo    : musique : en pause
+12-30 05:06:26.629  2300  2406 I Echo    : casque : plus de lecture
+12-30 05:06:28.285  2300  4181 W Echo    : casque : [fr.echosystem] ne se met pas en pause
+12-30 05:06:28.287  2300  4181 I Echo    : écouteurs, 0.0 s : flux fermé
+12-30 05:06:28.288  1174  1174 I A2dpStateMachine: Disconnecting from XX:XX:XX:XX:00:00
+12-30 05:06:28.289  2300  4181 I Echo    : casque : BluetoothA2dp.disconnect true
+12-30 05:06:28.289  1174  1174 I A2dpStateMachine: Enter Disconnecting(XX:XX:XX:XX:00:00): DISCONNECT
+12-30 05:06:28.291  1174  1174 E A2dpStateMachine: Incorrect event: 3
+12-30 05:06:28.319  1174  1174 I A2dpStateMachine: Disconnected: XX:XX:XX:XX:00:00
+12-30 05:06:28.319  1174  1174 I A2dpStateMachine: Enter Disconnected(XX:XX:XX:XX:00:00): STACK_EVENT
+12-30 05:06:32.411  2300  5922 I Echo    : écouteurs, 4.0 s : liaison coupée
+12-30 05:06:47.351  2300  2300 I Echo    : appairage : true
+12-30 05:06:47.360  1174  1363 I BluetoothBondStateMachine: Bond address is:XX:XX:XX:XX:00:00, transport is: 0
+12-30 05:06:47.373  1174  1363 I BluetoothBondStateMachine: Entering PendingCommandState State
+12-30 05:06:47.376  1174  1344 I BluetoothBondStateMachine: bondStateChangeCallback: Status: 0 Address: XX:XX:XX:XX:00:00 newState: 1 hciReason: 0
+12-30 05:06:47.454  1174  1363 I BluetoothBondStateMachine: Bond State Change Intent:XX:XX:XX:XX:00:00 BOND_NONE => BOND_BONDING
+12-30 05:06:49.775  1174  1344 I BluetoothBondStateMachine: sspRequestCallback: XX:XX:XX:XX:00:00 pairingVariant 2 passkey: 27
+12-30 05:06:49.776  1174  1363 I BluetoothBondStateMachine: sendDisplayPinIntent: device=XX:XX:XX:XX:00:00, variant=3
+12-30 05:06:49.781  1284  1284 D BluetoothPairingRequest: Receive ACTION_PAIRING_REQUEST pairingVariant=3 canBondWithoutDialog=false isOngoingPairByCsip=false isLateBonding=false
+12-30 05:06:54.770  1174  1344 I BluetoothBondStateMachine: bondStateChangeCallback: Status: 0 Address: XX:XX:XX:XX:00:00 newState: 2 hciReason: 0
+12-30 05:06:54.776  1174  1363 I BluetoothBondStateMachine: XX:XX:XX:XX:00:00 is bonded, wait for SDP complete to broadcast bonded intent
+12-30 05:06:54.776  1174  1363 I BluetoothBondStateMachine: StableState(): Entering Off State
+12-30 05:06:55.032  1174  1344 I BluetoothBondStateMachine: bondStateChangeCallback: Status: 0 Address: XX:XX:XX:XX:00:00 newState: 1 hciReason: 0
+12-30 05:06:55.038  1174  1363 I BluetoothBondStateMachine: Entering PendingCommandState State
+12-30 05:06:55.038  1174  1344 I BluetoothBondStateMachine: bondStateChangeCallback: Status: 0 Address: XX:XX:XX:XX:00:00 newState: 2 hciReason: 0
+12-30 05:06:55.039  1174  1344 E BluetoothPhonePolicy: shouldEnableHapByDefault: No HapClientService
+12-30 05:06:55.071  1174  1363 I BluetoothBondStateMachine: Bond State Change Intent:XX:XX:XX:XX:00:00 BOND_BONDING => BOND_BONDED
+12-30 05:06:55.076  1174  1363 I BluetoothBondStateMachine: StableState(): Entering Off State
+12-30 05:06:55.122  1174  1174 I A2dpStateMachine: Enter Disconnected(XX:XX:XX:XX:00:00): -2
+12-30 05:06:55.151  1174  1174 I A2dpStateMachine: Connecting to XX:XX:XX:XX:00:00
+12-30 05:06:55.151  1174  1174 I A2dpService: okToConnect: device XX:XX:XX:XX:00:00 isOutgoingRequest: true
+12-30 05:06:55.151  1174  1174 I A2dpStateMachine: Enter Connecting(XX:XX:XX:XX:00:00): CONNECT
+12-30 05:06:55.189  1174  1174 E A2dpStateMachine: Incorrect event: 1
+12-30 05:06:55.365  1174  1174 W A2dpStateMachine: Connecting: CONNECT ignored: XX:XX:XX:XX:00:00
+12-30 05:06:55.767  1174  1174 I A2dpStateMachine: Enter Connected(XX:XX:XX:XX:00:00): STACK_EVENT
+12-30 05:07:11.357  2300  4181 W Echo    : casque : [fr.echosystem] ne se met pas en pause
+12-30 05:07:11.364  2300  4181 I Echo    : casque : BluetoothA2dp.connect true
+12-30 05:07:11.364  1174  1174 I A2dpStateMachine: Connecting to XX:XX:XX:XX:00:00
+12-30 05:07:11.364  1174  1174 I A2dpService: okToConnect: device XX:XX:XX:XX:00:00 isOutgoingRequest: true
+12-30 05:07:11.364  1174  1174 I A2dpStateMachine: Enter Connecting(XX:XX:XX:XX:00:00): CONNECT
+12-30 05:07:11.379  1174  1174 E A2dpStateMachine: Incorrect event: 1
+12-30 05:07:12.964  1174  1174 I A2dpStateMachine: Enter Connected(XX:XX:XX:XX:00:00): STACK_EVENT
+12-30 05:07:13.291  2300  4181 I Echo    : écouteurs, 1.9 s : connectés
+12-30 05:07:44.739  1174  1174 I A2dpStateMachine: Connected: started playing: XX:XX:XX:XX:00:00
+12-30 05:07:47.853  1174  1174 I A2dpStateMachine: Connected: stopped playing: XX:XX:XX:XX:00:00
