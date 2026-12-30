@@ -1,0 +1,11 @@
+capture 1-avant
+capture 2-messages
+ok : touché Ines RCS
+capture 3-conversation
+capture 4-téléphone
+capture 5-contacts
+capture 6-echo-system
+capture 7-maps
+version : versionName=0.15.0
+TOUT EST BON
+capture 9-fin
