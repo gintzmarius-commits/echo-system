@@ -4,33 +4,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Navigateur for Windows</title>
 <link rel="stylesheet" href="base.css">
-<link rel="stylesheet" href="fenetre.css">
 <link rel="stylesheet" href="navigateur.css">
 <body>
-<nav aria-label="Onglets">
-  <div id="teinte" aria-hidden="true"></div>
-  <div id="commandes">
-    <button id="reculer" class="rond touche" data-ic="Retour" title="Page précédente (Alt+←)" aria-label="Page précédente"></button>
-    <button id="avancer" class="rond touche" data-ic="Suivant" title="Page suivante (Alt+→)" aria-label="Page suivante"></button>
-    <button id="recharger" class="rond touche" title="Recharger (F5)" aria-label="Recharger"></button>
-    <button id="replier" class="rond touche" data-ic="Panneau" title="Cacher la liste (Ctrl+B)" aria-label="Cacher la liste des onglets"></button>
-  </div>
-  <div id="barre" class="verre"><button id="adresse" class="touche" title="Chercher ou taper une adresse (Ctrl+L)"><span></span></button><button id="etoile" class="touche" data-ic="Etoile" title="Ajouter aux favoris (Ctrl+D)" aria-label="Favori"></button><i></i></div>
-  <div id="favoris"></div>
-  <div id="liste">
-    <span id="choisi" hidden></span>
-    <ul id="onglets"></ul>
-    <h2 id="la-bas" hidden></h2>
-    <ul id="lointains"></ul>
-  </div>
-  <div class="bas">
-    <button id="nouveau" class="verre touche" data-ic="Plus" title="Nouvel onglet (Ctrl+T)">Nouvel onglet</button>
-    <button id="envoyer" class="rond verre touche" data-ic="Telephone" title="Continuer sur le téléphone" aria-label="Continuer sur le téléphone"></button>
-  </div>
+<header>
+  <button id="reculer" class="rond touche" data-ic="Retour" title="Page précédente (Alt+←)" aria-label="Page précédente"></button>
+  <button id="avancer" class="rond touche" data-ic="Suivant" title="Page suivante (Alt+→)" aria-label="Page suivante"></button>
+  <button id="recharger" class="rond touche" title="Recharger (F5)" aria-label="Recharger"></button>
+  <nav aria-label="Onglets"><span id="choisi" hidden></span><ul id="onglets"></ul></nav>
+  <button id="nouveau" class="rond touche" data-ic="Plus" title="Nouvel onglet (Ctrl+T)" aria-label="Nouvel onglet"></button>
+  <button id="envoyer" class="rond touche" data-ic="Telephone" title="Continuer sur le téléphone" aria-label="Continuer sur le téléphone"></button>
+  <button id="plus" class="rond touche" data-ic="Lignes" title="Menu" aria-label="Menu"></button>
   <p id="bandeau" class="verre" role="status" hidden></p>
-</nav>
+</header>
+<section id="store" aria-live="polite">
+  <div id="chercher" hidden>
+    <label data-ic="Chercher"><input type="text" spellcheck="false" autocomplete="off" placeholder="Chercher ou taper une adresse" aria-label="Chercher ou taper une adresse"></label>
+    <ul role="listbox"></ul>
+  </div>
+  <div id="actions" hidden></div>
+</section>
 <main>
-  <div id="page"><img id="image" alt="" hidden></div>
   <section id="accueil" hidden>
     <div class="courbes" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="centre">
@@ -41,9 +34,5 @@
   </section>
   <section id="erreur" hidden><div></div></section>
 </main>
-<div id="palette" class="verre" role="dialog" aria-label="Chercher ou taper une adresse" hidden>
-  <label data-ic="Chercher"><input type="text" spellcheck="false" autocomplete="off" placeholder="Chercher ou taper une adresse" aria-label="Chercher ou taper une adresse"></label>
-  <ul role="listbox"></ul>
-</div>
 <script type="module" src="verre.js"></script>
 <script type="module" src="navigateur.js"></script>

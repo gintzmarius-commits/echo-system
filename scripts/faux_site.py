@@ -1,5 +1,5 @@
 """Trois petits sites inventés, pour essayer Navigateur sans Internet."""
-import http.server, io, sys, threading, time
+import http.server, io, sys, threading, time, urllib.parse
 
 from PIL import Image, ImageDraw
 
@@ -23,6 +23,12 @@ a{{color:inherit}}h1{{font-size:38px;line-height:1.08;margin:34px 0 0;max-width:
 <header><nav><b>{titre}</b>{liens}</nav><h1>{phrase}</h1></header><main>{corps}
 <p><a href="/{nom}" target="_blank">Ouvrir à part</a> · <a href="/horaires.pdf" download>Télécharger les horaires</a> · <button onclick="document.title=confirm('Garder ta place sur le quai ?')?'Place gardée':'Place rendue'">Réserver</button> <input placeholder="Ton prénom"></p></main>
 {'<div id=choix><span>Ce site garde ton choix de port.</span><button onclick="this.parentNode.remove()">Compris</button></div>' if nom == 'mer' else ''}"""
+
+
+def recherche(q):
+    """La page de résultats de Google, réduite à ce qui compte : où est sa barre."""
+    return f"""<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{q} - Recherche</title><style>body{{font:17px/1.5 system-ui;margin:0}}header{{height:107px;background:#eee}}form{{margin:0 16px;padding:12px 20px;border-radius:24px;background:#fff}}p{{margin:18px 16px}}</style>
+<header><b>Logo</b><div id="sfcnt"><form id="tsf" role="search" action="/search"><textarea name="q">{q}</textarea></form></div></header><nav>Tous Images Vidéos</nav>""" + "".join(f"<p><a href='/mer'>Résultat {i} pour {q}</a><br>Une ligne qui en dit un peu plus.</p>" for i in range(1, 12))
 
 
 def lourde():
@@ -59,6 +65,8 @@ class Site(http.server.BaseHTTPRequestHandler):
             c, t = icone(n[6:-4]), "image/png"
         elif n == "ailleurs":  # toute la page est un lien qui ouvre une autre fenêtre
             c, t = b'<!doctype html><title>Ailleurs</title><a href="/velo" target="_blank" style="position:fixed;inset:0;background:#dff">Ouvrir Pignon</a>', "text/html; charset=utf-8"
+        elif n == "search":
+            c, t = recherche(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)["q"][0]).encode(), "text/html; charset=utf-8"
         elif n == "lourde":
             c, t = lourde().encode(), "text/html; charset=utf-8"
         elif n.startswith("image/"):
