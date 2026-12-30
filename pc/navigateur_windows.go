@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 	"unsafe"
 
 	"echo-maps/commun"
@@ -21,13 +23,11 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// Navigateur for Windows : une fenêtre et deux moteurs WebView2. Le premier montre notre interface, servie par le noyau ; il occupe toute la fenêtre.
-// Le deuxième montre les pages du web, une vue par onglet, posées par-dessus. Il a son propre dossier : aucun site ne peut approcher le jeton du noyau.
-// L'interface décide de tout (ui/navigateur.js) et envoie ses ordres ici ; voir recevoir.
+// Navigateur for Windows : une fenêtre, et un seul moteur WebView2 pour tout. Une vue montre notre interface, servie par le noyau ; elle occupe toute la
+// fenêtre. Les autres montrent les pages du web, une par onglet, posées dessus, sous la rangée des onglets. L'interface a son propre profil :
+// aucun site ne peut approcher le jeton du noyau. Rien d'elle ne peut passer devant une page : pour montrer quelque chose, c'est la page qui descend, comme un store.
 
 var (
-	gdi32Region   = gdi32.NewProc("CreateRoundRectRgn")
-	pSetRegion    = user32.NewProc("SetWindowRgn")
 	pSetPos       = user32.NewProc("SetWindowPos")
 	pClientRect   = user32.NewProc("GetClientRect")
 	pWindowRect   = user32.NewProc("GetWindowRect")
@@ -41,7 +41,9 @@ var (
 	pDpiFenetre   = user32.NewProc("GetDpiForWindow")
 	pMetrique     = user32.NewProc("GetSystemMetrics")
 	pDwmAttribut  = dwmapi.NewProc("DwmSetWindowAttribute")
-	pStreamMem    = windows.NewLazySystemDLL("ole32.dll").NewProc("CreateStreamOnHGlobal")
+	pDwmImage     = dwmapi.NewProc("DwmFlush")
+	pSetTimer     = user32.NewProc("SetTimer")
+	pDestroy      = user32.NewProc("DestroyWindow")
 	pCreateBrosse = gdi32.NewProc("CreateSolidBrush")
 )
 
@@ -79,6 +81,10 @@ const (
 	idVue8     = "E9632730-6E1E-43AB-B7B8-7B2C9E62E094"
 	idCtl2     = "c979903e-d4ca-4228-92eb-47ee3fa96eab"
 	idReglage4 = "cb56846c-4168-4d53-b04f-03b6d6796ff2"
+	idVue3     = "A0D6DF20-3B92-416D-AA0C-437A9C727857"
+	idVue13    = "F75F09A8-667E-4983-88D6-C8773F315E84"
+	idEnv10    = "EE0EB9DF-6F12-46CE-B53F-3F47B9C928E0"
+	idProfil3  = "B188E659-5685-4E05-BDBA-FC640E0F1992"
 )
 
 // rappel : un objet COM réduit à une fonction. WebView2 l'appelle pour chaque évènement, ou quand une demande est finie.
@@ -131,36 +137,49 @@ type rect struct{ g, h, d, b int32 }
 
 type onglet struct {
 	id       int
+	cadre    uintptr // la fenêtre où vit sa page
 	ctl, vue *com
 	attente  []func() // ce qu'on lui a demandé avant qu'il soit prêt
+	pret     bool
 	ferme    bool
 	charge   bool
+	montre   bool
+	dort     bool
+	quitte   time.Time // depuis quand on ne le regarde plus
 	icone    string
 	adresse  string // à défaut de celle de la vue, pas encore prête
 	erreur   int32
 }
 
 type fenetreWeb struct {
-	hwnd, cadre  uintptr
-	ui, uiCtl    *com
-	web          *com // l'environnement des sites
-	onglets      []*onglet
-	ici          *onglet
-	suivant      int
-	place        rect // où va la page, en pixels
-	rayon        int32
-	montree      bool // la page est visible ; sinon, notre interface en montre une image, sous son verre
-	plein        bool
-	avant        rect
-	style        uintptr
-	aOuvrir      string
-	travaux      chan func()
-	jeton, debut string
+	hwnd      uintptr
+	ui, uiCtl *com
+	web       *com
+	onglets   []*onglet
+	ici       *onglet // celui qu'on a choisi
+	devant    *onglet // celui dont la page est devant : l'ancien, le temps que le nouveau se dessine
+	suivant   int
+	store     float64      // de combien la page est descendue, en points de l'interface
+	course    atomic.Int32 // la dernière descente demandée
+	enRoute   atomic.Bool
+	reduite   bool
+	plein     bool
+	avant     rect
+	style     uintptr
+	aOuvrir   string
+	aDire     bool
+	traqueurs bool
+	inst      uintptr
+	travaux   chan func()
 }
 
 const (
 	styleFenetre = 0xCF0000 | 0x2000000 // WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN
 	msgTravail   = 0x8002
+	dureeStore   = .6
+	hautRangee   = 56 // la rangée des onglets, en points ; la même que dans navigateur.css
+
+	sansTaille, sansPlace, sansOrdre, sansActiver, montrer, cacher = 1, 2, 4, 0x10, 0x40, 0x80
 )
 
 func (f *fenetreWeb) envoyer(v map[string]any) {
@@ -170,57 +189,191 @@ func (f *fenetreWeb) envoyer(v map[string]any) {
 	}
 }
 
-// direOnglets : l'interface redessine sa liste à chaque changement.
+// direOnglets : une page qui arrive change dix fois en un instant ; l'interface ne reçoit que le résultat.
 func (f *fenetreWeb) direOnglets() {
-	l := []map[string]any{}
-	for _, o := range f.onglets {
-		x := map[string]any{"id": o.id, "url": o.adresse, "titre": "", "charge": o.charge, "icone": o.icone, "erreur": o.erreur}
-		if o.vue != nil {
-			if u := o.vue.texte(4); u != "" && u != "about:blank" {
-				x["url"] = u
+	if f.aDire || f.ui == nil {
+		return
+	}
+	f.aDire = true
+	f.travailler(func() {
+		f.aDire = false
+		l := []map[string]any{}
+		for _, o := range f.onglets {
+			x := map[string]any{"id": o.id, "url": o.adresse, "titre": "", "charge": o.charge, "erreur": o.erreur}
+			if o.vue != nil {
+				if u := o.vue.texte(4); u != "" && u != "about:blank" {
+					o.adresse = u
+					x["url"] = u
+				}
+				x["titre"], x["recule"], x["avance"] = o.vue.texte(48), o.vue.entier(38) != 0, o.vue.entier(39) != 0
+				x["son"] = o.joue()
 			}
-			x["titre"], x["recule"], x["avance"] = o.vue.texte(48), o.vue.entier(38) != 0, o.vue.entier(39) != 0
-			if v := o.vue.comme(idVue8); v != nil {
-				x["son"] = v.entier(87) != 0
-				v.appeler(2)
-			}
+			l = append(l, x)
 		}
-		l = append(l, x)
-	}
-	ici := 0
-	if f.ici != nil {
-		ici = f.ici.id
-	}
-	f.envoyer(map[string]any{"m": "onglets", "l": l, "ici": ici})
+		ici := 0
+		if f.ici != nil {
+			ici = f.ici.id
+		}
+		f.envoyer(map[string]any{"m": "onglets", "l": l, "ici": ici})
+	})
 }
 
-func (f *fenetreWeb) placer() {
-	r := f.place
-	if f.plein {
-		pClientRect.Call(f.hwnd, uintptr(unsafe.Pointer(&r)))
+func (o *onglet) joue() bool {
+	v := o.vue.comme(idVue8)
+	if v == nil {
+		return false
 	}
-	l, h := r.d-r.g, r.b-r.h
-	const devant, sansActiver, cacher, montrer = 0, 0x10, 0x80, 0x40
-	visible := uintptr(cacher)
-	if (f.montree || f.plein) && f.ici != nil && l > 0 && h > 0 {
-		visible = montrer
-	}
-	pSetPos.Call(f.cadre, devant, uintptr(r.g), uintptr(r.h), uintptr(l), uintptr(h), sansActiver|visible)
-	var region uintptr
+	defer v.appeler(2)
+	return v.entier(87) != 0
+}
+
+// fautes : ce que l'interface explique elle-même, à la place de la page. Les mêmes que FAUTES dans navigateur.js.
+func (o *onglet) aVoir() bool {
+	return o != nil && o.adresse != "" && !(o.erreur == -1 || o.erreur >= 6 && o.erreur <= 13)
+}
+
+func (f *fenetreWeb) cadreDe() rect {
+	var r rect
+	pClientRect.Call(f.hwnd, uintptr(unsafe.Pointer(&r)))
 	if !f.plein {
-		region, _, _ = gdi32Region.Call(0, 0, uintptr(l+1), uintptr(h+1), uintptr(f.rayon*2), uintptr(f.rayon*2))
+		e := f.echelle()
+		h := r.b - int32(hautRangee*e+.5)
+		r.h = int32((hautRangee+f.store)*e + .5)
+		r.b = r.h + h // la page garde sa taille : son bas sort de la fenêtre
 	}
-	pSetRegion.Call(f.cadre, region, 1)
+	return r
+}
+
+// placer met la page choisie à sa place. Celle qu'on quitte reste devant le temps que la nouvelle se dessine : jamais de blanc entre les deux.
+func (f *fenetreWeb) placer() {
+	if f.reduite {
+		return
+	}
+	o := f.ici
+	if !o.aVoir() {
+		o = nil
+	}
+	if o != nil {
+		r := f.cadreDe()
+		ordre := uintptr(0) // devant
+		if f.devant != nil && f.devant != o && f.devant.montre && o.vue != nil {
+			ordre = 1 // dessous
+		}
+		pSetPos.Call(o.cadre, ordre, uintptr(r.g), uintptr(r.h), uintptr(r.d-r.g), uintptr(r.b-r.h), sansActiver|montrer)
+		if o.ctl != nil {
+			b := rect{0, 0, r.d - r.g, r.b - r.h}
+			o.ctl.appeler(6, uintptr(unsafe.Pointer(&b)))
+			o.ctl.appeler(4, 1)
+		}
+		o.montre, o.dort = true, false
+		if ordre == 1 {
+			time.AfterFunc(90*time.Millisecond, func() { f.travailler(f.relever) })
+			return
+		}
+	}
+	f.relever()
+}
+
+// relever passe devant la page choisie, et cache les autres.
+func (f *fenetreWeb) relever() {
+	avant := f.devant
+	f.devant = nil
+	if f.ici.aVoir() && f.ici.montre {
+		f.devant = f.ici
+		pSetPos.Call(f.ici.cadre, 0, 0, 0, 0, 0, sansActiver|sansPlace|sansTaille)
+	}
 	for _, o := range f.onglets {
-		if o.ctl == nil {
+		if o != f.devant && o.montre {
+			o.cacher()
+		}
+	}
+	if f.devant != avant && f.store == 0 {
+		f.clavier()
+	}
+}
+
+// clavier le donne à ce qu'on regarde : la page, ou notre interface.
+func (f *fenetreWeb) clavier() {
+	if f.store == 0 && f.devant != nil && f.devant.ctl != nil {
+		f.devant.ctl.appeler(12, 0)
+	} else if f.uiCtl != nil {
+		f.uiCtl.appeler(12, 0)
+	}
+}
+
+func (o *onglet) cacher() {
+	o.montre, o.quitte = false, time.Now()
+	pSetPos.Call(o.cadre, 0, 0, 0, 0, 0, sansActiver|sansPlace|sansTaille|sansOrdre|cacher)
+	if o.ctl != nil {
+		o.ctl.appeler(4, 0)
+	}
+}
+
+// reduire : une fenêtre qu'on ne voit plus ne dessine plus rien.
+func (f *fenetreWeb) reduire(oui bool) {
+	if f.reduite == oui {
+		return
+	}
+	f.reduite = oui
+	if f.uiCtl != nil {
+		f.uiCtl.appeler(4, map[bool]uintptr{false: 1}[oui])
+	}
+	if !oui {
+		f.placer()
+		return
+	}
+	for _, o := range f.onglets {
+		if o.montre {
+			o.cacher()
+		}
+	}
+}
+
+// veiller endort les pages qu'on n'a pas regardées depuis une minute : elles ne calculent plus et rendent leur mémoire. Elles se réveillent d'elles-mêmes.
+func (f *fenetreWeb) veiller() {
+	for _, o := range f.onglets {
+		if o.vue == nil || o.montre || o.dort || o.charge || time.Since(o.quitte) < time.Minute || o.joue() {
 			continue
 		}
-		o.ctl.appeler(4, map[bool]uintptr{true: 1}[o == f.ici && visible == montrer])
-		if o == f.ici {
-			b := rect{0, 0, l, h}
-			o.ctl.appeler(6, uintptr(unsafe.Pointer(&b)))
+		if v := o.vue.comme(idVue3); v != nil {
+			v.appeler(68, quand(func(_, oui uintptr) { o.dort = oui != 0 && !o.montre }))
+			v.appeler(2)
 		}
 	}
+}
+
+// descendre amène le store à cette hauteur, une position par image de l'écran. Il découvre l'interface, qui est déjà en place dessous.
+func (f *fenetreWeb) descendre(h float64) {
+	n, de, debut, w, z := f.course.Add(1), f.store, time.Now(), 19.0, .84 // le même ressort que STORE dans navigateur.js
+	if h < de {
+		w, z = 25, .999
+	}
+	bouger := func() {
+		f.enRoute.Store(false)
+		t := time.Since(debut).Seconds()
+		if n != f.course.Load() {
+			return
+		}
+		if f.store = h; t < dureeStore {
+			d := w * math.Sqrt(1-z*z)
+			f.store = h + (de-h)*math.Exp(-z*w*t)*(math.Cos(d*t)+z*w/d*math.Sin(d*t))
+		}
+		if o := f.devant; o != nil && !f.plein {
+			r := f.cadreDe()
+			pSetPos.Call(o.cadre, 0, uintptr(r.g), uintptr(r.h), 0, 0, sansActiver|sansOrdre|sansTaille)
+			if t >= dureeStore && o.ctl != nil {
+				o.ctl.appeler(23) // les listes et les infobulles de la page suivent
+			}
+		}
+	}
+	go func() {
+		for n == f.course.Load() && time.Since(debut).Seconds() < dureeStore+.05 {
+			pDwmImage.Call()
+			if f.enRoute.CompareAndSwap(false, true) {
+				f.travailler(bouger)
+			}
+		}
+	}()
 }
 
 func (f *fenetreWeb) onglet(id int) *onglet {
@@ -233,7 +386,7 @@ func (f *fenetreWeb) onglet(id int) *onglet {
 }
 
 func (o *onglet) faire(g func()) {
-	if o.vue == nil {
+	if !o.pret {
 		o.attente = append(o.attente, g)
 		return
 	}
@@ -243,7 +396,7 @@ func (o *onglet) faire(g func()) {
 // ouvrir ajoute un onglet. pour : une page a demandé cette fenêtre, et attend de pouvoir lui parler (une connexion à un compte, par exemple).
 func (f *fenetreWeb) ouvrir(adresse string, devant bool, pour func(*com)) *onglet {
 	f.suivant++
-	o := &onglet{id: f.suivant, adresse: adresse, charge: true}
+	o := &onglet{id: f.suivant, adresse: adresse, charge: adresse != "" || pour != nil}
 	i := len(f.onglets)
 	for j, x := range f.onglets {
 		if x == f.ici && pour != nil {
@@ -252,9 +405,11 @@ func (f *fenetreWeb) ouvrir(adresse string, devant bool, pour func(*com)) *ongle
 	}
 	f.onglets = append(f.onglets[:i:i], append([]*onglet{o}, f.onglets[i:]...)...)
 	if devant {
-		f.ici, f.montree = o, true
+		f.ici = o
 	}
-	f.web.appeler(3, f.cadre, quand(func(erreur, ctl uintptr) {
+	o.quitte = time.Now()
+	o.cadre, _, _ = pCreateWindow.Call(0, uintptr(unsafe.Pointer(u16("EchoPage"))), 0, 0x40000000|0x4000000|0x2000000, 0, 0, 800, 600, f.hwnd, 0, f.inst, 0)
+	f.web.appeler(3, o.cadre, quand(func(erreur, ctl uintptr) {
 		c := enCom(ctl)
 		if int32(erreur) < 0 || c == nil || o.ferme {
 			if c != nil {
@@ -266,16 +421,26 @@ func (f *fenetreWeb) ouvrir(adresse string, devant bool, pour func(*com)) *ongle
 		o.ctl = c
 		o.vue = c.objet(25)
 		f.preparer(o)
-		f.placer()
-		if pour != nil {
-			pour(o.vue)
-		} else if pageSure(adresse) {
-			o.vue.direTexte(5, adresse)
+		if f.ici == o {
+			f.placer()
+		} else {
+			o.ctl.appeler(4, 0)
 		}
-		for _, g := range o.attente {
-			g()
-		}
-		o.attente = nil
+		o.vue.appeler(27, uintptr(unsafe.Pointer(u16(googleSansBarre))), quand(func(_, _ uintptr) {
+			if o.ferme {
+				return
+			}
+			if pour != nil {
+				pour(o.vue)
+			} else if pageSure(adresse) {
+				o.vue.direTexte(5, adresse)
+			}
+			for _, g := range o.attente {
+				g()
+			}
+			o.attente = nil
+			o.pret = true
+		}))
 	}))
 	f.placer()
 	f.direOnglets()
@@ -296,14 +461,23 @@ func (f *fenetreWeb) fermer(o *onglet) {
 		}
 	}
 	o.ferme = true
-	if o.ctl != nil {
-		o.ctl.appeler(24)
-	}
 	if f.plein {
 		f.pleinEcran(false)
 	}
 	f.placer()
 	f.direOnglets()
+	// sa page reste là tant que la suivante n'est pas dessinée
+	time.AfterFunc(150*time.Millisecond, func() {
+		f.travailler(func() {
+			if f.devant == o {
+				f.relever()
+			}
+			if o.ctl != nil {
+				o.ctl.appeler(24)
+			}
+			pDestroy.Call(o.cadre)
+		})
+	})
 }
 
 func (f *fenetreWeb) preparer(o *onglet) {
@@ -318,9 +492,14 @@ func (f *fenetreWeb) preparer(o *onglet) {
 	}
 	if c := o.ctl.comme(idCtl2); c != nil {
 		c.appeler(27, 0xffffffff) // blanc tant qu'une page n'a pas dit sa couleur
+		c.appeler(2)
 	}
+	f.filtrer(o)
 	v.ecouter(7, func(_, a *com) { // une navigation commence
 		o.charge, o.erreur = true, 0
+		if f.ici == o && !o.montre {
+			f.placer()
+		}
 		f.direOnglets()
 	})
 	v.ecouter(11, func(_, _ *com) { f.direOnglets() })
@@ -330,6 +509,9 @@ func (f *fenetreWeb) preparer(o *onglet) {
 		o.charge = false
 		if a.entier(3) == 0 {
 			o.erreur = a.entier(4)
+		}
+		if f.ici == o {
+			f.placer()
 		}
 		f.direOnglets()
 		if o.erreur == 0 {
@@ -353,6 +535,7 @@ func (f *fenetreWeb) preparer(o *onglet) {
 		log.Print("page arrêtée : ", a.entier(3))
 		if a.entier(3) == 1 { // la page seule s'est arrêtée
 			o.erreur = -1
+			f.placer()
 			f.direOnglets()
 		}
 	})
@@ -366,7 +549,7 @@ func (f *fenetreWeb) preparer(o *onglet) {
 				if b := lireFlux(enCom(flux), 200_000); len(b) > 0 {
 					o.icone = "data:image/png;base64," + base64.StdEncoding.EncodeToString(b)
 				}
-				f.direOnglets()
+				f.envoyer(map[string]any{"m": "icone", "id": o.id, "icone": o.icone})
 			}))
 		})
 	}
@@ -379,6 +562,25 @@ func (f *fenetreWeb) preparer(o *onglet) {
 			f.envoyer(map[string]any{"m": "touche", "t": t})
 		}
 	})
+}
+
+// googleSansBarre : la nôtre fait déjà ce travail. Sur ses pages de résultats, celle de Google disparaît avant même d'être dessinée. La même que dans Toile.kt.
+const googleSansBarre = `if(top===self&&/(^|\.)google\.[a-z.]{2,6}$/.test(location.hostname)&&location.pathname==='/search'){const s=new CSSStyleSheet();s.replaceSync('form[role=search],header:has(form[role=search]),body *:has(>*>#searchform){display:none!important}');document.adoptedStyleSheets=[...document.adoptedStyleSheets,s]}`
+
+// filtrer règle ce que Windows arrête : les traqueurs et leurs publicités, partout, ou seulement les plus connus. C'est la liste d'Edge.
+func (f *fenetreWeb) filtrer(o *onglet) {
+	v := o.vue.comme(idVue13)
+	if v == nil {
+		return
+	}
+	defer v.appeler(2)
+	if p := v.objet(105); p != nil {
+		if p3 := p.comme(idProfil3); p3 != nil {
+			p3.appeler(14, map[bool]uintptr{true: 3, false: 2}[f.traqueurs])
+			p3.appeler(2)
+		}
+		p.appeler(2)
+	}
 }
 
 func pressee(touche uintptr) bool {
@@ -407,7 +609,7 @@ func raccourci(v int32) string {
 	case maj:
 		return ""
 	}
-	return map[int32]string{'T': "nouveau", 'W': "fermer", 'L': "adresse", 'K': "adresse", 'D': "favori", 'B': "liste", 'H': "historique"}[v]
+	return map[int32]string{'T': "nouveau", 'W': "fermer", 'L': "adresse", 'K': "adresse", 'D': "favori", 'H': "historique"}[v]
 }
 
 func (f *fenetreWeb) pleinEcran(oui bool) {
@@ -450,34 +652,6 @@ func lireFlux(s *com, limite int) (l []byte) {
 	return nil
 }
 
-// photographier envoie à l'interface une image de la page. petite : elle n'y cherche que sa couleur.
-func (f *fenetreWeb) photographier(o *onglet, quoi string) {
-	fini := func(image string) { f.envoyer(map[string]any{"m": quoi, "id": o.id, "image": image}) }
-	if o.vue == nil {
-		fini("")
-		return
-	}
-	var s *com
-	if r, _, _ := pStreamMem.Call(0, 1, uintptr(unsafe.Pointer(&s))); r != 0 {
-		fini("")
-		return
-	}
-	if err := o.vue.essayer("CapturePreview", 30, 1, uintptr(unsafe.Pointer(s)), quand(func(erreur, _ uintptr) {
-		s.appeler(5, 0, 0, 0) // au début
-		b := lireFlux(s, 24<<20)
-		s.appeler(2)
-		if int32(erreur) < 0 || len(b) == 0 {
-			fini("")
-			return
-		}
-		fini("data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(b))
-	})); err != nil {
-		log.Print(err)
-		s.appeler(2)
-		fini("")
-	}
-}
-
 // travailler fait g une fois l'évènement en cours terminé, sur le fil de la fenêtre.
 func (f *fenetreWeb) travailler(g func()) {
 	f.travaux <- g
@@ -487,12 +661,10 @@ func (f *fenetreWeb) travailler(g func()) {
 // recevoir : un ordre de notre interface.
 func (f *fenetreWeb) recevoir(b string) {
 	var p struct {
-		M, URL     string
-		ID         int
-		X, Y, L, H float64
-		R          float64
-		Oui        bool
-		Ici        int
+		M, URL string
+		ID     int
+		H      float64
+		Oui    bool
 	}
 	if json.Unmarshal([]byte(b), &p) != nil {
 		return
@@ -503,25 +675,28 @@ func (f *fenetreWeb) recevoir(b string) {
 	}
 	switch p.M {
 	case "pret":
-		f.envoyer(map[string]any{"m": "bonjour", "url": f.aOuvrir})
-		f.aOuvrir = ""
+		f.envoyer(map[string]any{"m": "bonjour", "deja": len(f.onglets) > 0})
 		f.direOnglets()
-	case "cadre": // la place de la page, en points de l'interface
-		e := f.echelle()
-		f.place = rect{int32(p.X*e + .5), int32(p.Y*e + .5), int32((p.X+p.L)*e + .5), int32((p.Y+p.H)*e + .5)}
-		f.rayon = int32(p.R*e + .5)
-		f.placer()
+		for _, o := range f.onglets {
+			f.envoyer(map[string]any{"m": "icone", "id": o.id, "icone": o.icone})
+		}
 	case "nouveau":
 		if p.URL == "" || pageSure(p.URL) {
 			f.ouvrir(p.URL, p.Oui, nil)
 		}
-	case "montrer":
-		f.montree = p.Oui
-		f.placer()
-		if p.Oui && f.ici != nil && f.ici.ctl != nil {
-			f.ici.ctl.appeler(12, 0) // le clavier va à la page
-		} else if !p.Oui {
-			f.uiCtl.appeler(12, 0)
+	case "store": // l'interface a quelque chose à montrer sous la rangée, haut comme ça ; 0 : plus rien
+		f.descendre(max(0, min(p.H, 2000)))
+		if p.H > 0 {
+			f.uiCtl.appeler(12, 0) // le clavier vient à nous
+		} else if f.ici.aVoir() && f.ici.ctl != nil {
+			f.ici.ctl.appeler(12, 0)
+		}
+	case "traqueurs":
+		f.traqueurs = p.Oui
+		for _, o := range f.onglets {
+			if o.vue != nil {
+				f.filtrer(o)
+			}
 		}
 	}
 	if o == nil {
@@ -532,6 +707,7 @@ func (f *fenetreWeb) recevoir(b string) {
 		if pageSure(p.URL) {
 			o.adresse, o.charge, o.erreur = p.URL, true, 0
 			o.faire(func() { o.vue.direTexte(5, p.URL) })
+			f.placer()
 			f.direOnglets()
 		}
 	case "choisir":
@@ -557,8 +733,6 @@ func (f *fenetreWeb) recevoir(b string) {
 		})
 	case "plein":
 		f.pleinEcran(!f.plein)
-	case "figer", "couleur":
-		f.photographier(o, p.M)
 	}
 }
 
@@ -568,6 +742,7 @@ func (f *fenetreWeb) echelle() float64 {
 }
 
 // naviguer ouvre la fenêtre du navigateur, et attend qu'on la ferme.
+// Une adresse demandée part tout de suite, sans attendre l'interface.
 func naviguer(jeton, adresse string) {
 	runtime.LockOSThread()
 	// son propre journal : une fenêtre qui s'arrête d'un coup y laisse la raison
@@ -576,11 +751,12 @@ func naviguer(jeton, adresse string) {
 		debug.SetCrashOutput(j, debug.CrashOptions{})
 	}
 	windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED)
-	f := &fenetreWeb{jeton: jeton, travaux: make(chan func(), 64), montree: true, aOuvrir: adresse}
+	f := &fenetreWeb{travaux: make(chan func(), 256), aOuvrir: adresse, traqueurs: true}
 	inst, _, _ := pGetModule.Call(0)
+	f.inst = inst
 	icone, _, _ := pLoadImage.Call(inst, 1, 1, 0, 0, 0x40)
 	fleche, _, _ := pLoadCursor.Call(0, 32512)
-	fond := uintptr(0xffffff)
+	fond := uintptr(0xfaf7f6) // --cote dans base.css, à l'envers
 	if modeSombre() {
 		fond = 0x191310
 	}
@@ -588,14 +764,17 @@ func naviguer(jeton, adresse string) {
 	proc := windows.NewCallback(func(h, msg, wp, lp uintptr) uintptr {
 		switch msg {
 		case 0x5: // WM_SIZE
-			if f.uiCtl != nil && wp != 1 {
-				var r rect
-				pClientRect.Call(f.hwnd, uintptr(unsafe.Pointer(&r)))
-				f.uiCtl.appeler(6, uintptr(unsafe.Pointer(&r)))
-				if f.plein {
-					f.placer()
+			if f.reduire(wp == 1); wp != 1 {
+				if f.uiCtl != nil {
+					var r rect
+					pClientRect.Call(f.hwnd, uintptr(unsafe.Pointer(&r)))
+					f.uiCtl.appeler(6, uintptr(unsafe.Pointer(&r)))
 				}
+				f.placer()
 			}
+			return 0
+		case 0x113: // WM_TIMER
+			f.veiller()
 			return 0
 		case 0x3: // WM_MOVE
 			for _, o := range f.onglets {
@@ -608,12 +787,8 @@ func naviguer(jeton, adresse string) {
 			}
 			return 0
 		case 0x6: // WM_ACTIVATE
-			if wp&0xffff != 0 && f.uiCtl != nil {
-				if f.montree && f.ici != nil && f.ici.ctl != nil {
-					f.ici.ctl.appeler(12, 0)
-				} else {
-					f.uiCtl.appeler(12, 0)
-				}
+			if wp&0xffff != 0 {
+				f.clavier()
 			}
 			return 0
 		case 0x2e0: // WM_DPICHANGED : l'écran où on vient d'arriver n'a pas la même finesse
@@ -638,7 +813,8 @@ func naviguer(jeton, adresse string) {
 	if r, _, err := pRegisterClass.Call(uintptr(unsafe.Pointer(&c))); r == 0 {
 		log.Print("classe : ", err)
 	}
-	cadre := classeFenetre{proc: windows.NewCallback(func(h, msg, wp, lp uintptr) uintptr { r, _, _ := pDefWindowProc.Call(h, msg, wp, lp); return r }), instance: inst, curseur: fleche, fond: brosse, nom: u16("EchoPage")}
+	blanc, _, _ := pCreateBrosse.Call(0xffffff)
+	cadre := classeFenetre{proc: windows.NewCallback(func(h, msg, wp, lp uintptr) uintptr { r, _, _ := pDefWindowProc.Call(h, msg, wp, lp); return r }), instance: inst, curseur: fleche, fond: blanc, nom: u16("EchoPage")}
 	cadre.taille = uint32(unsafe.Sizeof(cadre))
 	pRegisterClass.Call(uintptr(unsafe.Pointer(&cadre)))
 
@@ -655,8 +831,13 @@ func naviguer(jeton, adresse string) {
 		oui := int32(1)
 		pDwmAttribut.Call(f.hwnd, 20, uintptr(unsafe.Pointer(&oui)), 4) // la barre de titre aussi
 	}
-	f.cadre, _, _ = pCreateWindow.Call(0, uintptr(unsafe.Pointer(cadre.nom)), 0, 0x40000000|0x4000000|0x2000000, 0, 0, 10, 10, f.hwnd, 0, inst, 0)
+	// la barre de titre et la rangée des onglets ne font qu'une surface (Windows 11) ; le titre, de la même couleur, s'y efface
+	for _, quoi := range []uintptr{35, 36} {
+		c := uint32(fond)
+		pDwmAttribut.Call(f.hwnd, quoi, uintptr(unsafe.Pointer(&c)), 4)
+	}
 	pShowWindow.Call(f.hwnd, 5)
+	pSetTimer.Call(f.hwnd, 1, 15000, 0)
 
 	rater := func(quoi string, r uintptr) {
 		log.Printf("navigateur, %s : %x", quoi, uint32(r))
@@ -676,42 +857,54 @@ func naviguer(jeton, adresse string) {
 			rater(fmt.Sprint(dossierDonnees, " ", err), r)
 		}
 	}
+	// notre interface, dans son profil à elle
+	interfacer := func(erreur, ctl uintptr) {
+		if int32(erreur) < 0 || ctl == 0 {
+			rater("interface", erreur)
+			return
+		}
+		f.uiCtl = enCom(ctl)
+		f.uiCtl.appeler(1)
+		f.ui = f.uiCtl.objet(25)
+		if r := f.ui.objet(3); r != nil {
+			r.appeler(14, 0) // pas de menu ni d'outils : c'est une appli, pas une page
+			r.appeler(12, 0)
+			r.appeler(10, 0)
+		}
+		f.ui.ecouter(34, func(_, a *com) {
+			if strings.HasPrefix(a.texte(3), "http://127.0.0.1:"+portLocal+"/") {
+				f.recevoir(a.texte(4))
+			}
+		})
+		// notre interface ne quitte jamais le noyau, même si un lien l'y invite
+		f.ui.ecouter(7, func(_, a *com) {
+			if !strings.HasPrefix(a.texte(3), "http://127.0.0.1:"+portLocal+"/") {
+				a.appeler(8, 1)
+			}
+		})
+		f.ui.ecouter(44, func(_, a *com) { a.appeler(6, 1) })
+		var r rect
+		pClientRect.Call(f.hwnd, uintptr(unsafe.Pointer(&r)))
+		f.uiCtl.appeler(6, uintptr(unsafe.Pointer(&r)))
+		f.uiCtl.appeler(4, 1)
+		f.placer() // la page, arrivée la première, repasse devant
+		f.ui.direTexte(5, "http://127.0.0.1:"+portLocal+"/entrer?"+url.Values{"jeton": {jeton}, "app": {"navigateur"}}.Encode())
+	}
 	environnement("sites", func(e *com) {
 		f.web = e
-		environnement("fenetre-navigateur", func(e *com) {
-			e.appeler(3, f.hwnd, quand(func(erreur, ctl uintptr) {
-				if int32(erreur) < 0 || ctl == 0 {
-					rater("interface", erreur)
+		if pageSure(f.aOuvrir) {
+			f.ouvrir(f.aOuvrir, true, nil)
+		}
+		if e10 := e.comme(idEnv10); e10 != nil {
+			if options := e10.objet(20); options != nil {
+				options.direTexte(4, "interface")
+				if int32(e10.appeler(21, f.hwnd, uintptr(unsafe.Pointer(options)), quand(interfacer))) >= 0 {
 					return
 				}
-				f.uiCtl = enCom(ctl)
-				f.uiCtl.appeler(1)
-				f.ui = f.uiCtl.objet(25)
-				if r := f.ui.objet(3); r != nil {
-					r.appeler(14, 0) // pas de menu ni d'outils : c'est une appli, pas une page
-					r.appeler(12, 0)
-					r.appeler(10, 0)
-				}
-				f.ui.ecouter(34, func(_, a *com) {
-					if strings.HasPrefix(a.texte(3), "http://127.0.0.1:"+portLocal+"/") {
-						f.recevoir(a.texte(4))
-					}
-				})
-				// notre interface ne quitte jamais le noyau, même si un lien l'y invite
-				f.ui.ecouter(7, func(_, a *com) {
-					if !strings.HasPrefix(a.texte(3), "http://127.0.0.1:"+portLocal+"/") {
-						a.appeler(8, 1)
-					}
-				})
-				f.ui.ecouter(44, func(_, a *com) { a.appeler(6, 1) })
-				var r rect
-				pClientRect.Call(f.hwnd, uintptr(unsafe.Pointer(&r)))
-				f.uiCtl.appeler(6, uintptr(unsafe.Pointer(&r)))
-				f.uiCtl.appeler(4, 1)
-				f.ui.direTexte(5, "http://127.0.0.1:"+portLocal+"/entrer?"+url.Values{"jeton": {jeton}, "app": {"navigateur"}}.Encode())
-				f.uiCtl.appeler(12, 0)
-			}))
-		})
+			}
+		}
+		// un vieux WebView2, sans profils : un deuxième moteur les sépare
+		environnement("fenetre-navigateur", func(e *com) { e.appeler(3, f.hwnd, quand(interfacer)) })
 	})
 
 	var m message
