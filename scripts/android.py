@@ -4,7 +4,11 @@ import xml.etree.ElementTree as ET
 
 
 def adb(*a, **k):
-    return subprocess.run(["adb", *a], check=True, capture_output=True, timeout=120, **k).stdout
+    try:
+        return subprocess.run(["adb", *a], check=True, capture_output=True, timeout=120, **k).stdout
+    except subprocess.CalledProcessError as e:
+        print("adb :", (e.stderr or e.stdout).decode(errors="replace").strip()[:300], flush=True)
+        raise
 
 
 def elements():

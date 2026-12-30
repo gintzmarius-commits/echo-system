@@ -1,14 +1,20 @@
-Echo-maps devient une appli à part, avec les transports et les points relais. À installer sur le téléphone et sur le PC, en plus de la mise à jour d'Echo-system.
+Deux applis de plus, sur le téléphone et sur le PC : Fichiers et Galerie. Les deux appareils y sont ensemble.
 
-Echo-maps (Echo-maps.apk et Echo-maps-Installation.exe)
+Fichiers
 
-- Les transports : « Arrêts » montre les arrêts et les gares autour de toi. Touche un arrêt, dans la liste ou sur la carte, pour voir ses prochains départs, avec les retards quand le réseau les donne.
-- « En transports », dans un itinéraire, propose plusieurs trajets en bus, tram, train ou bateau, puis les détaille étape par étape sur la carte.
-- Les points relais : tous ceux de La Poste et de Mondial Relay, casiers compris. Pour Amazon, Vinted Go, Pickup et les autres, seulement ceux que des bénévoles ont notés dans OpenStreetMap.
-- Elle est libre (licence MIT), gratuite et sans publicité. Le service des transports le demande.
-- Elle marche sans Echo-system. Sur un PC sans téléphone relié, elle utilise la localisation de Windows.
+- Le PC et le téléphone dans la même fenêtre, chacun dans sa bulle : l'eau dedans montre la place déjà prise.
+- Glisse un fichier d'un appareil à l'autre, ou ouvre deux dossiers côte à côte. Depuis Windows, lâche un fichier dans la fenêtre pour l'envoyer au téléphone.
+- Photos, vidéos, musiques et textes s'ouvrent sur place. Une vidéo du téléphone se regarde sur le PC sans être copiée.
+- Sur le téléphone, « Déplacer » prend des fichiers, et « Poser ici » les pose dans un autre dossier, même sur le PC.
+- Ce que tu supprimes va à la corbeille de Windows, ou trente jours dans celle de Fichiers sur le téléphone.
 
-Echo-system (Echo-system.apk et Echo-system-Installation.exe)
+Galerie
 
-- Echo-maps n'est plus dedans. L'icône reste sur l'accueil : elle ouvre la nouvelle appli, ou la télécharge.
-- La bulle de Google Messages ne surgit plus avant la goutte de verre. Il faut avoir activé « Toutes les notifications en goutte de verre » dans Echo-system, sur le téléphone.
+- Toutes les photos et les vidéos des deux appareils, par jour et par album.
+- Sur le PC, Ctrl et la molette changent leur taille. Sur le téléphone, deux doigts.
+- Ouvre une photo, puis passe à la suivante d'un geste. Envoie-la sur l'autre appareil avec un bouton.
+
+À faire une fois
+
+- Sur le téléphone, ouvre Fichiers et autorise l'accès aux fichiers : c'est ce qui permet au PC de les voir.
+- Sur le PC, le téléphone peut déjà envoyer des fichiers dans tes téléchargements. Pour qu'il voie aussi tes dossiers, active « Ouvrir ce PC au téléphone », en bas à gauche de Fichiers.
