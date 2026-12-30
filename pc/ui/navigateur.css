@@ -94,6 +94,7 @@ main { padding: 8px 8px 8px 0; z-index: 1; }
 
 #deplier { position: fixed; left: 12px; bottom: 14px; z-index: 7; }
 #palette { --verre: color-mix(in srgb, var(--fond) 80%, transparent); --flou: 9; position: fixed; z-index: 15; top: 13vh; left: 0; right: 0; margin: auto; width: min(680px, 100vw - 48px); border-radius: 34px; padding: 6px; overflow: hidden; }
+.leger #palette { --verre: color-mix(in srgb, var(--fond) 94%, transparent); }
 #palette label { display: flex; align-items: center; gap: 16px; height: 62px; padding: 0 22px; }
 #palette label .ic { width: 24px; height: 24px; color: var(--doux); }
 #palette input { flex: 1; font-size: 20px; font-weight: 580; }

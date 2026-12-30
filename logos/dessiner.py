@@ -191,6 +191,17 @@ def galerie():
                  (BLANC, forme(cadre(566, 494, 104, 104, 52))))
 
 
+def navigateur():
+    """Un globe et ses méridiens. En bas, la barre blanche où l'on tape une adresse, là où elle est dans l'appli."""
+    globe = forme(cadre(512, 512, 604, 604, 302))
+    ellipse = lambda a: ((xx - 512) / a) ** 2 + ((yy - 512) / 302) ** 2
+    dedans = lambda a: np.clip((1 - np.sqrt(ellipse(a))) * a / 1.2 + .5, 0, 1) * globe
+    return poser((fondu(0, 210, 0, 814, (0, "#8a4dfd"), (1, FONCE)), globe),
+                 (fondu(0, 210, 0, 814, (0, "#b97bff"), (.5, "#8f4ffd"), (1, "#6a30ee")), dedans(236)),
+                 (fondu(0, 210, 0, 814, (0, LILAS), (.42, "#bb7cff"), (.8, VIF), (1, "#8a4dfd")), dedans(120)),
+                 (BLANC, forme(cadre(512, 636, 366, 92, 46))))
+
+
 # ---- La tuile et les exports
 
 def tuile(s, echelle=1.):
@@ -205,7 +216,7 @@ def tuile(s, echelle=1.):
 
 
 def main():
-    for dessin in (echo, messages, telephone, contacts, pay, maps, fichiers, galerie):
+    for dessin in (echo, messages, telephone, contacts, pay, maps, fichiers, galerie, navigateur):
         nom = dessin.__name__
         s = dessin()
         entier = tuile(s)

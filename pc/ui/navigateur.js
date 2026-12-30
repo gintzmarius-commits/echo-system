@@ -157,7 +157,7 @@ function fermer(o) {
 const nouveau = (url = "", devant = true) => ordre("nouveau", { url, oui: devant });
 function aller(url, ailleurs = false) {
   const o = actuel();
-  if (o && !o.dort && !ailleurs) ordre("aller", { id: o.id, url });
+  if (o && !o.dort && (!ailleurs || !o.url)) ordre("aller", { id: o.id, url });
   else nouveau(url);
 }
 function menuOnglet(e, o) {

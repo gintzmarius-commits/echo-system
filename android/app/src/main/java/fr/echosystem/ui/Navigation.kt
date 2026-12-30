@@ -28,7 +28,7 @@ import fr.echosystem.Piece
 import fr.echosystem.SurPC
 import fr.echosystem.permis
 
-/** Les pages de Messages, Téléphone, Contacts, Echo-pay, Fichiers et Galerie. Accueil est propre à chaque appli. */
+/** Les pages de Messages, Téléphone, Contacts, Echo-pay, Fichiers, Galerie et Navigateur. Accueil est propre à chaque appli. */
 sealed interface Route {
     data object Accueil : Route
     data class Conversation(val fil: Fil, val texte: String = "", val ids: List<String> = emptyList()) : Route
@@ -46,6 +46,7 @@ sealed interface Route {
     data object Corbeille : Route
     /** Un dossier de photos, dans Galerie. */
     data class Album(val ou: String, val dossier: String, val nom: String) : Route
+    data object Historique : Route
     /** Une carte neuve a son code, sauf si on le tape. */
     data class EditionCarte(val id: Long, val code: String = "", val forme: BarcodeFormat = BarcodeFormat.CODE_128) : Route
 }
@@ -84,6 +85,7 @@ abstract class Activite : Socle() {
                             is Route.Dossier -> PageDossier(r.ou, r.chemin, r.nom)
                             Route.Corbeille -> PageCorbeille()
                             is Route.Album -> PageAlbum(r.ou, r.dossier, r.nom)
+                            Route.Historique -> PageHistorique()
                             is Route.EditionCarte -> PageEditionCarte(r.id, r.code, r.forme)
                         }
                     }

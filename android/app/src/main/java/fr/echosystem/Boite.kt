@@ -501,6 +501,7 @@ class Boite(private val ctx: Context, val repertoire: Repertoire) {
         if (m.startsWith("fichiers.")) return Fichiers.faire(ctx, m.substringAfter('.'), p)
         if (m == "reponse") return true.also { SurPC.recevoir(p) }
         if (m == "transfert") return true.also { SurPC.avancer(ctx, p) }
+        if (m == "nav") return (ctx.applicationContext as Echo).run { carnet.recevoir(p)?.let(::pageDuPC); carnet.json() }
         if (!smsPermis) error("Ouvre Echo-system sur le téléphone et autorise les SMS.")
         repertoire.assurer()
         return when (m) {
