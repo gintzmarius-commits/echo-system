@@ -25,6 +25,19 @@ a{{color:inherit}}h1{{font-size:38px;line-height:1.08;margin:34px 0 0;max-width:
 {'<div id=choix><span>Ce site garde ton choix de port.</span><button onclick="this.parentNode.remove()">Compris</button></div>' if nom == 'mer' else ''}"""
 
 
+def lourde():
+    """Comme un site de presse : des images, des programmes qui prennent leur temps, et des bandeaux qui bougent sans arrêt."""
+    imgs = "".join(f'<img src="/image/{i}.png" width=96 height=96>' for i in range(60))
+    scripts = "".join(f'<script src="/calcul/{i}.js"></script>' for i in range(20))
+    pubs = "".join(f"<div class=pub style='animation-delay:-{i * .3}s'></div>" for i in range(6))
+    texte = "".join(f"<p>{SITES['mer'][5]}</p>" for _ in range(120))
+    return f"""<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page lourde</title>
+<style>body{{font:17px/1.5 system-ui;margin:16px}}.pub{{height:70px;margin:8px 0;border-radius:12px;background:linear-gradient(90deg,#f4a259,#5b8e7d,#bc4b51);background-size:300% 100%;animation:va 2s linear infinite alternate}}@keyframes va{{to{{background-position:100% 0}}}}</style>
+<h1>Page lourde</h1>{pubs}{imgs}{scripts}{texte}<script>
+setInterval(()=>{{const t=performance.now();while(performance.now()-t<6);}},50);
+addEventListener('load',()=>setTimeout(()=>{{const t=Math.round(performance.timing.loadEventEnd-performance.timing.navigationStart);document.title='Finie en '+t;fetch('/mesure?ms='+t)}},50))</script>"""
+
+
 def icone(nom):
     i = Image.new("RGB", (192, 192), SITES[nom][1])
     d = ImageDraw.Draw(i)
@@ -36,6 +49,8 @@ def icone(nom):
 
 
 class Site(http.server.BaseHTTPRequestHandler):
+    mesures = []  # quand une page lourde finit : (l'heure, ce qu'elle a mis)
+
     def do_GET(self):
         n = self.path.strip("/").split("?")[0]
         if n in SITES:
@@ -44,6 +59,17 @@ class Site(http.server.BaseHTTPRequestHandler):
             c, t = icone(n[6:-4]), "image/png"
         elif n == "ailleurs":  # toute la page est un lien qui ouvre une autre fenêtre
             c, t = b'<!doctype html><title>Ailleurs</title><a href="/velo" target="_blank" style="position:fixed;inset:0;background:#dff">Ouvrir Pignon</a>', "text/html; charset=utf-8"
+        elif n == "lourde":
+            c, t = lourde().encode(), "text/html; charset=utf-8"
+        elif n.startswith("image/"):
+            time.sleep(.03)
+            c, t = icone(list(SITES)[int(n[6:-4]) % 3]), "image/png"
+        elif n.startswith("calcul/"):
+            time.sleep(.03)
+            c, t = b"(()=>{const t=performance.now();while(performance.now()-t<8);})()", "text/javascript"
+        elif n == "mesure":
+            Site.mesures.append((time.time(), int(self.path.split("=")[1])))
+            c, t = b"ok", "text/plain"
         elif n == "horaires.pdf":
             c, t = b"%PDF-1.4\n" + b"0" * 40000, "application/pdf"
         elif n == "lent":

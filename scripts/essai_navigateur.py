@@ -118,9 +118,13 @@ try:
     attendre("trouvé dans la page", lambda: any(e[0].endswith("sur 8") for e in elements()))
     capture(SORTIE, "11-trouver")
     toucher("Fermer la recherche")
-    for _ in range(6):
-        adb("shell", "input", "swipe", "540", "1700", "540", "500", "120")
-    time.sleep(2)
+    for _ in range(12):  # jusqu'en bas : une page donne aussi la liste de ce qu'on n'y voit pas
+        if any(e[0] == "Réserver" and 300 < e[2] < 2000 and e[4] - e[3] > 40 for e in elements()):
+            break
+        adb("shell", "input", "swipe", "540", "1700", "540", "700", "300")
+        time.sleep(1.5)
+    adb("shell", "input", "swipe", "540", "1100", "540", "1250", "300")
+    time.sleep(1.5)
     toucher("Réserver")
     voir("Garder ta place sur le quai ?")
     capture(SORTIE, "12-question")

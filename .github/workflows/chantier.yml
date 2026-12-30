@@ -29,7 +29,7 @@ jobs:
         run: |
           mkdir -p captures
           ./Echo-system-Installation.exe //S
-          python -u scripts/essai_navigateur_windows.py > captures/essai.txt 2>&1 || true
+          python -u scripts/$(cat scripts/quoi.txt).py > captures/essai.txt 2>&1 || true
           cat captures/essai.txt; cp captures/essai.txt captures/vues.txt
       - if: always()
         shell: bash
