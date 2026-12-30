@@ -1,0 +1,75 @@
+ok : le noyau démarre
+ok : téléphone relié
+ok : la page s'ouvre et le noyau la retient
+capture 1-page
+ok : un lien s'ouvre dans la même fenêtre
+capture 2-nuit
+capture 3-palette
+ok : aller à une adresse
+capture 4-velo
+ok : page précédente
+ok : favori
+capture 5-nouvel-onglet
+capture 6-accueil
+capture 7-onglet-suivant
+capture 8-plein
+ok : des résultats
+capture 9-resultats
+ok : retour
+ok : ouverte par le noyau
+ok : un lien vers une autre fenêtre ouvre un onglet
+capture 9b-ailleurs
+capture clic-droit
+ok : « Ouvrir dans un nouvel onglet »
+ok : fermés
+capture trouver
+capture question-choix
+ok : oui
+capture question-saisie
+ok : un texte
+capture question-droit
+ok : une autorisation
+capture question-compte
+ok : un compte
+capture certificat
+capture telechargement
+capture telechargements
+capture fermer-quand-meme
+ok : le fichier est là
+capture telecharge
+ok : la page part sur le téléphone
+ok : la fenêtre se ferme
+ok : la fenêtre revient
+capture 10-retrouve
+ok : l'extension est à l'œuvre
+capture menu
+capture extensions
+TOUT EST BON
+capture fin
+fenêtre : 0
+
+
+TimeCreated : 12/30/2026 6:07:00 PM
+Message     : Error occured during grace period 0x80070490 at No grace timer found.
+
+TimeCreated : 12/30/2026 6:07:00 PM
+Message     : Error occured during grace period 0x80070490 at No grace timer found.
+
+TimeCreated : 12/30/2026 6:07:00 PM
+Message     : Error occured during grace period 0x80070490 at No grace timer found.
+
+TimeCreated : 12/30/2026 6:06:58 PM
+Message     : Error occured during grace period 0x80070490 at No grace timer found.
+
+
+
+
+Traceback (most recent call last):
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\asyncio\windows_events.py", line 462, in finish_socket_func
+    return ov.getresult()
+           ^^^^^^^^^^^^^^
+OSError: [WinError 64] The specified network name is no longer available
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):

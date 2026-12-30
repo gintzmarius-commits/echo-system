@@ -1,0 +1,7 @@
+2026/12/30 18:12:01 mains libres : non installé
+2026/12/30 18:12:03 téléphone connecté : Wi-Fi
+2026/12/30 18:12:03 écouteurs, téléphone : connectés ["80C3BA489310"], connus map[001122334455:JBL T460BT 80C3BA489310:ACCENTUM A4C6F0112233:Galaxy Buds4 Pro]
+2026/12/30 18:12:31 mains libres : non installé
+2026/12/30 18:13:01 mains libres : non installé
+2026/12/30 18:13:31 mains libres : non installé
+2026/12/30 18:14:01 mains libres : non installé
