@@ -1,0 +1,142 @@
+--------- beginning of main
+12-30 11:08:12.553  1995  2434 I Mbgl    : {TextureViewRend}[General]: GPU Identifier: Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.2.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0))
+12-30 11:08:17.016  1995  2561 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:08:17.016  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/9/275/167). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:08:17.387  1995  2560 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:08:17.397  1995  2559 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:08:18.238  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/5/17/10). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:08:18.239  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/9/274/167). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:08:18.239  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/9/274/168). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:08:18.239  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/9/275/168). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:08:18.246  1995  2562 W Mbgl-HttpRequest: Request failed due to a permanent error: Canceled 
+12-30 11:08:18.247  1995  2559 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:08:18.247  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/11/1100/671). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:08:18.333  1995  2558 I Mbgl-HttpRequest: Request failed due to a connection error: Socket closed 
+12-30 11:08:19.282  1995  2560 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:08:19.300  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8801/5373). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:08:22.310  1995  2560 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:08:22.648  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/assets/glyphs/noto_sans_bold/8192-8447.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:08:22.649  1995  2558 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:08:22.768  1995  2559 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:08:23.042  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/assets/glyphs/noto_sans_bold/0-255.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:08:23.288  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/assets/glyphs/noto_sans_regular/0-255.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:09:30.502  1995  4185 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:09:30.607  1995  4186 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:09:30.948  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8802/5373). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:09:31.889  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8802/5372). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:09:36.134  1995  4186 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:09:36.135  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/assets/glyphs/noto_sans_bold/7680-7935.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:09:48.815  1995  4350 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:09:48.816  1995  4186 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:09:48.834  1995  4185 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:09:48.847  1995  4349 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:09:48.852  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/12/2200/1344). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:09:48.852  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/8/137/83). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:09:48.853  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/8/137/84). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:09:48.895  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/12/2200/1343). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:10:14.918  1995  1995 I Echo    : voix : Conduisez vers l'est sur Unter den Linden.
+12-30 11:10:28.130  1995  4349 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:10:28.132  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8800/5373). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:10:28.133  1995  4185 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:10:28.144  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8801/5373). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:10:38.279  1995  4185 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:10:39.185  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8802/5373). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:10:40.370  1995  1995 I Echo    : voix : Dans 300 mètres, continuez sur Karl-Liebknecht-Straße.
+12-30 11:10:46.417  1995  1995 I Echo    : voix : Continuez sur Karl-Liebknecht-Straße.
+12-30 11:10:50.249  1995  4185 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:10:50.492  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8802/5372). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:10:52.271  1995  1995 I Echo    : voix : Dans 400 mètres, tu seras arrivé.
+12-30 11:10:58.301  1995  1995 I Echo    : voix : Nouvel itinéraire. Conduisez vers l'est sur Unter den Linden.
+12-30 11:10:59.661  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8801/5372). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:10:59.663  1995  4185 W Mbgl-HttpRequest: Request failed due to a permanent error: Canceled 
+12-30 11:10:59.711  1995  4349 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:10:59.734  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8801/5373). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:11:01.371  1995  4349 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:11:01.472  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8802/5372). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:11:02.584  1995  4349 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:11:03.135  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8801/5372). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:11:05.833  1995  4349 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:11:05.848  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/assets/glyphs/noto_sans_bold/256-511.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:11:08.803  1995  1995 I Echo    : voix : Vous êtes arrivé à destination.
+12-30 11:11:35.793  1995  4349 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:11:35.802  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/9/275/167). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:11:35.806  1995  5011 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:11:35.806  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/13/4401/2687). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:11:35.817  1995  4185 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:11:35.819  1995  5009 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:11:35.820  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/13/4400/2687). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:11:35.842  1995  5010 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:11:35.869  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/13/4400/2686). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:11:35.906  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/13/4401/2686). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:11:46.927  1995  5010 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:11:46.927  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/11/1100/671). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:11:46.961  1995  4185 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:11:47.202  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8801/5373). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:12:02.686  1995  4185 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:12:02.694  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/12/2200/1343). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:12:03.400  1995  4185 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:12:03.400  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/8/137/83). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:12:07.997  1995  4349 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:12:07.998  1995  5011 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:12:07.998  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/13/4401/2687). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:12:07.998  1995  5010 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:12:07.999  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/13/4400/2687). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:12:08.006  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/13/4400/2686). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:12:08.013  1995  4185 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:12:08.013  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/9/275/167). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:12:08.018  1995  5009 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:12:08.030  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/13/4401/2686). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:12:43.885  1995  5009 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:12:43.885  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/8/137/83). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:12:43.899  1995  4185 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:12:43.915  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/12/2200/1343). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:12:48.175  1995  4185 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:12:48.175  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/11/1100/671). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:12:48.222  1995  5009 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:12:48.250  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8801/5373). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:12:54.138  1995  4349 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:12:54.145  1995  4185 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:12:54.146  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/13/4401/2687). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:12:54.146  1995  5010 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:12:54.146  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/13/4400/2687). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:12:54.149  1995  5009 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:12:54.149  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/9/275/167). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:12:54.155  1995  5011 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:12:54.166  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/13/4400/2686). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:12:54.221  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/13/4401/2686). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:13:19.325  1995  5011 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:13:19.341  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8801/5373). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:13:20.584  1995  4185 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:13:21.245  1995  5009 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:13:21.253  1995  5011 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:13:21.265  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/10/550/335). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:13:21.468  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8801/5374). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:13:21.735  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8801/5372). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:13:32.134  1995  5009 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:13:32.134  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/11/1100/671). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:13:32.172  1995  4185 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:13:32.194  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8801/5373). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:13:51.233  1995  4185 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:13:51.233  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/10/550/335). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:13:51.305  1995  5011 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:13:51.332  1995  5009 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:13:51.348  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8801/5374). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:13:51.353  1995  5010 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:13:51.486  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8801/5372). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:13:51.499  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8801/5373). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:14:20.052  1995  5009 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:14:20.052  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/11/1100/671). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:14:20.094  1995  5010 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:14:20.134  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8801/5373). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:14:43.169  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8802/5373). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:14:43.188  1995  5010 W Mbgl-HttpRequest: Request failed due to a permanent error: Canceled 
+12-30 11:14:43.464  1995  5010 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:14:43.634  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/12/2200/1343). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:14:43.699  1995  5010 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:14:44.120  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8802/5373). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:15:57.546  1995  6465 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:15:57.595  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8801/5373). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:15:57.617  1995  6466 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 11:15:57.632  1995  6464 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 204).
+12-30 11:15:57.632  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/11/1100/671). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 11:15:57.634  1995  2322 D Mbgl-HttpRequest: [HTTP] This request was cancelled (http://10.0.2.2:47820/tiles/osm-vector/14/8801/5374). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
